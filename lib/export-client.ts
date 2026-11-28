@@ -29,6 +29,8 @@ export type CoverLetterExportBody = {
   applicant_email?: string | null;
   applicant_phone?: string | null;
   applicant_location?: string | null;
+  hiring_manager_name?: string | null;
+  locale?: string;
   accent_color?: string;
 };
 

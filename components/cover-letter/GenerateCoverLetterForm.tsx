@@ -11,10 +11,16 @@ import { CoverLetterTemplatePicker } from '@/components/cover-letter/CoverLetter
 import { useSubscription } from '@/hooks/useSubscription';
 import { useToast } from '@/components/ui/toast';
 import { useCoverLetterTemplates } from '@/hooks/useTemplates';
+import { useCoreCVVersions } from '@/hooks/useCV';
 import { canAccessFeature } from '@/lib/subscription';
 import { invalidateCreditQueries } from '@/hooks/useCredits';
 import { defaultCoverLetterDisplayName } from '@/lib/cv-display-name';
+import { CREDIT_OPERATION_ESTIMATES } from '@/lib/credits/operation-estimates';
 import type { CoverLetterLength, CoverLetterTone, CVTemplate } from '@/types';
+
+const COVER_LETTER_CREDIT_ESTIMATE = CREDIT_OPERATION_ESTIMATES.find(
+  (e) => e.id === 'cover_letter'
+);
 
 const TONES: { id: CoverLetterTone; label: string }[] = [
   { id: 'professional', label: 'Professional' },
@@ -31,13 +37,16 @@ export function GenerateCoverLetterForm() {
   const [jobDescription, setJd] = useState('');
   const [companyName, setCompany] = useState('');
   const [jobTitle, setJobTitle] = useState('');
+  const [hiringManagerName, setHiringManagerName] = useState('');
   const [tone, setTone] = useState<CoverLetterTone>('professional');
   const [length, setLength] = useState<CoverLetterLength>('medium');
   const [emphasis, setEmphasis] = useState('');
   const [templateId, setTemplateId] = useState('cl-classic');
+  const [coreCvId, setCoreCvId] = useState<string | null>(null);
   const [streaming, setStreaming] = useState('');
   const [loading, setLoading] = useState(false);
   const [letterId, setLetterId] = useState<string | null>(null);
+  const [atsLoading, setAtsLoading] = useState(false);
   const [ats, setAts] = useState<{
     score: number;
     summary: string;
@@ -48,6 +57,13 @@ export function GenerateCoverLetterForm() {
   const abortRef = useRef<AbortController | null>(null);
 
   const { data: templates = [] } = useCoverLetterTemplates();
+  const { data: coreVersions = [] } = useCoreCVVersions();
+
+  useEffect(() => {
+    if (coreCvId == null && coreVersions.length > 0) {
+      setCoreCvId(coreVersions[0].id);
+    }
+  }, [coreVersions, coreCvId]);
 
   useEffect(() => {
     return () => {
@@ -70,6 +86,7 @@ export function GenerateCoverLetterForm() {
         job_description: jobDescription.trim(),
         company_name: companyName.trim() || undefined,
         job_title: jobTitle.trim() || undefined,
+        core_cv_id: coreCvId ?? undefined,
         generationType: 'coverLetter',
         tone,
         length,
@@ -101,37 +118,69 @@ export function GenerateCoverLetterForm() {
     setStreaming(text);
     setLoading(false);
     invalidateCreditQueries(qc);
+  }
 
-    if (text && canAccessFeature(tier, 'atsAccess')) {
-      try {
-        const scoreRes = await fetch('/api/cover-letter/score-ats', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ jobDescription, coverLetter: text }),
-        });
-        if (scoreRes.ok) {
-          const atsData = (await scoreRes.json()) as {
-            score: number;
-            summary: string;
-            found: string[];
-            missing: string[];
-          };
-          setAts({
-            score: atsData.score,
-            summary: atsData.summary,
-            found: atsData.found,
-            missing: atsData.missing,
-          });
-        }
-      } catch {
-        /* optional ATS */
+  async function checkAts() {
+    if (!streaming.trim()) return;
+    setAtsLoading(true);
+    try {
+      const scoreRes = await fetch('/api/cover-letter/score-ats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobDescription, coverLetter: streaming }),
+      });
+      if (scoreRes.status === 402 || scoreRes.status === 403) {
+        const j = await scoreRes.json().catch(() => ({}));
+        toast(
+          typeof j.message === 'string' ? j.message : 'Upgrade required for this feature.',
+          'error'
+        );
+        return;
       }
+      if (!scoreRes.ok) {
+        toast('ATS check failed. Try again.', 'error');
+        return;
+      }
+      const atsData = (await scoreRes.json()) as {
+        score: number;
+        summary: string;
+        found: string[];
+        missing: string[];
+      };
+      setAts({
+        score: atsData.score,
+        summary: atsData.summary,
+        found: atsData.found,
+        missing: atsData.missing,
+      });
+      invalidateCreditQueries(qc);
+    } finally {
+      setAtsLoading(false);
     }
   }
 
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       <div className="space-y-4">
+        {coreVersions.length > 0 ? (
+          <div>
+            <label className="mb-2 block text-sm font-medium" htmlFor="cl-core-cv">
+              Based on CV
+            </label>
+            <select
+              id="cl-core-cv"
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-2 text-sm"
+              value={coreCvId ?? ''}
+              onChange={(e) => setCoreCvId(e.target.value || null)}
+            >
+              {coreVersions.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <Textarea
           label="Job description"
           value={jobDescription}
@@ -145,6 +194,12 @@ export function GenerateCoverLetterForm() {
           onChange={(e) => setCompany(e.target.value)}
         />
         <Input label="Job title (optional)" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+        <Input
+          label="Hiring manager name (optional)"
+          helperText="Used for the salutation — defaults to 'Dear Hiring Manager,'"
+          value={hiringManagerName}
+          onChange={(e) => setHiringManagerName(e.target.value)}
+        />
         <div>
           <span className="mb-2 block text-sm font-medium">Tone</span>
           <div className="flex flex-wrap gap-2">
@@ -200,14 +255,21 @@ export function GenerateCoverLetterForm() {
             columns="compact"
           />
         </div>
-        <Button
-          variant="primary"
-          loading={loading}
-          disabled={!jobDescription.trim() || jobDescription.trim().length < 100}
-          onClick={() => void generate()}
-        >
-          Generate
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="primary"
+            loading={loading}
+            disabled={!jobDescription.trim() || jobDescription.trim().length < 100}
+            onClick={() => void generate()}
+          >
+            Generate
+          </Button>
+          {COVER_LETTER_CREDIT_ESTIMATE ? (
+            <span className="text-xs text-[var(--color-muted)]">
+              ~{COVER_LETTER_CREDIT_ESTIMATE.typicalCredits} credits
+            </span>
+          ) : null}
+        </div>
         {streaming.trim() && !letterId ? (
           <Button
             variant="secondary"
@@ -225,6 +287,7 @@ export function GenerateCoverLetterForm() {
                   length,
                   template_id: templateId,
                   specific_emphasis: emphasis.trim() || null,
+                  hiring_manager_name: hiringManagerName.trim() || null,
                   source_type: 'job_description',
                 }),
               });
@@ -314,8 +377,15 @@ export function GenerateCoverLetterForm() {
             </Button>
           </div>
         ) : null}
-        {canAccessFeature(tier, 'atsAccess') && ats ? (
+        {canAccessFeature(tier, 'atsAccess') && streaming.trim() ? (
           <div className="mt-6 border-t border-[var(--color-border)] pt-4">
+            <Button variant="secondary" size="sm" loading={atsLoading} onClick={() => void checkAts()}>
+              Check ATS score
+            </Button>
+          </div>
+        ) : null}
+        {ats ? (
+          <div className="mt-4">
             <div className="flex items-center gap-3">
               <Badge
                 variant={
