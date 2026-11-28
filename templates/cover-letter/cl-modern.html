@@ -3,17 +3,28 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
 <style>
 :root { --primary-color: {{primary_color}}; }
-body { font-family: 'Inter', sans-serif; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 20mm; font-size: 11pt; line-height: 1.6; color: #0f172a; }
+body { font-family: 'Inter', sans-serif; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 20mm; font-size: 11pt; line-height: 1.5; color: #0f172a; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
 .top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 3px solid var(--primary-color); }
 .name { font-family: 'DM Sans', sans-serif; font-size: 18pt; font-weight: 600; color: var(--primary-color); }
 .meta { font-size: 9.5pt; color: #64748b; text-align: right; }
-.role { font-weight: 600; margin: 16px 0 12px; }
+.recipient { margin-bottom: 16px; font-size: 10pt; color: #475569; }
+.recipient .company { font-weight: 600; color: #0f172a; }
+.role { font-weight: 600; margin: 0 0 16px; }
+.salutation { margin-bottom: 14px; }
+.sig { margin-top: 24px; }
+.recipient div:empty, .company:empty, .role:empty { display: none; }
 @media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 </style></head><body>
 <div class="top">
   <div class="name">{{applicant_name}}</div>
-  <div class="meta">{{date}}<br/>{{applicant_email}}<br/>{{applicant_phone}}</div>
+  <div class="meta">{{date}}<br/>{{contact_line}}</div>
 </div>
-<div class="role">{{job_title}} · {{company_name}}</div>
+<div class="recipient">
+  <div class="company">{{company_name}}</div>
+  <div>{{hiring_manager_name}}</div>
+</div>
+<div class="role">{{role_at_company}}</div>
+<div class="salutation">{{salutation}}</div>
 <div>{{cover_letter_body}}</div>
+<div class="sig">{{closing}}<br/><strong>{{applicant_name}}</strong></div>
 </body></html>

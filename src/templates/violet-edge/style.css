@@ -234,7 +234,7 @@
 
 .tpl-violet-edge .violet-skill-row .skill-name {
   font-weight: 400;
-  color: inherit;
+  color: var(--sidebar-text);
 }
 
 .tpl-violet-edge .violet-dots {

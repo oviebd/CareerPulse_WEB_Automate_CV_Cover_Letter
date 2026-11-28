@@ -15,17 +15,24 @@ const SAMPLE_VARS = {
   applicant_linkedin: 'linkedin.com/in/alexmorgan',
   company_name: 'Northwind Labs',
   job_title: 'Senior Product Designer',
+  hiring_manager_name: 'Jordan Blake',
+  salutation: 'Dear Jordan Blake,',
+  closing: 'Sincerely,',
   date: 'August 31, 2026',
   cover_letter_body:
-    'Dear Hiring Manager,\n\nI am excited to apply for the Senior Product Designer role.\n\nSincerely,\nAlex',
+    'I am excited to apply for the Senior Product Designer role.\n\nIn my current role I have led cross-functional design initiatives end to end.',
   primary_color: '#2563EB',
+  contact_line: 'alex@email.com · +1 555 0192 · San Francisco, CA',
+  contact_and_date: 'alex@email.com · +1 555 0192 · San Francisco, CA · August 31, 2026',
+  subject_line: 'Re: Senior Product Designer',
+  role_at_company: 'Senior Product Designer at Northwind Labs',
 };
 
 const MARKERS: Record<string, RegExp> = {
   'cl-classic': /Sincerely/i,
   'cl-modern': /2563EB/i,
   'cl-minimal': /Alex Morgan/,
-  'cl-formal': /Professional correspondence|Yours faithfully/i,
+  'cl-formal': /Yours faithfully/i,
   'cl-creative': /2563EB/i,
 };
 

@@ -125,9 +125,19 @@
   padding-bottom: 6pt;
 }
 
-.tpl-midnight-pro .midnight-main .skill-group .skill-cat,
-.tpl-midnight-pro .midnight-side .skill-group .skill-cat {
+.tpl-midnight-pro .midnight-main .skill-group .skill-cat {
   color: var(--heading-text);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Sidebar sits on a dark background — skill names/labels must use the
+   light sidebar palette, not the base (dark-on-light) defaults. */
+.tpl-midnight-pro .midnight-side .skill-group .skill-cat,
+.tpl-midnight-pro .midnight-side .skill-cat {
+  color: #fff;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -142,6 +152,18 @@
 .tpl-midnight-pro .midnight-side .skill-bullet-list .skill-name,
 .tpl-midnight-pro .midnight-main .skill-bullet-list .skill-name {
   font-weight: 400;
+}
+
+.tpl-midnight-pro .midnight-side .skill-name {
+  color: var(--sidebar-text);
+}
+
+.tpl-midnight-pro .midnight-side .skill-label {
+  color: #7d8bab;
+}
+
+.tpl-midnight-pro .midnight-side .skill-bar {
+  background: #2e3a56;
 }
 
 .tpl-midnight-pro .midnight-main .exp-block .cv-strong {

@@ -78,6 +78,8 @@ type PostBody = {
   applicant_email?: string | null;
   applicant_phone?: string | null;
   applicant_location?: string | null;
+  hiring_manager_name?: string | null;
+  locale?: string;
 };
 
 export async function POST(request: Request) {
@@ -152,6 +154,8 @@ export async function POST(request: Request) {
         typeof body.applicant_phone === 'string' ? body.applicant_phone : undefined;
       const applicantLocation =
         typeof body.applicant_location === 'string' ? body.applicant_location : undefined;
+      const hiringManagerName =
+        typeof body.hiring_manager_name === 'string' ? body.hiring_manager_name : undefined;
 
       const templatePath = path.join(
         process.cwd(),
@@ -171,8 +175,10 @@ export async function POST(request: Request) {
           applicant_email: applicantEmail,
           applicant_phone: applicantPhone,
           applicant_location: applicantLocation,
+          hiring_manager_name: hiringManagerName,
         },
-        accent
+        accent,
+        { locale: typeof body.locale === 'string' ? body.locale : undefined }
       );
       const html = renderCoverLetterPageHtml(templateHtml, vars, effectiveAccessTier(profile), {
         preview: true,
@@ -232,6 +238,10 @@ export async function POST(request: Request) {
       typeof body.applicant_location === 'string'
         ? body.applicant_location
         : cl.applicant_location;
+    const hiringManagerName =
+      typeof body.hiring_manager_name === 'string'
+        ? body.hiring_manager_name
+        : cl.hiring_manager_name;
 
     const templatePath = path.join(
       process.cwd(),
@@ -251,8 +261,10 @@ export async function POST(request: Request) {
         applicant_email: applicantEmail,
         applicant_phone: applicantPhone,
         applicant_location: applicantLocation,
+        hiring_manager_name: hiringManagerName,
       },
-      accent
+      accent,
+      { locale: typeof body.locale === 'string' ? body.locale : undefined }
     );
     const html = renderCoverLetterPageHtml(templateHtml, vars, effectiveAccessTier(profile), {
       preview: true,

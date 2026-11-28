@@ -41,6 +41,8 @@ type ExportBody = {
   applicant_email?: string | null;
   applicant_phone?: string | null;
   applicant_location?: string | null;
+  hiring_manager_name?: string | null;
+  locale?: string;
   font_family?: string;
 };
 
@@ -289,6 +291,10 @@ export async function POST(request: Request) {
       typeof body.applicant_location === 'string'
         ? body.applicant_location
         : cl.applicant_location;
+    const hiringManagerName =
+      typeof body.hiring_manager_name === 'string'
+        ? body.hiring_manager_name
+        : cl.hiring_manager_name;
     const cvRows = await getCvsRepo().listByUser(user.id, { includeArchived: true });
     const cvForLetter = pickGeneralOrLatest(cvRows);
 
@@ -308,8 +314,10 @@ export async function POST(request: Request) {
           applicant_email: applicantEmail,
           applicant_phone: applicantPhone,
           applicant_location: applicantLocation,
+          hiring_manager_name: hiringManagerName,
         },
-        body.primaryColor ?? body.accent_color ?? '#2563EB'
+        body.primaryColor ?? body.accent_color ?? '#2563EB',
+        { locale: typeof body.locale === 'string' ? body.locale : undefined }
       );
       const buf = await generateCoverLetterDocx(templateId, vars);
       const filePath = `${user.id}/cl-${body.id}-${Date.now()}.docx`;
@@ -346,8 +354,10 @@ export async function POST(request: Request) {
         applicant_email: applicantEmail,
         applicant_phone: applicantPhone,
         applicant_location: applicantLocation,
+        hiring_manager_name: hiringManagerName,
       },
-      body.primaryColor ?? body.accent_color ?? '#2563EB'
+      body.primaryColor ?? body.accent_color ?? '#2563EB',
+      { locale: typeof body.locale === 'string' ? body.locale : undefined }
     );
     const html = renderCoverLetterPageHtml(templateHtml, vars, tier);
     const pdfBuffer = await generatePDF(html);

@@ -68,12 +68,6 @@
   margin-bottom: 7pt;
 }
 
-.tpl-ats-plain .cv-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
 .tpl-ats-plain .cv-strong {
   font-weight: 700;
   color: #000;

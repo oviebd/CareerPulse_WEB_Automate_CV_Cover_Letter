@@ -9,6 +9,21 @@
       .replace(/"/g, '&quot;');
   }
 
+  // Skill category labels are sometimes stored as raw lowercase/kebab keys
+  // (e.g. "soft-skills" from a legacy import). Title-case those; leave
+  // anything the user already mixed-cased (e.g. "UI/UX") untouched.
+  function skillCatLabel(category) {
+    var c = category || '';
+    if (!c || /[A-Z]/.test(c)) return c;
+    return c
+      .split(/[\s_-]+/)
+      .filter(Boolean)
+      .map(function (word) {
+        return word.charAt(0).toUpperCase() + word.slice(1);
+      })
+      .join(' ');
+  }
+
   function formatYm(ym) {
     if (!ym || typeof ym !== 'string') return '';
     var m = ym.trim().match(/^(\d{4})-(\d{1,2})/);
@@ -191,7 +206,7 @@
     return RATING_PCT[r] != null ? RATING_PCT[r] : 60;
   }
 
-  function contactBasicsBlock(p, lineClass) {
+  function contactBasicsBlock(p, lineClass, postalAddress) {
     var h = '';
     if (p.email)
       h +=
@@ -213,6 +228,13 @@
         lineClass +
         '"><span class="plink-icon" aria-hidden="true">⌂</span> ' +
         esc(p.location) +
+        '</div>';
+    if (postalAddress)
+      h +=
+        '<div class="' +
+        lineClass +
+        '"><span class="plink-icon" aria-hidden="true">⌂</span> ' +
+        esc(postalAddress) +
         '</div>';
     return h;
   }
@@ -311,6 +333,8 @@
     var nm = splitFullName(p.fullName);
     var photoAllowed = !d.sectionVisibility || d.sectionVisibility.photo !== false;
     var showPh = cfg.showPhoto && d.meta && d.meta.showPhoto && photoAllowed;
+    var postalAddr =
+      d.postalAddress && !shouldSkip('address', d, cfg) ? d.postalAddress : '';
 
     function amber() {
       var h = '';
@@ -329,7 +353,7 @@
       }
       h += '</div>';
       h += '<div class="amber-side-hd"><span class="amber-pill"></span>Contact</div>';
-      h += '<div class="amber-side-body">' + contactBasicsBlock(p, 'amber-line') + extraPersonalLinksBlock(lk, 'amber-line') + '</div>';
+      h += '<div class="amber-side-body">' + contactBasicsBlock(p, 'amber-line', postalAddr) + extraPersonalLinksBlock(lk, 'amber-line') + '</div>';
       if (!shouldSkip('education', d, cfg)) {
         h += '<div class="amber-side-hd"><span class="amber-pill"></span>Education</div><div class="amber-side-body">';
         (d.education || []).forEach(function (e) {
@@ -419,7 +443,7 @@
       if (p.title) h += '<div class="midnight-side-title">' + esc(p.title) + '</div>';
       h += '<div class="midnight-divider"></div>';
       h += '<div class="midnight-side-sec">Contact</div>';
-      h += '<div class="midnight-side-body">' + contactBasicsBlock(p, 'midnight-line') + extraPersonalLinksBlock(lk, 'midnight-line') + '</div>';
+      h += '<div class="midnight-side-body">' + contactBasicsBlock(p, 'midnight-line', postalAddr) + extraPersonalLinksBlock(lk, 'midnight-line') + '</div>';
       if (!shouldSkip('skills', d, cfg)) {
         h += '<div class="midnight-divider"></div><div class="midnight-side-sec">Skills</div><div class="midnight-side-body">';
         var cfgList = {
@@ -490,7 +514,7 @@
       h += '<div class="golden-side-name">' + esc(p.fullName) + '</div>';
       if (p.title) h += '<div class="golden-side-title">' + esc(p.title) + '</div>';
       h += '<div class="golden-side-block">' + goldenSideHdr('◎', 'Contact') + '<div class="golden-side-txt">';
-      h += contactBasicsBlock(p, 'golden-line') + extraPersonalLinksBlock(lk, 'golden-line');
+      h += contactBasicsBlock(p, 'golden-line', postalAddr) + extraPersonalLinksBlock(lk, 'golden-line');
       h += '</div></div>';
       if (!shouldSkip('skills', d, cfg)) {
         h += '<div class="golden-side-block">' + goldenSideHdr('◎', 'Skills') + '<div class="golden-skills">';
@@ -500,7 +524,7 @@
           if (cat.indexOf('language') !== -1) return;
           h += '<div class="skill-category-block golden-skill-cat">';
           if (g.category) {
-            h += '<div class="skill-cat golden-skill-cat-name">' + esc(g.category) + '</div>';
+            h += '<div class="skill-cat golden-skill-cat-name">' + esc(skillCatLabel(g.category)) + '</div>';
           }
           h += '<ul class="skill-bullet-list golden-skill-list">';
           g.items.forEach(function (it) {
@@ -661,6 +685,11 @@
           '<div class="ocean-crow"><span class="ocean-cico">⌂</span><span>' +
           esc(p.location) +
           '</span></div>';
+      if (postalAddr)
+        h +=
+          '<div class="ocean-crow"><span class="ocean-cico">⌂</span><span>' +
+          esc(postalAddr) +
+          '</span></div>';
       var linkPairs = [
         ['linkedin', '🔗', lk.linkedin],
         ['github', '🔗', lk.github],
@@ -704,7 +733,7 @@
             if (!g.items || !g.items.length) return;
             h +=
               '<div class="skill-category-block ocean-skill-cat"><div class="ocean-skill-cat-name skill-cat">' +
-              esc(g.category || '') +
+              esc(skillCatLabel(g.category || '')) +
               '</div>';
             h += '<ul class="skill-bullet-list ocean-skill-list">';
             g.items.forEach(function (it) {
@@ -876,7 +905,7 @@
       });
       h += '</main><aside class="violet-side">';
       h += '<div class="violet-side-sec">Contact</div><div class="violet-side-body">';
-      h += contactBasicsBlock(p, 'violet-line') + extraPersonalLinksBlock(lk, 'violet-line');
+      h += contactBasicsBlock(p, 'violet-line', postalAddr) + extraPersonalLinksBlock(lk, 'violet-line');
       h += '</div>';
       if (!shouldSkip('skills', d, cfg)) {
         h += '<div class="violet-side-sec">Skills</div><div class="violet-side-body">';
@@ -884,7 +913,7 @@
           if (!g.items || !g.items.length) return;
           h += '<div class="skill-category-block violet-skill-cat">';
           if (g.category) {
-            h += '<div class="skill-cat violet-skill-cat-name">' + esc(g.category) + '</div>';
+            h += '<div class="skill-cat violet-skill-cat-name">' + esc(skillCatLabel(g.category)) + '</div>';
           }
           h += '<ul class="skill-bullet-list violet-skill-list">';
           g.items.forEach(function (it) {
@@ -962,7 +991,7 @@
       if (!g.items || !g.items.length) return;
       if (compact) {
         html += '<div class="skill-group skill-group--compact skill-category-block">';
-        html += '<div class="skill-cat">' + esc(g.category) + '</div>';
+        html += '<div class="skill-cat">' + esc(skillCatLabel(g.category)) + '</div>';
         html += '<div class="skill-inline">';
         var parts = [];
         g.items.forEach(function (it) {
@@ -980,7 +1009,7 @@
         return;
       }
       html += '<div class="skill-group skill-category-block">';
-      html += '<div class="skill-cat">' + esc(g.category) + '</div>';
+      html += '<div class="skill-cat">' + esc(skillCatLabel(g.category)) + '</div>';
       html += '<ul class="skill-bullet-list">';
       g.items.forEach(function (it) {
         var name = typeof it === 'string' ? it : it.name;
@@ -1115,6 +1144,8 @@
     if (p.email) parts.push(esc(p.email));
     if (p.phone) parts.push(esc(p.phone));
     if (p.location) parts.push(esc(p.location));
+    if (d.postalAddress && !shouldSkip('address', d, cfg))
+      parts.push(esc(d.postalAddress));
     var lk = p.links || {};
     if (lk.linkedin)
       parts.push(
@@ -1227,7 +1258,7 @@
     });
     if (langs && langs.length) {
       langs.forEach(function (g) {
-        html += '<div class="skill-plain"><span class="skill-cat">' + esc(g.category) + '</span>: ';
+        html += '<div class="skill-plain"><span class="skill-cat">' + esc(skillCatLabel(g.category)) + '</span>: ';
         html += (g.items || [])
           .map(function (it) {
             return esc(typeof it === 'string' ? it : it.name);
@@ -1536,6 +1567,8 @@
     if (p.email) html += '<tr><td class="eu-info-label">Email</td><td>' + esc(p.email) + '</td></tr>';
     if (p.phone) html += '<tr><td class="eu-info-label">Phone</td><td>' + esc(p.phone) + '</td></tr>';
     if (p.location) html += '<tr><td class="eu-info-label">Address</td><td>' + esc(p.location) + '</td></tr>';
+    if (d.postalAddress && !shouldSkip('address', d, cfg))
+      html += '<tr><td class="eu-info-label">Postal Address</td><td>' + esc(d.postalAddress) + '</td></tr>';
     if (p.dateOfBirth) html += '<tr><td class="eu-info-label">Date of birth</td><td>' + esc(p.dateOfBirth) + '</td></tr>';
     if (p.nationality) html += '<tr><td class="eu-info-label">Nationality</td><td>' + esc(p.nationality) + '</td></tr>';
     if (lk.linkedin) html += '<tr><td class="eu-info-label">LinkedIn</td><td><a href="' + esc(lk.linkedin) + '">' + esc(linkDisplayUrl(lk.linkedin)) + '</a></td></tr>';
@@ -1609,12 +1642,15 @@
           (d.languages || []).forEach(function (l) {
             html += '<tr>';
             html += '<td class="eu-lang-name">' + esc(l.name) + '</td>';
+            var isNative = String(l.proficiency || '').toLowerCase() === 'native';
             if (l.cefr) {
               html += '<td>' + esc(l.cefr.listening || '') + '</td>';
               html += '<td>' + esc(l.cefr.reading || '') + '</td>';
               html += '<td>' + esc(l.cefr.spoken || '') + '</td>';
               html += '<td>' + esc(l.cefr.writing || '') + '</td>';
               html += '<td>' + esc(langProfLabel(l.proficiency)) + '</td>';
+            } else if (isNative) {
+              html += '<td colspan="5" class="eu-lang-native">Native language</td>';
             } else {
               html += '<td colspan="4">—</td>';
               html += '<td>' + esc(langProfLabel(l.proficiency)) + '</td>';
@@ -1656,10 +1692,6 @@
     var order = mergeSectionOrderWithCatalog(savedRaw, catalog);
 
     var html = '';
-    if (d.postalAddress && !shouldSkip('address', d, cfg)) {
-      html +=
-        '<div class="cv-postal">' + esc(d.postalAddress) + '</div>';
-    }
 
     if (isStructuredTpl(tpl)) {
       html += buildEuropassHtml(d, cfg, order);

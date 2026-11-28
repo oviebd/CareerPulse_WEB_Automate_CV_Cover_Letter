@@ -34,17 +34,21 @@
   margin-bottom: 16pt;
 }
 
+/* Subtle geometric accent tucked behind the photo frame — kept inside the
+   photo-stage bounds and low-opacity so it reads as intentional styling
+   rather than a stray shape floating off the edge. */
 .tpl-amber-strike .amber-shape {
   position: absolute;
   z-index: 0;
+  opacity: 0.55;
 }
 
 .tpl-amber-strike .amber-shape-rect {
-  width: 48px;
-  height: 36px;
+  width: 34px;
+  height: 26px;
   background: var(--accent);
-  top: -4px;
-  right: -6px;
+  top: 2px;
+  right: 2px;
   border-radius: 2px;
   transform: rotate(12deg);
 }
@@ -52,11 +56,11 @@
 .tpl-amber-strike .amber-shape-tri {
   width: 0;
   height: 0;
-  border-left: 28px solid transparent;
-  border-right: 28px solid transparent;
-  border-top: 40px solid #1a1a1a;
-  left: -8px;
-  bottom: -4px;
+  border-left: 16px solid transparent;
+  border-right: 16px solid transparent;
+  border-top: 22px solid #1a1a1a;
+  left: 2px;
+  bottom: 2px;
   transform: rotate(-8deg);
 }
 

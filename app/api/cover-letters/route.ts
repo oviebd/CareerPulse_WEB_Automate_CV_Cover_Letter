@@ -45,6 +45,7 @@ export async function POST(request: Request) {
       applicant_email?: string | null;
       applicant_phone?: string | null;
       applicant_location?: string | null;
+      hiring_manager_name?: string | null;
       job_ids?: string[];
       source_type?: 'job_description' | 'existing_cover_letter' | 'scratch' | null;
     };
@@ -76,6 +77,7 @@ export async function POST(request: Request) {
       applicant_email: body.applicant_email?.trim() || null,
       applicant_phone: body.applicant_phone?.trim() || null,
       applicant_location: body.applicant_location?.trim() || null,
+      hiring_manager_name: body.hiring_manager_name?.trim() || null,
       job_ids: jobIds,
       source_type: body.source_type ?? null,
     });
