@@ -44,6 +44,7 @@ type ExportBody = {
   hiring_manager_name?: string | null;
   locale?: string;
   font_family?: string;
+  single_column?: boolean;
 };
 
 function pickGeneralOrLatest(rows: Record<string, unknown>[]) {
@@ -136,7 +137,8 @@ export async function POST(request: Request) {
             snapshot,
             null,
             body.font_family ?? (jobCv.font_family as string | undefined),
-            format
+            format,
+            Boolean(body.single_column)
           );
           const companySlug = resolvedCompany
             .toLowerCase()
@@ -203,7 +205,8 @@ export async function POST(request: Request) {
           snapshot,
           resolvedCoreCvId,
           body.font_family,
-          format
+          format,
+          Boolean(body.single_column)
         );
         return new NextResponse(new Uint8Array(pdf), {
           status: 200,

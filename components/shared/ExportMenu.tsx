@@ -14,11 +14,15 @@ export interface ExportMenuProps {
   canExport?: boolean;
   /** Free tier sees the DOCX option but gets an upgrade toast on click. */
   canDocx: boolean;
-  onExport: (format: ExportFormat) => void;
+  onExport: (format: ExportFormat, opts?: { singleColumn?: boolean }) => void;
   label?: string;
   size?: 'sm' | 'md';
   /** Stretch trigger to container width (e.g. preview footer). */
   fullWidth?: boolean;
+  /** True for two-column/premium templates (atsRisk !== 'low'): labels the
+   * DOCX item "Word (editable)" and adds a second "ATS-friendly Word
+   * (single column)" item that flattens the layout for ATS parsers. */
+  highAtsRiskTemplate?: boolean;
 }
 
 /**
@@ -34,6 +38,7 @@ export function ExportMenu({
   label = 'Export',
   size = 'sm',
   fullWidth = false,
+  highAtsRiskTemplate = false,
 }: ExportMenuProps) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -55,9 +60,28 @@ export function ExportMenu({
 
   const busy = busyFormat !== null;
 
-  const items: { format: ExportFormat; label: string; icon: typeof FileDown }[] = [
+  const items: {
+    format: ExportFormat;
+    label: string;
+    icon: typeof FileDown;
+    singleColumn?: boolean;
+  }[] = [
     { format: 'pdf', label: 'PDF', icon: FileDown },
-    { format: 'docx', label: 'Google Docs (Word)', icon: FileText },
+    {
+      format: 'docx',
+      label: highAtsRiskTemplate ? 'Word (editable)' : 'Word',
+      icon: FileText,
+    },
+    ...(highAtsRiskTemplate
+      ? [
+          {
+            format: 'docx' as ExportFormat,
+            label: 'ATS-friendly Word (single column)',
+            icon: FileText,
+            singleColumn: true,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -91,15 +115,15 @@ export function ExportMenu({
           role="menu"
           className="absolute right-0 top-full z-[90] mt-2 min-w-[230px] overflow-hidden rounded-xl border border-[var(--color-border)]/60 bg-[var(--color-surface)] py-1 shadow-lg"
         >
-          {items.map(({ format, label: itemLabel, icon: Icon }) => (
+          {items.map(({ format, label: itemLabel, icon: Icon, singleColumn }) => (
             <button
-              key={format}
+              key={singleColumn ? `${format}-single-column` : format}
               type="button"
               role="menuitem"
               disabled={disabled || busy}
               onClick={() => {
                 setOpen(false);
-                onExport(format);
+                onExport(format, singleColumn ? { singleColumn: true } : undefined);
               }}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--color-text-primary)] transition hover:bg-[var(--color-hover-surface)] disabled:cursor-not-allowed disabled:opacity-40"
             >

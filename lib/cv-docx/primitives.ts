@@ -1,6 +1,7 @@
 import {
   AlignmentType,
   BorderStyle,
+  ExternalHyperlink,
   Paragraph,
   ShadingType,
   TabStopType,
@@ -12,6 +13,37 @@ import {
   WidthType,
 } from 'docx';
 import type { DocxBlock, DocxTheme } from './types';
+
+/** Short host-only display text for a URL, matching linkDisplayUrl() in sections.js. */
+export function linkDisplayUrl(href: string): string {
+  const u = (href ?? '').trim();
+  if (!u) return '';
+  try {
+    const url = new URL(u.includes('//') ? u : `https://${u}`);
+    const h = url.hostname.replace(/^www\./, '');
+    return h.length > 32 ? `${h.slice(0, 29)}…` : h;
+  } catch {
+    return u.length > 36 ? `${u.slice(0, 33)}…` : u;
+  }
+}
+
+/** A clickable hyperlink run with short display text instead of the full URL. */
+export function hyperlinkRun(
+  theme: DocxTheme,
+  url: string,
+  opts?: { size?: number; color?: string; displayText?: string }
+): ExternalHyperlink {
+  const href = url.includes('//') ? url : `https://${url}`;
+  return new ExternalHyperlink({
+    link: href,
+    children: [
+      run(theme, opts?.displayText ?? linkDisplayUrl(url), {
+        size: opts?.size,
+        color: opts?.color ?? theme.linkColor,
+      }),
+    ],
+  });
+}
 
 export function twipPct(pct: number, total = 9360): number {
   return Math.round((total * pct) / 100);
@@ -119,19 +151,22 @@ export function entryHeader(
 
 export function subline(
   theme: DocxTheme,
-  text: string,
+  text: string | (TextRun | ExternalHyperlink)[],
   color?: string,
   opts?: { inSidebar?: boolean }
 ): Paragraph {
   const defaultColor = opts?.inSidebar ? theme.sidebarText : theme.mutedColor;
   return new Paragraph({
     spacing: { after: opts?.inSidebar ? 40 : 20 },
-    children: [
-      run(theme, text, {
-        size: opts?.inSidebar ? 16 : 19,
-        color: color ?? defaultColor,
-      }),
-    ],
+    children:
+      typeof text === 'string'
+        ? [
+            run(theme, text, {
+              size: opts?.inSidebar ? 16 : 19,
+              color: color ?? defaultColor,
+            }),
+          ]
+        : text,
   });
 }
 
@@ -166,7 +201,7 @@ export function labeledLine(
 
 export function centeredLine(
   theme: DocxTheme,
-  text: string,
+  text: string | (TextRun | ExternalHyperlink)[],
   opts?: {
     bold?: boolean;
     size?: number;
@@ -178,14 +213,17 @@ export function centeredLine(
   return new Paragraph({
     alignment: AlignmentType.CENTER,
     spacing: { after: opts?.after ?? 20 },
-    children: [
-      run(theme, text, {
-        bold: opts?.bold,
-        size: opts?.size,
-        color: opts?.color,
-        font: opts?.font,
-      }),
-    ],
+    children:
+      typeof text === 'string'
+        ? [
+            run(theme, text, {
+              bold: opts?.bold,
+              size: opts?.size,
+              color: opts?.color,
+              font: opts?.font,
+            }),
+          ]
+        : text,
   });
 }
 

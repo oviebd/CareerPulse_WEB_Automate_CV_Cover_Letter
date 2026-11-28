@@ -350,7 +350,7 @@ export function CVEditor() {
     }
   }, [flushAutosave, queryClient, router]);
 
-  async function performExport(format: ExportFormat = 'pdf') {
+  async function performExport(format: ExportFormat = 'pdf', singleColumn = false) {
     if (!cvData || !selectedTemplateId) return;
     setExportingFormat(format);
     try {
@@ -361,6 +361,7 @@ export function CVEditor() {
           accent_color: accent,
           font_family: fontFamily,
           cv_snapshot: previewPayloadFromCVData(cvData),
+          single_column: singleColumn,
         },
         format
       );
@@ -374,7 +375,7 @@ export function CVEditor() {
     }
   }
 
-  function runExport(format: ExportFormat = 'pdf') {
+  function runExport(format: ExportFormat = 'pdf', opts?: { singleColumn?: boolean }) {
     if (!cvData || !selectedTemplateId) return;
     if (!allowed) {
       openGoPremium('template');
@@ -386,12 +387,17 @@ export function CVEditor() {
         : !canAccessFeature(tier, 'pdfExport');
     if (needsPremium) {
       requirePremium(format === 'docx' ? 'docx' : 'export', () => {
-        void performExport(format);
+        void performExport(format, opts?.singleColumn);
       });
       return;
     }
-    void performExport(format);
+    void performExport(format, opts?.singleColumn);
   }
+
+  const selectedTemplateConfig = selectedTemplateId
+    ? TEMPLATE_CONFIGS[selectedTemplateId as keyof typeof TEMPLATE_CONFIGS]
+    : undefined;
+  const highAtsRiskTemplate = (selectedTemplateConfig?.atsRisk ?? 'low') !== 'low';
 
   const ats = cvData
     ? buildATSReport(cvData)
@@ -527,9 +533,10 @@ export function CVEditor() {
             disabled={!cvData || !selectedTemplateId}
             canExport={canAccessFeature(tier, 'pdfExport')}
             canDocx={canAccessFeature(tier, 'docxExport')}
-            onExport={(format) => {
+            highAtsRiskTemplate={highAtsRiskTemplate}
+            onExport={(format, opts) => {
               requireAuth(() => {
-                void runExport(format);
+                void runExport(format, opts);
               })();
             }}
           />

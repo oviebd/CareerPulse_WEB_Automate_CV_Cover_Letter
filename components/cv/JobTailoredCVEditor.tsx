@@ -508,7 +508,7 @@ export function JobTailoredCVEditor() {
   }, []);
 
   const performExport = useCallback(
-    async (format: ExportFormat = 'pdf') => {
+    async (format: ExportFormat = 'pdf', singleColumn = false) => {
       if (!draft || !selectedTemplateId) return;
       setExportingFormat(format);
       try {
@@ -519,6 +519,7 @@ export function JobTailoredCVEditor() {
                 accent_color: accent,
                 font_family: fontFamily,
                 cv_snapshot: previewPayloadFromCVData(draft),
+                single_column: singleColumn,
               }
             : {
                 job_cv_id: id,
@@ -526,6 +527,7 @@ export function JobTailoredCVEditor() {
                 accent_color: accent,
                 font_family: fontFamily,
                 cv_snapshot: previewPayloadFromCVData(draft),
+                single_column: singleColumn,
               },
           format
         );
@@ -542,7 +544,7 @@ export function JobTailoredCVEditor() {
   );
 
   const exportPdf = useCallback(
-    (format: ExportFormat = 'pdf') => {
+    (format: ExportFormat = 'pdf', opts?: { singleColumn?: boolean }) => {
       if (!draft || !selectedTemplateId) return;
       if (!allowed) {
         openGoPremium('template');
@@ -554,14 +556,18 @@ export function JobTailoredCVEditor() {
           : !canAccessFeature(tier, 'pdfExport');
       if (needsPremium) {
         requirePremium(format === 'docx' ? 'docx' : 'export', () => {
-          void performExport(format);
+          void performExport(format, opts?.singleColumn);
         });
         return;
       }
-      void performExport(format);
+      void performExport(format, opts?.singleColumn);
     },
     [allowed, draft, openGoPremium, performExport, requirePremium, selectedTemplateId, tier]
   );
+
+  const selectedTemplateConfig =
+    TEMPLATE_CONFIGS[normalizeTemplateId(selectedTemplateId) as TemplateId];
+  const highAtsRiskTemplate = (selectedTemplateConfig?.atsRisk ?? 'low') !== 'low';
 
   useEffect(() => {
     if (templatesLoading || !templates.length) return;
@@ -1196,8 +1202,9 @@ export function JobTailoredCVEditor() {
             disabled={!draft || !selectedTemplateId}
             canExport={canAccessFeature(tier, 'pdfExport')}
             canDocx={canAccessFeature(tier, 'docxExport')}
-            onExport={(format) => {
-              void exportPdf(format);
+            highAtsRiskTemplate={highAtsRiskTemplate}
+            onExport={(format, opts) => {
+              void exportPdf(format, opts);
             }}
           />
         }

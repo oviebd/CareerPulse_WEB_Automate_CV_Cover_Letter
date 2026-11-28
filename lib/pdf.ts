@@ -150,7 +150,8 @@ export async function exportCV(
   snapshot?: Partial<CVProfile> | null,
   coreCvId?: string | null,
   fontFamily?: string,
-  format: 'pdf' | 'docx' = 'pdf'
+  format: 'pdf' | 'docx' = 'pdf',
+  docxSingleColumn = false
 ): Promise<{ pdf: Buffer; filename: string }> {
   const profile = await getProfilesRepo().getById(userId);
   const tier = effectiveAccessTier(profile);
@@ -203,7 +204,7 @@ export async function exportCV(
     if (!canAccessFeature(tier, 'docxExport')) {
       throw new Error('DOCX_FORBIDDEN');
     }
-    const docx = await generateCVDocx(cvData);
+    const docx = await generateCVDocx(cvData, { singleColumn: docxSingleColumn });
     return { pdf: docx, filename };
   }
 

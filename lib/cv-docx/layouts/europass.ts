@@ -15,7 +15,7 @@ import {
   buildSection,
 } from '../sections/builders';
 import { europassHeaderBar, run, sectionHeading, subline } from '../primitives';
-import { linksLine } from '../sections/builders';
+import { linksRuns } from '../sections/builders';
 import { dateRange } from '../utils';
 
 export function buildEuropassLayout(
@@ -53,8 +53,8 @@ export function buildEuropassLayout(
     }
   }
 
-  const links = linksLine(cvData);
-  if (links) blocks.push(subline(theme, links));
+  const linkChildren = linksRuns(theme, cvData);
+  if (linkChildren.length) blocks.push(subline(theme, linkChildren));
 
   return blocks;
 }
