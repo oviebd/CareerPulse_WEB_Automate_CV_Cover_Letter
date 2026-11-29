@@ -163,6 +163,8 @@ export function CVEditor() {
   const [previewBusy, setPreviewBusy] = useState(false);
   const previewUrlRef = useRef<string | null>(null);
   const previewHtmlRef = useRef<string | null>(null);
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const previewRequestSeqRef = useRef(0);
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [editorTab, setEditorTab] = useState<CVFormTab>('header');
   const [zoom, setZoom] = useState(100);
@@ -272,12 +274,20 @@ export function CVEditor() {
     async (opts?: { showBusy?: boolean }) => {
       if (!selectedTemplateId || !cvData) return;
       const showBusy = opts?.showBusy !== false;
+      // Abort any in-flight preview request and stamp this one with the
+      // next sequence number, so a slow earlier response can never
+      // overwrite what a faster, more recent request already rendered.
+      previewAbortRef.current?.abort();
+      const controller = new AbortController();
+      previewAbortRef.current = controller;
+      const seq = ++previewRequestSeqRef.current;
       if (showBusy) setPreviewBusy(true);
       try {
         const snapshot = previewPayloadFromCVData(cvData);
         const res = await fetch('/api/cv/preview-html', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             template_id: selectedTemplateId,
             accent_color: accent,
@@ -290,6 +300,7 @@ export function CVEditor() {
           }),
         });
         const text = await res.text();
+        if (seq !== previewRequestSeqRef.current) return;
         if (!res.ok) {
           setPreviewSrc('');
           previewHtmlRef.current = null;
@@ -299,9 +310,13 @@ export function CVEditor() {
           urlRef: previewUrlRef,
           htmlRef: previewHtmlRef,
         });
+        if (seq !== previewRequestSeqRef.current) return;
         if (url) setPreviewSrc(url);
+      } catch (e) {
+        if (e instanceof Error && e.name === 'AbortError') return;
+        throw e;
       } finally {
-        if (showBusy) setPreviewBusy(false);
+        if (seq === previewRequestSeqRef.current && showBusy) setPreviewBusy(false);
       }
     },
     [selectedTemplateId, cvData, accent, fontFamily]
@@ -317,6 +332,7 @@ export function CVEditor() {
 
   useEffect(() => {
     return () => {
+      previewAbortRef.current?.abort();
       revokePreviewBlob({ urlRef: previewUrlRef, htmlRef: previewHtmlRef });
     };
   }, []);
@@ -350,7 +366,7 @@ export function CVEditor() {
     }
   }, [flushAutosave, queryClient, router]);
 
-  async function performExport(format: ExportFormat = 'pdf') {
+  async function performExport(format: ExportFormat = 'pdf', singleColumn = false) {
     if (!cvData || !selectedTemplateId) return;
     setExportingFormat(format);
     try {
@@ -361,6 +377,7 @@ export function CVEditor() {
           accent_color: accent,
           font_family: fontFamily,
           cv_snapshot: previewPayloadFromCVData(cvData),
+          single_column: singleColumn,
         },
         format
       );
@@ -374,7 +391,7 @@ export function CVEditor() {
     }
   }
 
-  function runExport(format: ExportFormat = 'pdf') {
+  function runExport(format: ExportFormat = 'pdf', opts?: { singleColumn?: boolean }) {
     if (!cvData || !selectedTemplateId) return;
     if (!allowed) {
       openGoPremium('template');
@@ -386,12 +403,17 @@ export function CVEditor() {
         : !canAccessFeature(tier, 'pdfExport');
     if (needsPremium) {
       requirePremium(format === 'docx' ? 'docx' : 'export', () => {
-        void performExport(format);
+        void performExport(format, opts?.singleColumn);
       });
       return;
     }
-    void performExport(format);
+    void performExport(format, opts?.singleColumn);
   }
+
+  const selectedTemplateConfig = selectedTemplateId
+    ? TEMPLATE_CONFIGS[selectedTemplateId as keyof typeof TEMPLATE_CONFIGS]
+    : undefined;
+  const highAtsRiskTemplate = (selectedTemplateConfig?.atsRisk ?? 'low') !== 'low';
 
   const ats = cvData
     ? buildATSReport(cvData)
@@ -527,9 +549,10 @@ export function CVEditor() {
             disabled={!cvData || !selectedTemplateId}
             canExport={canAccessFeature(tier, 'pdfExport')}
             canDocx={canAccessFeature(tier, 'docxExport')}
-            onExport={(format) => {
+            highAtsRiskTemplate={highAtsRiskTemplate}
+            onExport={(format, opts) => {
               requireAuth(() => {
-                void runExport(format);
+                void runExport(format, opts);
               })();
             }}
           />

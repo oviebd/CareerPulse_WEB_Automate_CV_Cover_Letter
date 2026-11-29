@@ -13,10 +13,11 @@ export function resolveCoverLetterTheme(
   };
 }
 
-export function bodyLines(htmlBody: string): string[] {
-  return htmlBody
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+/** `cover_letter_body` is plain text (real `\n`, not HTML-escaped) — the
+ * HTML path escapes and <br/>-ifies its own copy separately. DOCX text runs
+ * render it as-is, so this just splits into non-empty paragraph lines. */
+export function bodyLines(body: string): string[] {
+  return body
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l.length > 0);

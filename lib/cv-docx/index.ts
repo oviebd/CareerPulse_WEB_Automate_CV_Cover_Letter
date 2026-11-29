@@ -33,13 +33,16 @@ function watermarkFooter(theme: ReturnType<typeof resolveDocxTheme>): Footer {
   });
 }
 
-async function buildDocumentBlocks(cvData: CVData): Promise<DocxBlock[]> {
+async function buildDocumentBlocks(
+  cvData: CVData,
+  opts?: { singleColumn?: boolean }
+): Promise<DocxBlock[]> {
   const tid = normalizeTemplateId(cvData.meta?.templateId);
   const themed: CVData = {
     ...cvData,
     meta: { ...cvData.meta, templateId: tid },
   };
-  const theme = resolveDocxTheme(themed);
+  const theme = resolveDocxTheme(themed, opts);
 
   if (theme.googleDocsCompat) {
     return buildGoogleDocsLayout(themed, theme);
@@ -59,11 +62,18 @@ async function buildDocumentBlocks(cvData: CVData): Promise<DocxBlock[]> {
 
 /**
  * Build a themed Word (.docx) CV mirroring PDF template layout families.
+ * `singleColumn` flattens two-column/premium table layouts into an
+ * ATS-friendly single-column document (see ExportMenu's "ATS-friendly
+ * Word" option) — default is the real per-template layout (two-column
+ * table for modern/creative/technical and the five premium templates).
  */
-export async function generateCVDocx(cvData: CVData): Promise<Buffer> {
-  const theme = resolveDocxTheme(cvData);
+export async function generateCVDocx(
+  cvData: CVData,
+  opts?: { singleColumn?: boolean }
+): Promise<Buffer> {
+  const theme = resolveDocxTheme(cvData, opts);
   const watermark = Boolean(cvData.watermark);
-  const children = await buildDocumentBlocks(cvData);
+  const children = await buildDocumentBlocks(cvData, opts);
 
   const doc = new Document({
     sections: [

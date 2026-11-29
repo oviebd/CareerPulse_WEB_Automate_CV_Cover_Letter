@@ -63,11 +63,21 @@ export function buildClModern(
     );
   }
 
-  const roleLine = [vars.job_title, vars.company_name].filter(Boolean).join(' · ');
   const out: (Paragraph | Table)[] = [headerTableTwoCol(theme, left, right)];
-  if (roleLine) {
-    out.push(para(theme, roleLine, { bold: true, spacingBefore: 200, spacingAfter: 200 }));
+  if (vars.company_name) {
+    out.push(para(theme, vars.company_name, { bold: true, spacingBefore: 200 }));
   }
+  if (vars.hiring_manager_name) {
+    out.push(para(theme, vars.hiring_manager_name));
+  }
+  if (vars.role_at_company) {
+    out.push(para(theme, vars.role_at_company, { bold: true, spacingAfter: 200 }));
+  }
+  out.push(para(theme, vars.salutation || 'Dear Hiring Manager,', { spacingAfter: 160 }));
   out.push(...bodyParagraphs(theme, lines));
+  out.push(para(theme, vars.closing || 'Sincerely,', { spacingBefore: 240 }));
+  if (vars.applicant_name) {
+    out.push(para(theme, vars.applicant_name, { bold: true }));
+  }
   return out;
 }

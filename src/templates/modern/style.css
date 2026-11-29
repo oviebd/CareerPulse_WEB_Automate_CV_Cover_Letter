@@ -1,9 +1,14 @@
-/* Modern — two-column, accent header */
+/* Modern — two-column, sans + accent header band for Tech/Product/Startups */
+.cv-page {
+  font-family: var(--cv-font, 'Inter', system-ui, sans-serif);
+}
 .cv-two-col {
   display: grid;
   grid-template-columns: 32% 1fr;
   gap: 16pt;
   align-items: start;
+  position: relative;
+  z-index: 1;
 }
 .cv-sidebar {
   background: #f8fafc;
@@ -11,12 +16,29 @@
   border-radius: 8pt;
   font-size: 9pt;
 }
-.cv-main .cv-header h1 {
-  color: var(--cv-accent, #6c63ff);
-}
-.cv-section-title {
+.cv-sidebar .cv-section-title {
   color: var(--cv-accent, #6c63ff);
   border-bottom-color: var(--cv-accent, #6c63ff);
+}
+.cv-header {
+  display: flex;
+  gap: 12pt;
+  align-items: flex-start;
+  padding-bottom: 10pt;
+  border-bottom: 2pt solid var(--cv-accent, #6c63ff);
+}
+.cv-main .cv-header h1 {
+  color: var(--cv-accent, #6c63ff);
+  font-weight: 800;
+}
+.cv-main .cv-section-title {
+  color: var(--cv-accent, #6c63ff);
+  border-bottom-color: var(--cv-accent, #6c63ff);
+}
+.cv-role {
+  color: var(--cv-accent, #6c63ff);
+  font-style: normal;
+  font-weight: 600;
 }
 .skill-bar {
   display: inline-block;
@@ -38,10 +60,32 @@
   height: 72pt;
   border-radius: 50%;
   object-fit: cover;
-  border: 2pt solid #e2e8f0;
+  border: 2pt solid var(--cv-accent, #6c63ff);
 }
-.cv-header {
-  display: flex;
-  gap: 12pt;
-  align-items: flex-start;
+.cv-sidebar .tag {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: var(--cv-accent, #6c63ff);
+}
+
+/* The grid's own sidebar box only spans as much as its content — on a
+   second page it would otherwise leave an empty, un-colored strip where
+   the sidebar column used to be. A fixed layer repeats on every printed
+   page so the sidebar color continues cleanly past page 1. Print-only —
+   in screen preview the body is centered with its own max-width, so a
+   viewport-fixed layer would not line up with it. */
+@media print {
+  .tpl-modern.cv-page {
+    position: relative;
+  }
+  .tpl-modern.cv-page::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 71.2mm;
+    height: 100%;
+    background: #f8fafc;
+    z-index: 0;
+  }
 }

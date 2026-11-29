@@ -138,6 +138,10 @@
   margin-bottom: 3pt;
 }
 
+.tpl-golden-hour .golden-skill-name .skill-label {
+  color: #a0a0b0;
+}
+
 .tpl-golden-hour .golden-sbar {
   height: 3px;
   width: 100px;

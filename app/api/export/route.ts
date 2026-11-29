@@ -41,7 +41,10 @@ type ExportBody = {
   applicant_email?: string | null;
   applicant_phone?: string | null;
   applicant_location?: string | null;
+  hiring_manager_name?: string | null;
+  locale?: string;
   font_family?: string;
+  single_column?: boolean;
 };
 
 function pickGeneralOrLatest(rows: Record<string, unknown>[]) {
@@ -134,7 +137,8 @@ export async function POST(request: Request) {
             snapshot,
             null,
             body.font_family ?? (jobCv.font_family as string | undefined),
-            format
+            format,
+            Boolean(body.single_column)
           );
           const companySlug = resolvedCompany
             .toLowerCase()
@@ -201,7 +205,8 @@ export async function POST(request: Request) {
           snapshot,
           resolvedCoreCvId,
           body.font_family,
-          format
+          format,
+          Boolean(body.single_column)
         );
         return new NextResponse(new Uint8Array(pdf), {
           status: 200,
@@ -289,6 +294,10 @@ export async function POST(request: Request) {
       typeof body.applicant_location === 'string'
         ? body.applicant_location
         : cl.applicant_location;
+    const hiringManagerName =
+      typeof body.hiring_manager_name === 'string'
+        ? body.hiring_manager_name
+        : cl.hiring_manager_name;
     const cvRows = await getCvsRepo().listByUser(user.id, { includeArchived: true });
     const cvForLetter = pickGeneralOrLatest(cvRows);
 
@@ -308,8 +317,10 @@ export async function POST(request: Request) {
           applicant_email: applicantEmail,
           applicant_phone: applicantPhone,
           applicant_location: applicantLocation,
+          hiring_manager_name: hiringManagerName,
         },
-        body.primaryColor ?? body.accent_color ?? '#2563EB'
+        body.primaryColor ?? body.accent_color ?? '#2563EB',
+        { locale: typeof body.locale === 'string' ? body.locale : undefined, templateId }
       );
       const buf = await generateCoverLetterDocx(templateId, vars);
       const filePath = `${user.id}/cl-${body.id}-${Date.now()}.docx`;
@@ -346,8 +357,10 @@ export async function POST(request: Request) {
         applicant_email: applicantEmail,
         applicant_phone: applicantPhone,
         applicant_location: applicantLocation,
+        hiring_manager_name: hiringManagerName,
       },
-      body.primaryColor ?? body.accent_color ?? '#2563EB'
+      body.primaryColor ?? body.accent_color ?? '#2563EB',
+      { locale: typeof body.locale === 'string' ? body.locale : undefined, templateId }
     );
     const html = renderCoverLetterPageHtml(templateHtml, vars, tier);
     const pdfBuffer = await generatePDF(html);

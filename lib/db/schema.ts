@@ -168,6 +168,7 @@ export const coverLetters = pgTable('cover_letters', {
   applicantEmail: text('applicant_email'),
   applicantPhone: text('applicant_phone'),
   applicantLocation: text('applicant_location'),
+  hiringManagerName: text('hiring_manager_name'),
   sourceType: text('source_type'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

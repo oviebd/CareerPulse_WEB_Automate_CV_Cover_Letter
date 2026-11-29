@@ -30,6 +30,10 @@ export interface CVMeta {
   pageSize: 'A4' | 'Letter';
   showPhoto: boolean;
   sectionOrder: string[];
+  /** Show "Name — Page X of Y" footer on page 2+ of the PDF. Default off. */
+  showPageFooter?: boolean;
+  /** Tighten spacing/font size until the CV fits the given page count. */
+  fitPages?: 1 | 2 | null;
 }
 
 export interface PersonalInfo {
