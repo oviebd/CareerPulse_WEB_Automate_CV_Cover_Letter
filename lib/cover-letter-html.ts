@@ -43,7 +43,7 @@ export function buildCoverLetterVariables(
     hiring_manager_name?: string | null;
   },
   accent: string,
-  options?: { locale?: string; date?: string | Date }
+  options?: { locale?: string; date?: string | Date; templateId?: string }
 ): CoverLetterDocxVars {
   const applicantName = letter.applicant_name ?? cv?.full_name ?? '';
   const hiringManager = (letter.hiring_manager_name ?? '').trim();
@@ -68,7 +68,7 @@ export function buildCoverLetterVariables(
     job_title: jobTitle,
     hiring_manager_name: hiringManager,
     salutation,
-    closing: 'Sincerely,',
+    closing: options?.templateId === 'cl-formal' ? 'Yours faithfully,' : 'Sincerely,',
     date,
     contact_line: contactLine,
     contact_and_date: [contactLine, date].filter(Boolean).join(' · '),

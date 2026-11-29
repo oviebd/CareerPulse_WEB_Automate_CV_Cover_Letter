@@ -320,7 +320,7 @@ export async function POST(request: Request) {
           hiring_manager_name: hiringManagerName,
         },
         body.primaryColor ?? body.accent_color ?? '#2563EB',
-        { locale: typeof body.locale === 'string' ? body.locale : undefined }
+        { locale: typeof body.locale === 'string' ? body.locale : undefined, templateId }
       );
       const buf = await generateCoverLetterDocx(templateId, vars);
       const filePath = `${user.id}/cl-${body.id}-${Date.now()}.docx`;
@@ -360,7 +360,7 @@ export async function POST(request: Request) {
         hiring_manager_name: hiringManagerName,
       },
       body.primaryColor ?? body.accent_color ?? '#2563EB',
-      { locale: typeof body.locale === 'string' ? body.locale : undefined }
+      { locale: typeof body.locale === 'string' ? body.locale : undefined, templateId }
     );
     const html = renderCoverLetterPageHtml(templateHtml, vars, tier);
     const pdfBuffer = await generatePDF(html);

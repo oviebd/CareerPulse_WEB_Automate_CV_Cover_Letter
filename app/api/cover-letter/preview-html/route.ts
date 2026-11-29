@@ -178,7 +178,7 @@ export async function POST(request: Request) {
           hiring_manager_name: hiringManagerName,
         },
         accent,
-        { locale: typeof body.locale === 'string' ? body.locale : undefined }
+        { locale: typeof body.locale === 'string' ? body.locale : undefined, templateId }
       );
       const html = renderCoverLetterPageHtml(templateHtml, vars, effectiveAccessTier(profile), {
         preview: true,
@@ -264,7 +264,7 @@ export async function POST(request: Request) {
         hiring_manager_name: hiringManagerName,
       },
       accent,
-      { locale: typeof body.locale === 'string' ? body.locale : undefined }
+      { locale: typeof body.locale === 'string' ? body.locale : undefined, templateId }
     );
     const html = renderCoverLetterPageHtml(templateHtml, vars, effectiveAccessTier(profile), {
       preview: true,
