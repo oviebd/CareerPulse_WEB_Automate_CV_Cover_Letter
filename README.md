@@ -160,6 +160,27 @@ Fresh Docker installs apply `db/schema.sql` and `db/seed.sql` automatically.
 - **Premium** unlocks premium CV templates, DOCX export, and ATS auto-fix; promo codes upgrade plans without payment. Paid plans are billed through **Paddle**. See [docs/paddle-setup.md](docs/paddle-setup.md) and [docs/paddle-architecture.md](docs/paddle-architecture.md).
 - Set `SUPER_ADMIN_EMAILS` in `.env.prod` (comma-separated) to bootstrap Super Admin access, then open `/admin`.
 
+## Local dev accounts & password reset
+
+Local development accounts configured in the local Postgres database:
+
+| Account Type | Email | Password | Role |
+|---|---|---|---|
+| **Super User** | `oviecse48@gmail.com` | `1234567890` | `super_admin` |
+| **Normal User** | `test@example.com` | `1234567890` | `user` |
+
+To reset an existing user's password or create a new user (minimum 8 characters), make sure Postgres is running and run `scripts/reset-password.ts`:
+
+```bash
+# Reset or create a normal user
+npx tsx scripts/reset-password.ts --email test@example.com --password newpassword123 --role user
+
+# Reset or create a super admin
+npx tsx scripts/reset-password.ts --email oviecse48@gmail.com --password newpassword123 --role super_admin
+```
+
+The script reads `DATABASE_URL` from `.env.local` automatically (or you can pass `DATABASE_URL=...` inline). Omit `--role` to keep an existing user's current role.
+
 ---
 
 ## Troubleshooting
