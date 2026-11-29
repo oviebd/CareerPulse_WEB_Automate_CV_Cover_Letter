@@ -227,6 +227,12 @@
   background: #f8fafc;
 }
 
+.eu-cefr-table td.eu-lang-native {
+  text-align: left;
+  font-style: italic;
+  color: #64748b;
+}
+
 .tpl-europass .cv-card {
   background: none;
   border: none;

@@ -1,16 +1,47 @@
-/* Creative — accent + photo hero */
+/* Creative — bold header band + photo hero for Designers/Artists/Writers */
+.cv-page {
+  font-family: var(--cv-font, 'Poppins', 'Inter', system-ui, sans-serif);
+}
 .cv-two-col {
   display: grid;
   grid-template-columns: 34% 1fr;
   gap: 18pt;
+  position: relative;
+  z-index: 1;
 }
 .cv-sidebar {
-  background: linear-gradient(180deg, #faf5ff 0%, #fff 40%);
+  background: linear-gradient(180deg, #faf5ff 0%, #fff 55%);
   padding: 14pt;
   border-radius: 12pt;
 }
-.cv-header h1 {
+.cv-sidebar .cv-section-title {
   color: var(--cv-accent, #7c3aed);
+  border-bottom-color: #ddd6fe;
+}
+.cv-main .cv-header {
+  padding: 14pt 16pt;
+  margin: -14mm -16mm 14pt -16mm;
+  background: linear-gradient(120deg, var(--cv-accent, #7c3aed), #a78bfa);
+  color: #fff;
+  position: relative;
+  z-index: 1;
+}
+.cv-main .cv-header h1 {
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.cv-main .cv-subtitle {
+  color: #ede9fe;
+}
+.cv-main .cv-section-title {
+  color: var(--cv-accent, #7c3aed);
+  border-bottom-color: #ddd6fe;
+}
+.cv-role {
+  color: var(--cv-accent, #7c3aed);
+  font-style: normal;
+  font-weight: 600;
 }
 .cv-photo {
   width: 88pt;
@@ -32,4 +63,30 @@
   height: 100%;
   background: var(--cv-accent, #7c3aed);
   border-radius: 3px;
+}
+.cv-sidebar .tag {
+  background: #ede9fe;
+  border-color: #ddd6fe;
+  color: var(--cv-accent, #7c3aed);
+}
+
+/* Fixed layer repeats the sidebar tint on every printed page so page 2+
+   doesn't show a blank strip where the grid's own (content-sized) sidebar
+   box has already ended. Print-only: in the screen/editor preview the body
+   is centered with its own max-width, so a viewport-fixed layer would not
+   line up with it. */
+@media print {
+  .tpl-creative.cv-page {
+    position: relative;
+  }
+  .tpl-creative.cv-page::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 74.4mm;
+    height: 100%;
+    background: #faf5ff;
+    z-index: 0;
+  }
 }

@@ -2,6 +2,27 @@ import { injectTemplateData } from '@/lib/pdf';
 import { resolveEffectiveTier } from '@/lib/dev-subscription';
 import type { CoverLetterDocxVars } from '@/lib/cover-letter-docx/types';
 
+/** Escape a value injected into the raw `{{key}}` HTML templates via string replacement. */
+export function escapeHtml(s: string): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatLetterDate(
+  date: string | Date,
+  locale: string | undefined
+): string {
+  return new Date(date).toLocaleDateString(locale || 'en-GB', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
 export function buildCoverLetterVariables(
   cv: {
     full_name?: string | null;
@@ -19,24 +40,48 @@ export function buildCoverLetterVariables(
     applicant_email?: string | null;
     applicant_phone?: string | null;
     applicant_location?: string | null;
+    hiring_manager_name?: string | null;
   },
-  accent: string
+  accent: string,
+  options?: { locale?: string; date?: string | Date; templateId?: string }
 ): CoverLetterDocxVars {
-  const today = new Date().toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const applicantName = letter.applicant_name ?? cv?.full_name ?? '';
+  const hiringManager = (letter.hiring_manager_name ?? '').trim();
+  const salutation = hiringManager
+    ? `Dear ${hiringManager},`
+    : 'Dear Hiring Manager,';
+  const email = letter.applicant_email ?? cv?.email ?? '';
+  const phone = letter.applicant_phone ?? cv?.phone ?? '';
+  const location = letter.applicant_location ?? cv?.location ?? '';
+  const companyName = letter.company_name ?? '';
+  const jobTitle = letter.job_title ?? letter.applicant_role ?? '';
+  const date = formatLetterDate(options?.date ?? new Date(), options?.locale);
+  const contactLine = [email, phone, location].filter(Boolean).join(' · ');
+
   return {
-    applicant_name: letter.applicant_name ?? cv?.full_name ?? '',
-    applicant_email: letter.applicant_email ?? cv?.email ?? '',
-    applicant_phone: letter.applicant_phone ?? cv?.phone ?? '',
-    applicant_location: letter.applicant_location ?? cv?.location ?? '',
+    applicant_name: applicantName,
+    applicant_email: email,
+    applicant_phone: phone,
+    applicant_location: location,
     applicant_linkedin: cv?.linkedin_url ?? '',
-    company_name: letter.company_name ?? '',
-    job_title: letter.job_title ?? letter.applicant_role ?? '',
-    date: today,
-    cover_letter_body: letter.content.replaceAll('\n', '<br/>'),
+    company_name: companyName,
+    job_title: jobTitle,
+    hiring_manager_name: hiringManager,
+    salutation,
+    closing: options?.templateId === 'cl-formal' ? 'Yours faithfully,' : 'Sincerely,',
+    date,
+    contact_line: contactLine,
+    contact_and_date: [contactLine, date].filter(Boolean).join(' · '),
+    subject_line: jobTitle ? `Re: ${jobTitle}` : '',
+    role_at_company:
+      jobTitle && companyName
+        ? `${jobTitle} at ${companyName}`
+        : jobTitle || companyName,
+    // Kept as plain text (real \n, no HTML escaping) — this is the shared
+    // value DOCX text runs consume directly. The HTML path escapes it (and
+    // every other field) separately in renderCoverLetterPageHtml, right
+    // before injectTemplateData's unescaped {{key}} substitution.
+    cover_letter_body: letter.content,
     primary_color: accent,
   };
 }
@@ -72,13 +117,25 @@ export function injectPreviewStyles(html: string): string {
   return html.replace('</head>', `<style>${previewCss}</style></head>`);
 }
 
+/** Escape every variable for the `{{key}}` HTML templates; `cover_letter_body`
+ * additionally gets its newlines turned into `<br/>` after escaping, so a
+ * `<script>` or `<b>` typed into the letter body renders as literal text. */
+function escapeVarsForHtml(vars: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(vars)) {
+    const escaped = escapeHtml(value ?? '');
+    out[key] = key === 'cover_letter_body' ? escaped.replaceAll('\n', '<br/>') : escaped;
+  }
+  return out;
+}
+
 export function renderCoverLetterPageHtml(
   templateHtml: string,
   vars: Record<string, string>,
   subscriptionTier: string | null | undefined,
   { preview = false }: { preview?: boolean } = {}
 ): string {
-  let html = injectTemplateData(templateHtml, vars);
+  let html = injectTemplateData(templateHtml, escapeVarsForHtml(vars));
   html = applyCoverLetterWatermark(html, subscriptionTier);
   if (preview) html = injectPreviewStyles(html);
   return html;

@@ -80,6 +80,7 @@ export function useUpdateCoverLetter() {
       applicant_email: string | null;
       applicant_phone: string | null;
       applicant_location: string | null;
+      hiring_manager_name?: string | null;
     }): Promise<CoverLetter> => {
       return apiFetch<CoverLetter>(`/api/cover-letters/${payload.id}`, {
         method: 'PATCH',
@@ -94,6 +95,9 @@ export function useUpdateCoverLetter() {
           applicant_email: payload.applicant_email,
           applicant_phone: payload.applicant_phone,
           applicant_location: payload.applicant_location,
+          ...(payload.hiring_manager_name !== undefined
+            ? { hiring_manager_name: payload.hiring_manager_name }
+            : {}),
         }),
       });
     },

@@ -224,9 +224,16 @@ function CVTemplatesPageContent() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h2 className="font-semibold">{name}</h2>
-                    <Badge variant="default" className="mt-1 capitalize">
-                      {category}
-                    </Badge>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      <Badge variant="default" className="capitalize">
+                        {category}
+                      </Badge>
+                      {cfg.atsRisk === 'low' ? (
+                        <Badge variant="success">ATS-safe</Badge>
+                      ) : (
+                        <Badge variant="default">Design-first</Badge>
+                      )}
+                    </div>
                   </div>
                   {isPremium ? (
                     <Badge variant="warning">Premium</Badge>

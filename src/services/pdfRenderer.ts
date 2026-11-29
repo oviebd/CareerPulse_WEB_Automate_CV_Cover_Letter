@@ -125,9 +125,20 @@ export function renderUnifiedHtml(cvData: CVData): string {
   return html;
 }
 
+function escapeFooterHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 export async function generatePDFFromHtml(
   html: string,
-  opts?: { pageSize?: 'A4' | 'Letter'; printBg?: boolean }
+  opts?: {
+    pageSize?: 'A4' | 'Letter';
+    printBg?: boolean;
+    footerName?: string;
+  }
 ): Promise<Buffer> {
   const b = await getBrowser();
   const page = await b.newPage();
@@ -139,22 +150,88 @@ export async function generatePDFFromHtml(
     height: 1600,
     deviceScaleFactor: 1.5,
   });
+  const footer = opts?.footerName;
   const pdf = await page.pdf({
     format: pageSize,
     printBackground: opts?.printBg ?? true,
     preferCSSPageSize: true,
     scale: 1,
+    displayHeaderFooter: Boolean(footer),
+    headerTemplate: '<span></span>',
+    footerTemplate: footer
+      ? `<div style="width:100%;font-size:8px;color:#94a3b8;text-align:center;font-family:Inter,system-ui,sans-serif;padding-top:2mm;">${escapeFooterHtml(footer)} — Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>`
+      : '<span></span>',
+    margin: footer
+      ? { top: '14mm', bottom: '18mm', left: '16mm', right: '16mm' }
+      : undefined,
   });
   await page.close();
   return Buffer.from(pdf);
 }
 
+/** Step-wise CSS squeeze applied by "fit to N pages" — font-size floors at 9pt. */
+const FIT_SCALE_STEPS = [1, 0.97, 0.94, 0.91, 0.9] as const;
+
+function applyFitScale(html: string, scale: number): string {
+  if (scale >= 1) return html;
+  const bodyPt = Math.max(9, Math.round(10 * scale * 10) / 10);
+  const css = `<style>
+    .cv-page { font-size: ${bodyPt}pt !important; }
+    .cv-section { margin-bottom: ${(12 * scale).toFixed(1)}pt !important; }
+    .cv-section-title { margin: ${(16 * scale).toFixed(1)}pt 0 ${(8 * scale).toFixed(1)}pt !important; }
+    .cv-card, .exp-block, .edu-block, .proj-block { margin-bottom: ${(10 * scale).toFixed(1)}pt !important; }
+    .cv-bullets { margin-top: ${(6 * scale).toFixed(1)}pt !important; }
+  </style>`;
+  return html.replace('</head>', `${css}</head>`);
+}
+
+async function countPdfPages(buf: Buffer): Promise<number> {
+  try {
+    const { ensurePdfjsServerReady } = await import('@/lib/pdfjs-server');
+    const pdfjs = await ensurePdfjsServerReady();
+    const doc = await pdfjs.getDocument({
+      data: new Uint8Array(buf),
+      useSystemFonts: true,
+      isEvalSupported: false,
+      useWorkerFetch: false,
+      disableFontFace: true,
+    }).promise;
+    const n = doc.numPages;
+    await doc.destroy();
+    return n;
+  } catch {
+    return 1;
+  }
+}
+
 export async function generateCVPdf(cvData: CVData): Promise<Buffer> {
-  const html = renderUnifiedHtml(cvData);
-  return generatePDFFromHtml(html, {
-    pageSize: cvData.meta.pageSize ?? 'A4',
+  const pdfOpts = {
+    pageSize: cvData.meta.pageSize ?? ('A4' as const),
     printBg: true,
-  });
+    footerName: cvData.meta.showPageFooter
+      ? cvData.personal.fullName || undefined
+      : undefined,
+  };
+  const target = cvData.meta.fitPages;
+  const baseHtml = renderUnifiedHtml(cvData);
+  if (!target) {
+    return generatePDFFromHtml(baseHtml, pdfOpts);
+  }
+
+  let lastPdf = await generatePDFFromHtml(baseHtml, pdfOpts);
+  for (const scale of FIT_SCALE_STEPS) {
+    const html = applyFitScale(baseHtml, scale);
+    const pdf = await generatePDFFromHtml(html, pdfOpts);
+    lastPdf = pdf;
+    if ((await countPdfPages(pdf)) <= target) break;
+  }
+  return lastPdf;
+}
+
+/** Page count for the "fit to N pages" editor warning badge. */
+export async function getCVPageCount(cvData: CVData): Promise<number> {
+  const pdf = await generateCVPdf({ ...cvData, meta: { ...cvData.meta, fitPages: null } });
+  return countPdfPages(pdf);
 }
 
 export async function generateCVPreview(cvData: CVData): Promise<string> {

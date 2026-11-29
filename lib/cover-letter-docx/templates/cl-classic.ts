@@ -44,12 +44,16 @@ export function buildClClassic(
   if (vars.company_name) {
     out.push(para(theme, vars.company_name, { bold: true, spacingBefore: 200 }));
   }
-  if (vars.job_title) {
-    out.push(para(theme, `Re: ${vars.job_title}`, { spacingAfter: 200 }));
+  if (vars.hiring_manager_name) {
+    out.push(para(theme, vars.hiring_manager_name));
+  }
+  if (vars.subject_line) {
+    out.push(para(theme, vars.subject_line, { spacingAfter: 200 }));
   }
 
+  out.push(para(theme, vars.salutation || 'Dear Hiring Manager,', { spacingAfter: 160 }));
   out.push(...bodyParagraphs(theme, lines));
-  out.push(para(theme, 'Sincerely,', { spacingBefore: 240 }));
+  out.push(para(theme, vars.closing || 'Sincerely,', { spacingBefore: 240 }));
   if (vars.applicant_name) {
     out.push(para(theme, vars.applicant_name, { bold: true }));
   }

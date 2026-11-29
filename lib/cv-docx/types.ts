@@ -40,7 +40,8 @@ export interface DocxTheme {
   /** Section title uppercase like base.css. */
   sectionTitleUppercase: boolean;
   sidebarWidthPct: number;
-  /** Flatten tables for Google Docs import (default on for all DOCX). */
+  /** ATS-friendly single-column export: flattens two-column/premium table
+   * layouts into plain paragraphs (also Google Docs import friendly). */
   googleDocsCompat: boolean;
 }
 

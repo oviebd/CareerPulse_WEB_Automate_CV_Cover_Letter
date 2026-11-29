@@ -1,4 +1,13 @@
-/* Healthcare — license emphasis */
+/* Healthcare — calm teal, clean, license emphasis for clinical roles */
+.cv-page {
+  font-family: var(--cv-font, 'Inter', system-ui, sans-serif);
+}
+.cv-header h1 {
+  color: #0f766e;
+}
+.cv-subtitle {
+  color: #0d9488;
+}
 .lic-badge {
   display: inline-block;
   background: #ecfdf5;
@@ -13,4 +22,14 @@
 .cv-section-title {
   color: #0f766e;
   border-bottom-color: #5eead4;
+}
+.cv-role {
+  color: #0f766e;
+  font-style: normal;
+  font-weight: 600;
+}
+.tag {
+  background: #ecfdf5;
+  border-color: #99f6e4;
+  color: #0f766e;
 }

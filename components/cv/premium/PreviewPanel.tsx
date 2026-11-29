@@ -47,6 +47,8 @@ interface PreviewPanelProps {
   mobileOnly?: boolean;
   /** When true, only render the desktop aside (no mobile sheet). */
   desktopOnly?: boolean;
+  /** "Fit to N pages" target from meta.fitPages; shows a warning badge when exceeded. */
+  fitPagesTarget?: 1 | 2 | null;
 }
 
 function PreviewContent({
@@ -58,6 +60,7 @@ function PreviewContent({
   onPageChange,
   scrollRef,
   onPageCountChange,
+  fitPagesTarget,
 }: {
   previewSrc: string;
   previewBusy: boolean;
@@ -67,6 +70,7 @@ function PreviewContent({
   onPageChange: (page: number) => void;
   scrollRef: React.RefObject<HTMLDivElement>;
   onPageCountChange: (count: number) => void;
+  fitPagesTarget?: 1 | 2 | null;
 }) {
   const [pageCount, setPageCount] = useState(1);
 
@@ -166,6 +170,12 @@ function PreviewContent({
               : 'Scroll to see the full preview if content is long.'}
           </p>
         ) : null}
+        {fitPagesTarget && pageCount > fitPagesTarget ? (
+          <p className="mt-1 px-1 text-center text-[11px] font-medium text-amber-600">
+            Over target — fitting to {fitPagesTarget} page{fitPagesTarget > 1 ? 's' : ''} but
+            currently {pageCount}.
+          </p>
+        ) : null}
       </div>
 
       <div className="mt-2 flex shrink-0 items-center justify-center gap-4 border-t border-[var(--color-border)] pt-3 font-mono text-xs">
@@ -209,6 +219,7 @@ export function PreviewPanel(props: PreviewPanelProps) {
     footerSlot,
     mobileOnly = false,
     desktopOnly = false,
+    fitPagesTarget = null,
   } = props;
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -224,6 +235,7 @@ export function PreviewPanel(props: PreviewPanelProps) {
       onPageChange={onPageChange}
       scrollRef={scrollRef}
       onPageCountChange={setPageCount}
+      fitPagesTarget={fitPagesTarget}
     />
   );
 

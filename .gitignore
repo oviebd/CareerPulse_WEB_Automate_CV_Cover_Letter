@@ -54,3 +54,6 @@ id_rsa
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# visual regression gallery output (scripts/render-template-gallery.ts)
+/tmp/gallery/

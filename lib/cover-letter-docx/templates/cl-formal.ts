@@ -1,11 +1,4 @@
-import {
-  Paragraph,
-  ShadingType,
-  Table,
-  TableCell,
-  TableRow,
-  WidthType,
-} from 'docx';
+import { BorderStyle, Paragraph, Table } from 'docx';
 import { bodyParagraphs, para, runText } from '../helpers';
 import type { CoverLetterDocxTheme, CoverLetterDocxVars } from '../types';
 import { bodyLines } from '../theme';
@@ -17,57 +10,33 @@ export function buildClFormal(
   const lines = bodyLines(vars.cover_letter_body);
   const out: (Paragraph | Table)[] = [];
 
+  // Letterhead: applicant name + contact, underlined with the accent — a
+  // real header, not a decorative "Professional correspondence" banner.
   out.push(
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              shading: { fill: 'F8FAFC', type: ShadingType.CLEAR },
-              borders: {
-                top: { style: 'single', size: 6, color: theme.accent },
-                bottom: { style: 'single', size: 6, color: theme.accent },
-                left: { style: 'single', size: 6, color: theme.accent },
-                right: { style: 'single', size: 6, color: theme.accent },
-              },
-              children: [
-                new Paragraph({
-                  spacing: { before: 80, after: 80 },
-                  children: [
-                    runText(theme, 'Professional correspondence', {
-                      bold: true,
-                      size: 20,
-                      color: theme.accent,
-                    }),
-                  ],
-                }),
-                new Paragraph({
-                  children: [
-                    runText(theme, vars.applicant_name || ' ', {
-                      bold: true,
-                      size: 28,
-                    }),
-                  ],
-                }),
-              ],
-            }),
-          ],
-        }),
+    new Paragraph({
+      spacing: { after: 60 },
+      border: {
+        bottom: { style: BorderStyle.SINGLE, size: 12, color: theme.accent, space: 6 },
+      },
+      children: [
+        runText(theme, vars.applicant_name || ' ', { bold: true, size: 32, color: theme.accent }),
       ],
     })
   );
+  if (vars.contact_line) {
+    out.push(
+      para(theme, vars.contact_line, { size: 19, color: theme.mutedColor, spacingAfter: 200 })
+    );
+  }
 
-  if (vars.date) out.push(para(theme, vars.date, { spacingBefore: 200 }));
+  if (vars.date) out.push(para(theme, vars.date, { spacingAfter: 200 }));
   if (vars.company_name) out.push(para(theme, vars.company_name, { bold: true }));
-  if (vars.job_title) out.push(para(theme, `Re: ${vars.job_title}`));
-  const contact = [vars.applicant_email, vars.applicant_phone, vars.applicant_location]
-    .filter(Boolean)
-    .join(' · ');
-  if (contact) out.push(para(theme, contact, { size: 19, color: theme.mutedColor }));
+  if (vars.hiring_manager_name) out.push(para(theme, vars.hiring_manager_name));
+  if (vars.subject_line) out.push(para(theme, vars.subject_line, { spacingAfter: 200 }));
 
+  out.push(para(theme, vars.salutation || 'Dear Hiring Manager,', { spacingAfter: 160 }));
   out.push(...bodyParagraphs(theme, lines));
-  out.push(para(theme, 'Yours faithfully,', { spacingBefore: 240 }));
+  out.push(para(theme, vars.closing || 'Yours faithfully,', { spacingBefore: 240 }));
   if (vars.applicant_name) {
     out.push(para(theme, vars.applicant_name, { bold: true }));
   }

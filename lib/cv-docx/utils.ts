@@ -42,11 +42,11 @@ export function nameInitial(full: string): string {
   return t ? t.charAt(0).toUpperCase() : '?';
 }
 
+/** The 5 colorful templates with their own buildXxx() layout in
+ * layouts/premium/index.ts. modern/academic/technical/creative are NOT
+ * premium here — they use two-column-standard.ts or single-column.ts,
+ * and were previously misrouted into this set's amber-strike fallback. */
 const PREMIUM_IDS = new Set([
-  'modern',
-  'academic',
-  'technical',
-  'creative',
   'amber-strike',
   'midnight-pro',
   'golden-hour',

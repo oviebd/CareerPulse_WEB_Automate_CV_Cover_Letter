@@ -61,7 +61,10 @@ function experienceStyleFor(id: TemplateId): ExperienceStyle {
 }
 
 /** Resolve DOCX styling tokens from CVData + template config (mirrors sections.js accent rules). */
-export function resolveDocxTheme(cvData: CVData): DocxTheme {
+export function resolveDocxTheme(
+  cvData: CVData,
+  opts?: { singleColumn?: boolean }
+): DocxTheme {
   const templateId = (cvData.meta?.templateId ?? 'classic') as TemplateId;
   const cfg = TEMPLATE_CONFIGS[templateId];
   const premium = isPremiumTemplate(templateId);
@@ -87,7 +90,15 @@ export function resolveDocxTheme(cvData: CVData): DocxTheme {
         ? '000000'
         : '1A1A2E';
 
-  const bodyFont = mapFont(cvData.meta?.fontFamily);
+  // ats-plain/academic have a template-defined Word-safe font regardless of
+  // the user's chosen webfont — ats-plain wants Arial for parser safety,
+  // academic wants Cambria to match its serif/dense identity.
+  const bodyFont =
+    templateId === 'ats-plain'
+      ? 'Arial'
+      : templateId === 'academic'
+        ? 'Cambria'
+        : mapFont(cvData.meta?.fontFamily);
   const headingFont = templateId === 'executive' ? 'Georgia' : bodyFont;
 
   const sidebarBg =
@@ -131,6 +142,6 @@ export function resolveDocxTheme(cvData: CVData): DocxTheme {
     nameAccent: templateId === 'executive' ? 'C9A84C' : undefined,
     sectionTitleUppercase: !premium && templateId !== 'europass',
     sidebarWidthPct: templateId === 'violet-edge' ? 34 : 32,
-    googleDocsCompat: true,
+    googleDocsCompat: Boolean(opts?.singleColumn),
   };
 }

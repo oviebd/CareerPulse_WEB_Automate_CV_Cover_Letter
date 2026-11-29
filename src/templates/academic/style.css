@@ -1,7 +1,17 @@
-/* Academic — dense, numbered publications */
+/* Academic — serif, dense, publications-first for PhD/Researchers */
 .cv-page {
+  font-family: var(--cv-font, 'Georgia', 'Cambria', serif);
   font-size: 9.5pt;
   line-height: 1.35;
+}
+.cv-header h1 {
+  font-weight: 700;
+  font-family: var(--cv-font, 'Georgia', 'Cambria', serif);
+}
+.cv-section-title {
+  letter-spacing: 0.12em;
+  font-family: var(--cv-font, 'Georgia', 'Cambria', serif);
+  border-bottom-color: #334155;
 }
 .pub-list {
   margin: 0;
@@ -11,6 +21,7 @@
   margin-bottom: 6pt;
   text-align: justify;
 }
-.cv-section-title {
-  letter-spacing: 0.12em;
+.cv-role {
+  font-style: italic;
+  font-weight: 400;
 }

@@ -3,11 +3,12 @@ import type { CVData } from '@/src/types/cv.types';
 import type { DocxBlock, DocxTheme } from '../types';
 import {
   centeredLine,
+  hyperlinkRun,
   run,
   subline,
 } from '../primitives';
 import { buildPhotoParagraph } from '../photo';
-import { contactLine, linksLine } from './builders';
+import { contactLine, linksRuns } from './builders';
 import { labelToNamedPersonalLinkKey } from '@/lib/profile-links';
 import { splitFullName } from '../utils';
 
@@ -45,15 +46,9 @@ export async function buildStandardHeader(
   }
   const contact = contactLine(cvData);
   if (contact) out.push(centeredLine(theme, contact, { size: 19 }));
-  const links = linksLine(cvData);
-  if (links) {
-    out.push(
-      centeredLine(theme, links, {
-        size: 19,
-        color: theme.linkColor,
-        after: 120,
-      })
-    );
+  const linkChildren = linksRuns(theme, cvData, { size: 19, color: theme.linkColor });
+  if (linkChildren.length) {
+    out.push(centeredLine(theme, linkChildren, { after: 120 }));
   }
   return out;
 }
@@ -84,8 +79,8 @@ export async function buildMainColumnHeader(
   if (title) out.push(subline(theme, title));
   const contact = contactLine(cvData);
   if (contact) out.push(subline(theme, contact));
-  const links = linksLine(cvData);
-  if (links) out.push(subline(theme, links, theme.linkColor));
+  const linkChildren = linksRuns(theme, cvData, { color: theme.linkColor });
+  if (linkChildren.length) out.push(subline(theme, linkChildren));
   return out;
 }
 
@@ -178,7 +173,7 @@ export function buildSidebarContact(
   for (const url of sidebarUrls) {
     out.push(
       new Paragraph({
-        children: [run(theme, url!, { size: 16, color: theme.sidebarText })],
+        children: [hyperlinkRun(theme, url!, { size: 16, color: theme.sidebarText })],
       })
     );
   }

@@ -55,6 +55,7 @@ function serializeCoverLetterEditorState(p: {
   applicantEmail: string;
   applicantPhone: string;
   applicantLocation: string;
+  hiringManagerName: string;
 }): string {
   return JSON.stringify(p);
 }
@@ -114,6 +115,7 @@ export default function CoverLetterDetailPage() {
   const [draftApplicantEmail, setDraftApplicantEmail] = useState('');
   const [draftApplicantPhone, setDraftApplicantPhone] = useState('');
   const [draftApplicantLocation, setDraftApplicantLocation] = useState('');
+  const [draftHiringManagerName, setDraftHiringManagerName] = useState('');
   const [accent, setAccent] = useState('#2563EB');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -141,6 +143,7 @@ export default function CoverLetterDetailPage() {
     draftApplicantEmail: '',
     draftApplicantPhone: '',
     draftApplicantLocation: '',
+    draftHiringManagerName: '',
   });
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
 
@@ -154,6 +157,7 @@ export default function CoverLetterDetailPage() {
     draftApplicantEmail,
     draftApplicantPhone,
     draftApplicantLocation,
+    draftHiringManagerName,
   };
 
   const { data: templates = [] } = useCoverLetterTemplates();
@@ -211,6 +215,7 @@ export default function CoverLetterDetailPage() {
       setDraftApplicantEmail(letter.applicant_email ?? '');
       setDraftApplicantPhone(letter.applicant_phone ?? '');
       setDraftApplicantLocation(letter.applicant_location ?? '');
+      setDraftHiringManagerName(letter.hiring_manager_name ?? '');
       setDraftCompanyName(company);
       setDraftJobTitle(jobTitle);
       setSavedSnapshot(
@@ -224,6 +229,7 @@ export default function CoverLetterDetailPage() {
           applicantEmail: letter.applicant_email ?? '',
           applicantPhone: letter.applicant_phone ?? '',
           applicantLocation: letter.applicant_location ?? '',
+          hiringManagerName: letter.hiring_manager_name ?? '',
         })
       );
     }
@@ -246,6 +252,7 @@ export default function CoverLetterDetailPage() {
         applicantEmail: letter.applicant_email ?? '',
         applicantPhone: letter.applicant_phone ?? '',
         applicantLocation: letter.applicant_location ?? '',
+        hiringManagerName: letter.hiring_manager_name ?? '',
       })
     );
   }, [letter, linkedJob, preferredClTemplateId]);
@@ -268,6 +275,7 @@ export default function CoverLetterDetailPage() {
       setDraftApplicantEmail(saved.applicant_email ?? '');
       setDraftApplicantPhone(saved.applicant_phone ?? '');
       setDraftApplicantLocation(saved.applicant_location ?? '');
+      setDraftHiringManagerName(saved.hiring_manager_name ?? '');
       setDraftCompanyName(company);
       setDraftJobTitle(jobTitle);
       setSavedSnapshot(
@@ -281,6 +289,7 @@ export default function CoverLetterDetailPage() {
           applicantEmail: saved.applicant_email ?? '',
           applicantPhone: saved.applicant_phone ?? '',
           applicantLocation: saved.applicant_location ?? '',
+          hiringManagerName: saved.hiring_manager_name ?? '',
         })
       );
     },
@@ -323,6 +332,7 @@ export default function CoverLetterDetailPage() {
               applicant_email: draftApplicantEmail,
               applicant_phone: draftApplicantPhone,
               applicant_location: draftApplicantLocation,
+              hiring_manager_name: draftHiringManagerName,
             }),
           });
           const text = await res.text();
@@ -350,6 +360,7 @@ export default function CoverLetterDetailPage() {
             applicant_email: draftApplicantEmail,
             applicant_phone: draftApplicantPhone,
             applicant_location: draftApplicantLocation,
+            hiring_manager_name: draftHiringManagerName,
           }),
         });
         const text = await res.text();
@@ -372,6 +383,7 @@ export default function CoverLetterDetailPage() {
     draftApplicantEmail,
     draftApplicantPhone,
     draftApplicantLocation,
+    draftHiringManagerName,
     toast,
   ]);
 
@@ -395,6 +407,7 @@ export default function CoverLetterDetailPage() {
     draftApplicantEmail,
     draftApplicantPhone,
     draftApplicantLocation,
+    draftHiringManagerName,
     refreshPreview,
   ]);
 
@@ -408,6 +421,7 @@ export default function CoverLetterDetailPage() {
     applicantEmail: draftApplicantEmail,
     applicantPhone: draftApplicantPhone,
     applicantLocation: draftApplicantLocation,
+    hiringManagerName: draftHiringManagerName,
   });
 
   const isDirty =
@@ -427,6 +441,7 @@ export default function CoverLetterDetailPage() {
         applicantEmail: fields.draftApplicantEmail,
         applicantPhone: fields.draftApplicantPhone,
         applicantLocation: fields.draftApplicantLocation,
+        hiringManagerName: fields.draftHiringManagerName,
       });
       const tmpl = templates.find((x) => x.id === fields.draftTemplateId);
       if (
@@ -457,6 +472,7 @@ export default function CoverLetterDetailPage() {
           applicant_email: fields.draftApplicantEmail.trim() || null,
           applicant_phone: fields.draftApplicantPhone.trim() || null,
           applicant_location: fields.draftApplicantLocation.trim() || null,
+          hiring_manager_name: fields.draftHiringManagerName.trim() || null,
         });
         const afterSave = serializeCoverLetterEditorState({
           content: draftFieldsRef.current.draftContent,
@@ -468,6 +484,7 @@ export default function CoverLetterDetailPage() {
           applicantEmail: draftFieldsRef.current.draftApplicantEmail,
           applicantPhone: draftFieldsRef.current.draftApplicantPhone,
           applicantLocation: draftFieldsRef.current.draftApplicantLocation,
+          hiringManagerName: draftFieldsRef.current.draftHiringManagerName,
         });
         if (afterSave === snapshotAtSave) {
           if (silent) {
@@ -558,6 +575,7 @@ export default function CoverLetterDetailPage() {
               applicant_email: fields.draftApplicantEmail.trim() || null,
               applicant_phone: fields.draftApplicantPhone.trim() || null,
               applicant_location: fields.draftApplicantLocation.trim() || null,
+              hiring_manager_name: fields.draftHiringManagerName.trim() || null,
               job_ids: draftClMeta.savedJobId ? [draftClMeta.savedJobId] : [],
               source_type: draftClMeta.sourceType ?? null,
             }),
@@ -661,6 +679,7 @@ export default function CoverLetterDetailPage() {
       setDraftApplicantEmail(letter.applicant_email ?? '');
       setDraftApplicantPhone(letter.applicant_phone ?? '');
       setDraftApplicantLocation(letter.applicant_location ?? '');
+      setDraftHiringManagerName(letter.hiring_manager_name ?? '');
       setDraftCompanyName(company);
       setDraftJobTitle(jobTitle);
       setSavedSnapshot(
@@ -674,6 +693,7 @@ export default function CoverLetterDetailPage() {
           applicantEmail: letter.applicant_email ?? '',
           applicantPhone: letter.applicant_phone ?? '',
           applicantLocation: letter.applicant_location ?? '',
+          hiringManagerName: letter.hiring_manager_name ?? '',
         })
       );
     }
@@ -710,6 +730,7 @@ export default function CoverLetterDetailPage() {
           applicant_email: draftApplicantEmail,
           applicant_phone: draftApplicantPhone,
           applicant_location: draftApplicantLocation,
+          hiring_manager_name: draftHiringManagerName,
         },
         format
       );
@@ -889,6 +910,12 @@ export default function CoverLetterDetailPage() {
               label="Location"
               value={draftApplicantLocation}
               onChange={(e) => setDraftApplicantLocation(e.target.value)}
+            />
+            <Input
+              label="Hiring manager (optional)"
+              helperText="Used for the salutation"
+              value={draftHiringManagerName}
+              onChange={(e) => setDraftHiringManagerName(e.target.value)}
               className="sm:col-span-2"
             />
           </div>

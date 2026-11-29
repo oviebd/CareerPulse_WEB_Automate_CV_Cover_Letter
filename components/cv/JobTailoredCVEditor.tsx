@@ -163,6 +163,8 @@ export function JobTailoredCVEditor() {
   const [previewBusy, setPreviewBusy] = useState(false);
   const previewUrlRef = useRef<string | null>(null);
   const previewHtmlRef = useRef<string | null>(null);
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const previewRequestSeqRef = useRef(0);
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [editorTab, setEditorTab] = useState<CVFormTab>('photo');
   const [zoom, setZoom] = useState(100);
@@ -458,12 +460,20 @@ export function JobTailoredCVEditor() {
     async (opts?: { showBusy?: boolean }) => {
       if (!draft || !selectedTemplateId) return;
       const showBusy = opts?.showBusy !== false;
+      // Abort any in-flight preview request and stamp this one with the
+      // next sequence number, so a slow earlier response can never
+      // overwrite what a faster, more recent request already rendered.
+      previewAbortRef.current?.abort();
+      const controller = new AbortController();
+      previewAbortRef.current = controller;
+      const seq = ++previewRequestSeqRef.current;
       if (showBusy) setPreviewBusy(true);
       try {
         const snapshot = previewPayloadFromCVData(draft);
         const res = await fetch('/api/cv/preview-html', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             template_id: selectedTemplateId,
             accent_color: accent,
@@ -476,6 +486,7 @@ export function JobTailoredCVEditor() {
           }),
         });
         const text = await res.text();
+        if (seq !== previewRequestSeqRef.current) return;
         if (!res.ok) {
           setPreviewSrc('');
           previewHtmlRef.current = null;
@@ -485,9 +496,13 @@ export function JobTailoredCVEditor() {
           urlRef: previewUrlRef,
           htmlRef: previewHtmlRef,
         });
+        if (seq !== previewRequestSeqRef.current) return;
         if (url) setPreviewSrc(url);
+      } catch (e) {
+        if (e instanceof Error && e.name === 'AbortError') return;
+        throw e;
       } finally {
-        if (showBusy) setPreviewBusy(false);
+        if (seq === previewRequestSeqRef.current && showBusy) setPreviewBusy(false);
       }
     },
     [draft, selectedTemplateId, accent, fontFamily]
@@ -503,12 +518,13 @@ export function JobTailoredCVEditor() {
 
   useEffect(() => {
     return () => {
+      previewAbortRef.current?.abort();
       revokePreviewBlob({ urlRef: previewUrlRef, htmlRef: previewHtmlRef });
     };
   }, []);
 
   const performExport = useCallback(
-    async (format: ExportFormat = 'pdf') => {
+    async (format: ExportFormat = 'pdf', singleColumn = false) => {
       if (!draft || !selectedTemplateId) return;
       setExportingFormat(format);
       try {
@@ -519,6 +535,7 @@ export function JobTailoredCVEditor() {
                 accent_color: accent,
                 font_family: fontFamily,
                 cv_snapshot: previewPayloadFromCVData(draft),
+                single_column: singleColumn,
               }
             : {
                 job_cv_id: id,
@@ -526,6 +543,7 @@ export function JobTailoredCVEditor() {
                 accent_color: accent,
                 font_family: fontFamily,
                 cv_snapshot: previewPayloadFromCVData(draft),
+                single_column: singleColumn,
               },
           format
         );
@@ -542,7 +560,7 @@ export function JobTailoredCVEditor() {
   );
 
   const exportPdf = useCallback(
-    (format: ExportFormat = 'pdf') => {
+    (format: ExportFormat = 'pdf', opts?: { singleColumn?: boolean }) => {
       if (!draft || !selectedTemplateId) return;
       if (!allowed) {
         openGoPremium('template');
@@ -554,14 +572,18 @@ export function JobTailoredCVEditor() {
           : !canAccessFeature(tier, 'pdfExport');
       if (needsPremium) {
         requirePremium(format === 'docx' ? 'docx' : 'export', () => {
-          void performExport(format);
+          void performExport(format, opts?.singleColumn);
         });
         return;
       }
-      void performExport(format);
+      void performExport(format, opts?.singleColumn);
     },
     [allowed, draft, openGoPremium, performExport, requirePremium, selectedTemplateId, tier]
   );
+
+  const selectedTemplateConfig =
+    TEMPLATE_CONFIGS[normalizeTemplateId(selectedTemplateId) as TemplateId];
+  const highAtsRiskTemplate = (selectedTemplateConfig?.atsRisk ?? 'low') !== 'low';
 
   useEffect(() => {
     if (templatesLoading || !templates.length) return;
@@ -1196,8 +1218,9 @@ export function JobTailoredCVEditor() {
             disabled={!draft || !selectedTemplateId}
             canExport={canAccessFeature(tier, 'pdfExport')}
             canDocx={canAccessFeature(tier, 'docxExport')}
-            onExport={(format) => {
-              void exportPdf(format);
+            highAtsRiskTemplate={highAtsRiskTemplate}
+            onExport={(format, opts) => {
+              void exportPdf(format, opts);
             }}
           />
         }

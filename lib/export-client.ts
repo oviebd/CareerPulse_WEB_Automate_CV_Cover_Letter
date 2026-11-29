@@ -15,6 +15,8 @@ export type CvExportBody = {
   accent_color?: string;
   font_family?: string;
   cv_snapshot?: Record<string, unknown>;
+  /** ATS-friendly single-column DOCX instead of the template's real (two-column/premium table) layout. */
+  single_column?: boolean;
 };
 
 export type CoverLetterExportBody = {
@@ -29,6 +31,8 @@ export type CoverLetterExportBody = {
   applicant_email?: string | null;
   applicant_phone?: string | null;
   applicant_location?: string | null;
+  hiring_manager_name?: string | null;
+  locale?: string;
   accent_color?: string;
 };
 

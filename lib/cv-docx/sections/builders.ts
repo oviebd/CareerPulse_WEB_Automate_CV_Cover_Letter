@@ -1,12 +1,14 @@
 import type { CVData, CustomSection } from '@/src/types/cv.types';
-import { Paragraph } from 'docx';
+import { ExternalHyperlink, Paragraph, TextRun } from 'docx';
 import type { DocxBlock, DocxTheme, SectionContext } from '../types';
 import {
   bodyParagraph,
   bullet,
   competenciesGrid,
   entryHeader,
+  hyperlinkRun,
   labeledLine,
+  linkDisplayUrl,
   run,
   sectionHeading,
   sidebarHeading,
@@ -242,7 +244,11 @@ export function buildProjects(ctx: SectionContext): DocxBlock[] {
       out.push(subline(theme, `Technologies: ${p.technologies.join(', ')}`));
     }
     for (const l of p.links ?? []) {
-      if (l.url) out.push(subline(theme, `${l.label}: ${l.url}`));
+      if (l.url) {
+        out.push(
+          subline(theme, [run(theme, `${l.label}: `, { size: 19 }), hyperlinkRun(theme, l.url)])
+        );
+      }
     }
   }
   return out;
@@ -263,7 +269,7 @@ export function buildPublications(ctx: SectionContext): DocxBlock[] {
       .join('. ');
     if (bits) out.push(subline(theme, bits));
     if (p.doi) out.push(subline(theme, `DOI: ${p.doi}`));
-    if (p.url) out.push(subline(theme, p.url));
+    if (p.url) out.push(subline(theme, [hyperlinkRun(theme, p.url)]));
   }
   return out;
 }
@@ -453,20 +459,67 @@ export function contactLine(cvData: CVData): string {
 export function linksLine(cvData: CVData): string {
   const l = cvData.personal.links ?? {};
   const bits: string[] = [];
-  if (l.linkedin) bits.push(`LinkedIn: ${l.linkedin}`);
-  if (l.github) bits.push(`GitHub: ${l.github}`);
-  if (l.portfolio) bits.push(`Portfolio: ${l.portfolio}`);
-  if (l.website) bits.push(`Website: ${l.website}`);
-  if (l.orcid) bits.push(`ORCID: ${l.orcid}`);
-  if (l.googleScholar) bits.push(`Scholar: ${l.googleScholar}`);
-  if (l.researchGate) bits.push(`ResearchGate: ${l.researchGate}`);
-  if (l.behance) bits.push(`Behance: ${l.behance}`);
-  if (l.dribbble) bits.push(`Dribbble: ${l.dribbble}`);
+  if (l.linkedin) bits.push(`LinkedIn: ${linkDisplayUrl(l.linkedin)}`);
+  if (l.github) bits.push(`GitHub: ${linkDisplayUrl(l.github)}`);
+  if (l.portfolio) bits.push(`Portfolio: ${linkDisplayUrl(l.portfolio)}`);
+  if (l.website) bits.push(`Website: ${linkDisplayUrl(l.website)}`);
+  if (l.orcid) bits.push(`ORCID: ${linkDisplayUrl(l.orcid)}`);
+  if (l.googleScholar) bits.push(`Scholar: ${linkDisplayUrl(l.googleScholar)}`);
+  if (l.researchGate) bits.push(`ResearchGate: ${linkDisplayUrl(l.researchGate)}`);
+  if (l.behance) bits.push(`Behance: ${linkDisplayUrl(l.behance)}`);
+  if (l.dribbble) bits.push(`Dribbble: ${linkDisplayUrl(l.dribbble)}`);
   for (const item of l.other ?? []) {
     const url = item.url?.trim();
     if (!url || labelToNamedPersonalLinkKey(item.label)) continue;
-    const lbl = item.label?.trim() || url;
-    bits.push(`${lbl}: ${url}`);
+    const lbl = item.label?.trim() || linkDisplayUrl(url);
+    bits.push(`${lbl}: ${linkDisplayUrl(url)}`);
   }
   return bits.join(' · ');
+}
+
+/**
+ * Same links as linksLine(), but as real paragraph children — each URL is a
+ * clickable ExternalHyperlink with short host-only display text instead of
+ * the full raw URL (matching the PDF's link rendering).
+ */
+export function linksRuns(
+  theme: DocxTheme,
+  cvData: CVData,
+  opts?: { size?: number; color?: string; inSidebar?: boolean }
+): (TextRun | ExternalHyperlink)[] {
+  const l = cvData.personal.links ?? {};
+  const size = opts?.size ?? (opts?.inSidebar ? 16 : 19);
+  const color = opts?.color ?? theme.linkColor;
+  const sep = (): TextRun => run(theme, ' · ', { size });
+  const labeled = (label: string, url: string): (TextRun | ExternalHyperlink)[] => [
+    run(theme, `${label}: `, { size }),
+    hyperlinkRun(theme, url, { size, color }),
+  ];
+  const pairs: [string, string | undefined][] = [
+    ['LinkedIn', l.linkedin],
+    ['GitHub', l.github],
+    ['Portfolio', l.portfolio],
+    ['Website', l.website],
+    ['ORCID', l.orcid],
+    ['Scholar', l.googleScholar],
+    ['ResearchGate', l.researchGate],
+    ['Behance', l.behance],
+    ['Dribbble', l.dribbble],
+  ];
+  const groups: (TextRun | ExternalHyperlink)[][] = [];
+  for (const [label, url] of pairs) {
+    if (url) groups.push(labeled(label, url));
+  }
+  for (const item of l.other ?? []) {
+    const url = item.url?.trim();
+    if (!url || labelToNamedPersonalLinkKey(item.label)) continue;
+    const lbl = item.label?.trim() || linkDisplayUrl(url);
+    groups.push(labeled(lbl, url));
+  }
+  const out: (TextRun | ExternalHyperlink)[] = [];
+  groups.forEach((g, i) => {
+    if (i > 0) out.push(sep());
+    out.push(...g);
+  });
+  return out;
 }

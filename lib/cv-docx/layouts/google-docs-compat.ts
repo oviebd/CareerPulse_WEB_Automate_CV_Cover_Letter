@@ -3,7 +3,7 @@ import { getVisibleSections } from '@/src/utils/cvDefaults';
 import type { CVData } from '@/src/types/cv.types';
 import type { DocxBlock, DocxTheme } from '../types';
 import { labeledLine, run, sectionHeading, subline } from '../primitives';
-import { buildSection, contactLine, linksLine } from '../sections/builders';
+import { buildSection, contactLine, linksRuns } from '../sections/builders';
 import {
   buildAmberMainHeader,
   buildMainColumnHeader,
@@ -45,8 +45,8 @@ async function buildGoogleDocsHeader(
     const out = buildAmberMainHeader(cvData, theme);
     const contact = contactLine(cvData);
     if (contact) out.push(subline(theme, contact));
-    const links = linksLine(cvData);
-    if (links) out.push(subline(theme, links, theme.linkColor));
+    const linkChildren = linksRuns(theme, cvData, { color: theme.linkColor });
+    if (linkChildren.length) out.push(subline(theme, linkChildren));
     return out;
   }
 
@@ -89,7 +89,7 @@ function buildEuropassGoogleDocsHeader(
   if (p.dateOfBirth) out.push(labeledLine(theme, 'Date of birth', p.dateOfBirth));
   if (p.nationality) out.push(labeledLine(theme, 'Nationality', p.nationality));
 
-  const links = linksLine(cvData);
-  if (links) out.push(subline(theme, links));
+  const linkChildren = linksRuns(theme, cvData);
+  if (linkChildren.length) out.push(subline(theme, linkChildren));
   return out;
 }
