@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -40,7 +41,10 @@ export function ATSDrawer({ open, onOpenChange, report }: ATSDrawerProps) {
   const summary = report?.summary ?? '';
   const sections = report?.sections ?? {};
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  // In the body, so that it also opens above the full-screen page editor.
+  return createPortal(
     <AnimatePresence>
       {open ? (
         <>
@@ -165,6 +169,7 @@ export function ATSDrawer({ open, onOpenChange, report }: ATSDrawerProps) {
           </motion.aside>
         </>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

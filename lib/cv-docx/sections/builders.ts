@@ -4,11 +4,11 @@ import type { DocxBlock, DocxTheme, SectionContext } from '../types';
 import {
   bodyParagraph,
   bullet,
+  bulletList,
   competenciesGrid,
   entryHeader,
   hyperlinkRun,
   labeledLine,
-  linkDisplayUrl,
   run,
   sectionHeading,
   sidebarHeading,
@@ -18,16 +18,30 @@ import {
   timelineExperienceBlock,
 } from '../primitives';
 import { dateRange, formatYm, sectionTitleFor } from '../utils';
+import { headingText, labelText, withLabel } from '@/lib/cv-labels';
+import { entryLinkLabelKey, otherLinkLabelKey, profileLinkLabelKey, shortAddress } from '@/lib/cv-links';
+import { sortContacts } from '@/lib/cv-page-layout';
+import { plainText } from '@/lib/cv-text-format';
 import { labelToNamedPersonalLinkKey } from '@/lib/profile-links';
 
 const RATING_LABELS = ['', 'Beginner', 'Basic', 'Intermediate', 'Advanced', 'Professional'];
 
-function skillRatingLabel(rating: number): string {
-  return RATING_LABELS[Math.min(5, Math.max(1, rating))] ?? 'Intermediate';
+function skillRatingLabel(cv: CVData, rating: number): string {
+  const r = Math.min(5, Math.max(1, rating));
+  return labelText(cv, `rating-${r}`, RATING_LABELS[r] ?? 'Intermediate');
 }
 
 function title(ctx: SectionContext, key: string): string {
-  return sectionTitleFor(key, ctx.theme.templateId);
+  return headingText(ctx.cvData, key, sectionTitleFor(key, ctx.theme.templateId));
+}
+
+/** "Sydney · Remote" */
+function placeOf(cv: CVData, e: CVData['experience'][number]): string {
+  return [e.location, e.remote ? labelText(cv, 'remote', 'Remote') : ''].filter(Boolean).join(' · ');
+}
+
+function technologies(cv: CVData, list: string[]): string {
+  return withLabel(cv, 'technologies', 'Technologies:', list.join(', '));
 }
 
 export function buildSummary(ctx: SectionContext): DocxBlock[] {
@@ -43,16 +57,16 @@ export function buildExperience(ctx: SectionContext): DocxBlock[] {
   if (!(cvData.experience ?? []).length) return [];
   const out: DocxBlock[] = [sectionHeading(theme, title(ctx, 'experience'))];
   for (const e of cvData.experience ?? []) {
-    const dates = dateRange(e.startDate, e.endDate, e.current);
+    const dates = dateRange(e.startDate, e.endDate, e.current, cvData);
     if (theme.templateId === 'ocean-slate') {
       out.push(entryHeader(theme, e.role, dates));
       if (e.company) out.push(subline(theme, e.company));
       if (e.location) {
-        out.push(subline(theme, e.remote ? `${e.location} · Remote` : e.location));
+        out.push(subline(theme, placeOf(cvData, e)));
       }
-      for (const b of e.bullets ?? []) out.push(bullet(theme, b));
+      out.push(...bulletList(theme, e));
       if (e.technologies?.length) {
-        out.push(subline(theme, `Technologies: ${e.technologies.join(', ')}`));
+        out.push(subline(theme, technologies(cvData, e.technologies)));
       }
       continue;
     }
@@ -63,24 +77,22 @@ export function buildExperience(ctx: SectionContext): DocxBlock[] {
           e.company,
           e.role,
           dates,
-          e.bullets ?? []
+          bulletList(theme, e)
         )
       );
       if (e.location) {
-        out.push(
-          subline(theme, e.remote ? `${e.location} · Remote` : e.location)
-        );
+        out.push(subline(theme, placeOf(cvData, e)));
       }
       continue;
     }
     out.push(entryHeader(theme, e.company, dates));
     if (e.role) out.push(subline(theme, e.role));
     if (e.location) {
-      out.push(subline(theme, e.remote ? `${e.location} · Remote` : e.location));
+      out.push(subline(theme, placeOf(cvData, e)));
     }
-    for (const b of e.bullets ?? []) out.push(bullet(theme, b));
+    out.push(...bulletList(theme, e));
     if (e.technologies?.length) {
-      out.push(subline(theme, `Technologies: ${e.technologies.join(', ')}`));
+      out.push(subline(theme, technologies(cvData, e.technologies)));
     }
   }
   return out;
@@ -96,7 +108,7 @@ export function buildEducation(ctx: SectionContext): DocxBlock[] {
   const academic = theme.educationDetail === 'academic';
   for (const e of cvData.education ?? []) {
     const degreeLine = [e.degree, e.field].filter(Boolean).join(' · ');
-    const dates = dateRange(e.startDate, e.endDate, e.current);
+    const dates = dateRange(e.startDate, e.endDate, e.current, cvData);
     if (ctx.inSidebar) {
       out.push(
         entryHeader(theme, e.institution, dates, {
@@ -105,20 +117,20 @@ export function buildEducation(ctx: SectionContext): DocxBlock[] {
         })
       );
       if (degreeLine) out.push(subline(theme, degreeLine, undefined, { inSidebar: true }));
-      if (e.gpa) out.push(subline(theme, `GPA: ${e.gpa}`, undefined, { inSidebar: true }));
+      if (e.gpa) out.push(subline(theme, withLabel(cvData, 'gpa', 'GPA:', e.gpa), undefined, { inSidebar: true }));
       continue;
     }
     out.push(entryHeader(theme, e.institution, dates));
     if (degreeLine) out.push(subline(theme, degreeLine));
-    if (e.gpa) out.push(subline(theme, `GPA: ${e.gpa}`));
+    if (e.gpa) out.push(subline(theme, withLabel(cvData, 'gpa', 'GPA:', e.gpa)));
     if (academic) {
-      if (e.thesis) out.push(subline(theme, `Thesis: ${e.thesis}`));
-      if (e.advisor) out.push(subline(theme, `Advisor: ${e.advisor}`));
+      if (e.thesis) out.push(subline(theme, withLabel(cvData, 'thesis', 'Thesis:', e.thesis)));
+      if (e.advisor) out.push(subline(theme, withLabel(cvData, 'advisor', 'Advisor:', e.advisor)));
       if (e.coursework?.length) {
-        out.push(subline(theme, `Coursework: ${e.coursework.join(', ')}`));
+        out.push(subline(theme, withLabel(cvData, 'coursework', 'Coursework:', e.coursework.join(', '))));
       }
       if (e.honors?.length) {
-        out.push(subline(theme, `Honors: ${e.honors.join(', ')}`));
+        out.push(subline(theme, withLabel(cvData, 'honors', 'Honors:', e.honors.join(', '))));
       }
     }
   }
@@ -129,7 +141,7 @@ function skillCategoryHeading(theme: DocxTheme, category: string): Paragraph {
   return new Paragraph({
     spacing: { after: 40, before: 80 },
     children: [
-      run(theme, category, {
+      ...run(theme, category, {
         bold: true,
         size: 20,
         color: theme.templateId === 'ocean-slate' ? theme.accent : theme.bodyColor,
@@ -197,7 +209,7 @@ export function buildSkills(ctx: SectionContext): DocxBlock[] {
     if (theme.googleDocsCompat && (theme.skillDisplay === 'bars' || theme.skillDisplay === 'dots')) {
       for (const item of items) {
         if (!item.name) continue;
-        const label = skillRatingLabel(item.rating ?? 3);
+        const label = skillRatingLabel(cvData, item.rating ?? 3);
         out.push(bullet(theme, `${item.name} — ${label}`));
       }
     } else if (theme.skillDisplay === 'bars') {
@@ -207,6 +219,7 @@ export function buildSkills(ctx: SectionContext): DocxBlock[] {
           ...skillBarBlock(theme, item.name, item.rating ?? 3, {
             inSidebar: ctx.inSidebar,
             showLabel: theme.templateId === 'ocean-slate',
+            label: cvData.labels?.[`rating-${item.rating ?? 3}`],
           })
         );
       }
@@ -235,21 +248,20 @@ export function buildProjects(ctx: SectionContext): DocxBlock[] {
   const { cvData, theme } = ctx;
   if (!(cvData.projects ?? []).length) return [];
   const out: DocxBlock[] = [sectionHeading(theme, title(ctx, 'projects'))];
-  for (const p of cvData.projects ?? []) {
-    out.push(entryHeader(theme, p.name, dateRange(p.startDate, p.endDate, p.current)));
+  for (const [i, p] of (cvData.projects ?? []).entries()) {
+    out.push(entryHeader(theme, p.name, dateRange(p.startDate, p.endDate, p.current, cvData)));
     if (p.role) out.push(subline(theme, p.role));
     if (p.description) out.push(bodyParagraph(theme, p.description));
-    for (const b of p.bullets ?? []) out.push(bullet(theme, b));
+    out.push(...bulletList(theme, p));
     if (p.technologies?.length) {
-      out.push(subline(theme, `Technologies: ${p.technologies.join(', ')}`));
+      out.push(subline(theme, technologies(cvData, p.technologies)));
     }
-    for (const l of p.links ?? []) {
-      if (l.url) {
-        out.push(
-          subline(theme, [run(theme, `${l.label}: `, { size: 19 }), hyperlinkRun(theme, l.url)])
-        );
-      }
-    }
+    (p.links ?? []).forEach((l, n) => {
+      if (!l.url) return;
+      const key = entryLinkLabelKey('projects', p.id, i, n);
+      const before = isBareLinkName(cvData, l.label, key) ? [] : run(theme, `${l.label}: `, { size: 19 });
+      out.push(subline(theme, [...before, linkRun(theme, cvData, key, l.url)]));
+    });
   }
   return out;
 }
@@ -270,12 +282,16 @@ export function buildPublications(ctx: SectionContext): DocxBlock[] {
     const prefix =
       theme.publicationStyle === 'numbered' ? `[${idx}] ` : '';
     out.push(entryHeader(theme, `${prefix}${p.title}`, p.year));
-    const bits = [(p.authors ?? []).join(', '), p.journal, p.year, PUB_STATUS[p.status]]
+    const status = PUB_STATUS[p.status];
+    const bits = [(p.authors ?? []).join(', '), p.journal, p.year, status && labelText(cvData, `status-${p.status}`, status)]
       .filter(Boolean)
       .join('. ');
     if (bits) out.push(subline(theme, bits));
-    if (p.doi) out.push(subline(theme, `DOI: ${p.doi}`));
-    if (p.url) out.push(subline(theme, [hyperlinkRun(theme, p.url)]));
+    if (p.doi) out.push(subline(theme, withLabel(cvData, 'doi', 'DOI:', p.doi)));
+    if (p.url) {
+      const key = entryLinkLabelKey('publications', p.id, idx - 1);
+      out.push(subline(theme, [linkRun(theme, cvData, key, p.url)]));
+    }
   }
   return out;
 }
@@ -285,11 +301,11 @@ export function buildResearch(ctx: SectionContext): DocxBlock[] {
   if (!(cvData.research ?? []).length) return [];
   const out: DocxBlock[] = [sectionHeading(theme, title(ctx, 'research'))];
   for (const r of cvData.research ?? []) {
-    out.push(entryHeader(theme, r.title, dateRange(r.startDate, r.endDate, r.current)));
+    out.push(entryHeader(theme, r.title, dateRange(r.startDate, r.endDate, r.current, cvData)));
     const who = [r.role, r.institution].filter(Boolean).join(' · ');
     if (who) out.push(subline(theme, who));
     if (r.description) out.push(bodyParagraph(theme, r.description));
-    if (r.funding) out.push(subline(theme, `Funding: ${r.funding}`));
+    if (r.funding) out.push(subline(theme, withLabel(cvData, 'funding', 'Funding:', r.funding)));
   }
   return out;
 }
@@ -301,12 +317,15 @@ export function buildCertifications(ctx: SectionContext): DocxBlock[] {
     ? sidebarHeading(theme, title(ctx, 'certifications'))
     : sectionHeading(theme, title(ctx, 'certifications'));
   const out: DocxBlock[] = [heading];
-  for (const c of cvData.certifications ?? []) {
+  for (const [i, c] of (cvData.certifications ?? []).entries()) {
     out.push(entryHeader(theme, c.name, formatYm(c.date)));
     if (c.issuer) out.push(subline(theme, c.issuer));
-    if (c.credentialId) out.push(subline(theme, `Credential ID: ${c.credentialId}`));
-    if (c.expiry) out.push(subline(theme, `Valid until: ${formatYm(c.expiry)}`));
-    if (c.url) out.push(subline(theme, [hyperlinkRun(theme, c.url)]));
+    if (c.credentialId) out.push(subline(theme, withLabel(cvData, 'credential-id', 'Credential ID:', c.credentialId)));
+    if (c.expiry) out.push(subline(theme, withLabel(cvData, 'valid-until', 'Valid until:', formatYm(c.expiry))));
+    if (c.url) {
+      const key = entryLinkLabelKey('certifications', c.id, i);
+      out.push(subline(theme, [linkRun(theme, cvData, key, c.url)]));
+    }
   }
   return out;
 }
@@ -329,7 +348,7 @@ export function buildVolunteer(ctx: SectionContext): DocxBlock[] {
   const out: DocxBlock[] = [sectionHeading(theme, title(ctx, 'volunteer'))];
   for (const v of cvData.volunteer ?? []) {
     out.push(
-      entryHeader(theme, v.organization, dateRange(v.startDate, v.endDate, v.current))
+      entryHeader(theme, v.organization, dateRange(v.startDate, v.endDate, v.current, cvData))
     );
     if (v.role) out.push(subline(theme, v.role));
     if (v.description) out.push(bodyParagraph(theme, v.description));
@@ -347,7 +366,7 @@ export function buildLanguages(ctx: SectionContext): DocxBlock[] {
   const out: DocxBlock[] = [heading];
   for (const l of rows) {
     const prof = l.proficiency
-      ? l.proficiency.charAt(0).toUpperCase() + l.proficiency.slice(1)
+      ? labelText(cvData, `level-${l.proficiency}`, l.proficiency.charAt(0).toUpperCase() + l.proficiency.slice(1))
       : '';
     if (ctx.inSidebar) {
       out.push(
@@ -374,7 +393,7 @@ export function buildInterests(ctx: SectionContext): DocxBlock[] {
     new Paragraph({
       spacing: { after: 60 },
       children: [
-        run(theme, items.join('  ·  '), {
+        ...run(theme, items.join('  ·  '), {
           size: 18,
           color: ctx.inSidebar ? theme.sidebarText : theme.mutedColor,
         }),
@@ -414,7 +433,7 @@ export function buildCustom(cs: CustomSection, theme: DocxTheme): DocxBlock[] {
     out.push(entryHeader(theme, it.heading, formatYm(it.date)));
     if (it.subheading) out.push(subline(theme, it.subheading));
     if (it.description) out.push(bodyParagraph(theme, it.description));
-    for (const b of it.bullets ?? []) out.push(bullet(theme, b));
+    out.push(...bulletList(theme, it));
   }
   return out;
 }
@@ -452,80 +471,112 @@ export function buildSection(
   return fn ? fn(ctx) : [];
 }
 
-export function contactLine(cvData: CVData): string {
-  const p = cvData.personal;
-  const bits: string[] = [];
-  if (p.email) bits.push(p.email);
-  if (p.phone) bits.push(p.phone);
-  if (p.location) bits.push(p.location);
-  if (cvData.postalAddress) bits.push(cvData.postalAddress);
-  return bits.join(' · ');
+interface ContactPart {
+  /** Same keys as `contactDetails` in lib/cv-page-layout.ts. */
+  key: string;
+  runs: InlineRun[];
 }
 
-export function linksLine(cvData: CVData): string {
-  const l = cvData.personal.links ?? {};
-  const bits: string[] = [];
-  if (l.linkedin) bits.push(`LinkedIn: ${linkDisplayUrl(l.linkedin)}`);
-  if (l.github) bits.push(`GitHub: ${linkDisplayUrl(l.github)}`);
-  if (l.portfolio) bits.push(`Portfolio: ${linkDisplayUrl(l.portfolio)}`);
-  if (l.website) bits.push(`Website: ${linkDisplayUrl(l.website)}`);
-  if (l.orcid) bits.push(`ORCID: ${linkDisplayUrl(l.orcid)}`);
-  if (l.googleScholar) bits.push(`Scholar: ${linkDisplayUrl(l.googleScholar)}`);
-  if (l.researchGate) bits.push(`ResearchGate: ${linkDisplayUrl(l.researchGate)}`);
-  if (l.behance) bits.push(`Behance: ${linkDisplayUrl(l.behance)}`);
-  if (l.dribbble) bits.push(`Dribbble: ${linkDisplayUrl(l.dribbble)}`);
-  for (const item of l.other ?? []) {
-    const url = item.url?.trim();
-    if (!url || labelToNamedPersonalLinkKey(item.label)) continue;
-    const lbl = item.label?.trim() || linkDisplayUrl(url);
-    bits.push(`${lbl}: ${linkDisplayUrl(url)}`);
-  }
-  return bits.join(' · ');
-}
+type InlineRun = TextRun | ExternalHyperlink;
 
-/**
- * Same links as linksLine(), but as real paragraph children — each URL is a
- * clickable ExternalHyperlink with short host-only display text instead of
- * the full raw URL (matching the PDF's link rendering).
- */
-export function linksRuns(
+/** A link with the short address or the user's own words; `key` is their label. */
+export function linkRun(
   theme: DocxTheme,
-  cvData: CVData,
-  opts?: { size?: number; color?: string; inSidebar?: boolean }
-): (TextRun | ExternalHyperlink)[] {
+  cv: CVData,
+  key: string,
+  url: string,
+  opts?: { size?: number; color?: string }
+): ExternalHyperlink {
+  return hyperlinkRun(theme, url, { ...opts, displayText: headingText(cv, key, shortAddress(url)) });
+}
+
+/** "Link" says nothing next to words of the user's own. Same as in sections.js. */
+function isBareLinkName(cv: CVData, label: string, key: string): boolean {
+  return Boolean(cv.labels?.[key]?.trim()) && (!label?.trim() || /^link$/i.test(plainText(label).trim()));
+}
+
+export function contactBasics(cvData: CVData): { key: string; text: string }[] {
+  const p = cvData.personal;
+  return [
+    { key: 'email', text: p.email },
+    { key: 'phone', text: p.phone },
+    { key: 'location', text: p.location },
+    { key: 'address', text: cvData.postalAddress ?? '' },
+  ].filter((c) => c.text);
+}
+
+export function contactLine(cvData: CVData): string {
+  return contactBasics(cvData)
+    .map((c) => c.text)
+    .join(' · ');
+}
+
+/** The header's contact lines: details and links apart, or one line in the order people chose. */
+export function contactLines(theme: DocxTheme, cvData: CVData): (string | InlineRun[])[] {
+  const order = cvData.pageLayout?.contactOrder;
+  if (order?.length) {
+    const size = 19;
+    const basics = contactBasics(cvData).map((c) => ({
+      key: c.key,
+      runs: run(theme, c.text, { size, color: theme.mutedColor }),
+    }));
+    const parts = sortContacts([...basics, ...linkParts(theme, cvData)], order);
+    return parts.length ? [joinParts(theme, parts, size)] : [];
+  }
+  const links = linksRuns(theme, cvData, { color: theme.linkColor });
+  return [contactLine(cvData), links].filter((line) => line.length > 0);
+}
+
+function joinParts(theme: DocxTheme, parts: ContactPart[], size: number): InlineRun[] {
+  return parts.flatMap((part, i) => (i > 0 ? [...run(theme, ' · ', { size }), ...part.runs] : part.runs));
+}
+
+function linkParts(theme: DocxTheme, cvData: CVData, opts?: LinkOptions): ContactPart[] {
   const l = cvData.personal.links ?? {};
   const size = opts?.size ?? (opts?.inSidebar ? 16 : 19);
   const color = opts?.color ?? theme.linkColor;
-  const sep = (): TextRun => run(theme, ' · ', { size });
-  const labeled = (label: string, url: string): (TextRun | ExternalHyperlink)[] => [
-    run(theme, `${label}: `, { size }),
-    hyperlinkRun(theme, url, { size, color }),
-  ];
-  const pairs: [string, string | undefined][] = [
-    ['LinkedIn', l.linkedin],
-    ['GitHub', l.github],
-    ['Portfolio', l.portfolio],
-    ['Website', l.website],
-    ['ORCID', l.orcid],
-    ['Scholar', l.googleScholar],
-    ['ResearchGate', l.researchGate],
-    ['Behance', l.behance],
-    ['Dribbble', l.dribbble],
-  ];
-  const groups: (TextRun | ExternalHyperlink)[][] = [];
-  for (const [label, url] of pairs) {
-    if (url) groups.push(labeled(label, url));
-  }
-  for (const item of l.other ?? []) {
-    const url = item.url?.trim();
-    if (!url || labelToNamedPersonalLinkKey(item.label)) continue;
-    const lbl = item.label?.trim() || linkDisplayUrl(url);
-    groups.push(labeled(lbl, url));
-  }
-  const out: (TextRun | ExternalHyperlink)[] = [];
-  groups.forEach((g, i) => {
-    if (i > 0) out.push(sep());
-    out.push(...g);
+  const part = (key: string, label: string, url: string, words: string): ContactPart => ({
+    key,
+    runs: [
+      ...(label ? run(theme, `${label}: `, { size }) : []),
+      linkRun(theme, cvData, words, url, { size, color }),
+    ],
   });
-  return out;
+  const named = [
+    ['linkedin', 'LinkedIn'],
+    ['github', 'GitHub'],
+    ['portfolio', 'Portfolio'],
+    ['website', 'Website'],
+    ['orcid', 'ORCID'],
+    ['googleScholar', 'Scholar'],
+    ['researchGate', 'ResearchGate'],
+    ['behance', 'Behance'],
+    ['dribbble', 'Dribbble'],
+  ] as const;
+  const parts = named.flatMap(([key, label]) => {
+    const url = l[key];
+    return url ? [part(key, label, url, profileLinkLabelKey(key))] : [];
+  });
+  (l.other ?? []).forEach((item, i) => {
+    const url = item.url?.trim();
+    if (!url || labelToNamedPersonalLinkKey(item.label)) return;
+    const words = otherLinkLabelKey(item.id, i);
+    const label = isBareLinkName(cvData, item.label, words) ? '' : item.label?.trim() || shortAddress(url);
+    parts.push(part(`other.${item.id}`, label, url, words));
+  });
+  return parts;
+}
+
+interface LinkOptions {
+  size?: number;
+  color?: string;
+  inSidebar?: boolean;
+}
+
+/**
+ * Profile links as paragraph children: each URL is a clickable ExternalHyperlink
+ * with short display text instead of the full raw URL (matching the PDF).
+ */
+export function linksRuns(theme: DocxTheme, cvData: CVData, opts?: LinkOptions): InlineRun[] {
+  return joinParts(theme, linkParts(theme, cvData, opts), opts?.size ?? (opts?.inSidebar ? 16 : 19));
 }

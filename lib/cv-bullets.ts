@@ -31,3 +31,36 @@ export function withCleanBullets(cv: CVData): CVData {
     })),
   };
 }
+
+/**
+ * For each bullet from `cleanBullets`, its place in the saved list. Null when one
+ * saved bullet became several, which can't be edited separately.
+ */
+export function bulletSources(bullets: string[] | undefined): (number | null)[] {
+  return (bullets ?? []).flatMap((b, i) => {
+    const parts = splitBulletText(String(b ?? ''));
+    return parts.map(() => (parts.length === 1 ? i : null));
+  });
+}
+
+/** Adds `bulletSources` beside every bullet list; `clean` must come from `withCleanBullets(cv)`. */
+export function withBulletSources(clean: CVData, cv: CVData): CVData {
+  return {
+    ...clean,
+    experience: clean.experience.map((e, i) => ({
+      ...e,
+      bulletSources: bulletSources(cv.experience[i].bullets),
+    })),
+    projects: clean.projects.map((p, i) => ({
+      ...p,
+      bulletSources: bulletSources(cv.projects[i].bullets),
+    })),
+    custom: clean.custom.map((c, i) => ({
+      ...c,
+      items: c.items.map((it, j) => ({
+        ...it,
+        bulletSources: bulletSources(cv.custom[i].items[j].bullets),
+      })),
+    })),
+  };
+}

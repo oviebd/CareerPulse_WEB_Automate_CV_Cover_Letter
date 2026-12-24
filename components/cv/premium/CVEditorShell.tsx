@@ -1,6 +1,7 @@
 'use client';
 
 import { type ReactNode } from 'react';
+import { MousePointerClick } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CVEditorFocusMode } from '@/components/cv/premium/CVEditorTopBar';
 import type { CVFormTab } from '@/components/cv/CVFormFields';
@@ -24,6 +25,7 @@ export interface CVEditorShellPreviewProps {
 
 export interface CVEditorShellProps {
   focusMode: CVEditorFocusMode;
+  onFocusModeChange: (mode: CVEditorFocusMode) => void;
   editorTab: CVFormTab;
   onEditorTabChange: (tab: CVFormTab) => void;
   cvData: CVData;
@@ -44,6 +46,7 @@ export interface CVEditorShellProps {
 
 export function CVEditorShell({
   focusMode,
+  onFocusModeChange,
   editorTab,
   onEditorTabChange,
   cvData,
@@ -126,6 +129,16 @@ export function CVEditorShell({
           <div className={cn('min-w-0 space-y-3', focusMode === 'default' && 'hidden md:block')}>
             <PreviewPanel
               {...previewProps}
+              headerAction={
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-btn border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2 py-1 font-sans text-xs font-medium text-[var(--color-text-secondary)] transition duration-200 hover:bg-[var(--color-control-bg-hover)]"
+                  onClick={() => onFocusModeChange('page')}
+                >
+                  <MousePointerClick className="h-3.5 w-3.5" aria-hidden />
+                  Edit on page
+                </button>
+              }
               collapsed={focusMode === 'default' ? previewCollapsed : false}
               onToggleCollapse={
                 focusMode === 'default' ? () => setPreviewCollapsed((c) => !c) : undefined

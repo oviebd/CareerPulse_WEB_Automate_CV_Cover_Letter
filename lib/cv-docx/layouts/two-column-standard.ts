@@ -14,22 +14,24 @@ export async function buildTwoColumnStandardLayout(
   const sidebarBlocks: DocxBlock[] = [];
   const mainBlocks: DocxBlock[] = [];
 
+  const sideTheme = { ...theme, narrow: Boolean(cvData.pageLayout) };
+
   mainBlocks.push(...(await buildMainColumnHeader(cvData, theme)));
 
   for (const key of order) {
     if (key === 'personal') continue;
     if (sidebarKeys.has(key)) {
       sidebarBlocks.push(
-        ...buildSection(key, { cvData, theme, inSidebar: true })
+        ...buildSection(key, { cvData, theme: sideTheme, inSidebar: true })
       );
-    } else if (key === 'interests' && theme.templateId === 'technical') {
+    } else if (key === 'interests' && theme.templateId === 'technical' && !cvData.pageLayout) {
       continue;
     } else {
       mainBlocks.push(...buildSection(key, { cvData, theme }));
     }
   }
 
-  if (theme.templateId === 'creative') {
+  if (theme.templateId === 'creative' && !cvData.pageLayout) {
     const tools = (cvData.skills ?? []).filter((g) =>
       (g.category ?? '').toLowerCase().includes('tool')
     );
@@ -44,5 +46,7 @@ export async function buildTwoColumnStandardLayout(
     }
   }
 
-  return [twoColumnTable(theme, sidebarBlocks, mainBlocks)];
+  return [
+    twoColumnTable(theme, sidebarBlocks, mainBlocks, { sidebarFirst: !theme.sidebarRight }),
+  ];
 }

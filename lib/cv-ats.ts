@@ -72,7 +72,7 @@ export function buildATSReport(cv: CVData, highlightedKeywords: string[] = []): 
   if ((p?.phone ?? '').trim()) headerScore += 4;
   else headerSuggestions.push('Add a phone number in your header.');
   if ((p?.location ?? '').trim()) headerScore += 4;
-  else headerSuggestions.push('Add your city/location for ATS and recruiter filtering.');
+  else headerSuggestions.push('Add your city, so recruiters who filter by place can find you.');
   sections.header = { score: clamp((headerScore / 20) * 100), suggestions: headerSuggestions };
 
   const summaryText = (cv.summary ?? '').trim();
@@ -81,7 +81,7 @@ export function buildATSReport(cv: CVData, highlightedKeywords: string[] = []): 
   if (summaryText.length >= 80) summaryScore += 40;
   else summarySuggestions.push('Expand summary to at least 2-3 lines with your niche and strengths.');
   if (summaryText.length <= 550) summaryScore += 20;
-  else summarySuggestions.push('Shorten summary for better ATS readability.');
+  else summarySuggestions.push('Shorten your summary so it is quick to read.');
   if (/\d/.test(summaryText)) summaryScore += 20;
   else summarySuggestions.push('Add one measurable result in summary (for example %, revenue, users).');
   const summaryKeywordHits = countKeywordHits(summaryText, highlightedKeywords);
@@ -143,7 +143,11 @@ export function buildATSReport(cv: CVData, highlightedKeywords: string[] = []): 
   } else {
     educationSuggestions.push('Add education dates for timeline completeness.');
   }
-  sections.education = { score: clamp(educationScore), suggestions: educationSuggestions };
+  sections.education = {
+    score: clamp(educationScore),
+    // Details only matter once there is an entry.
+    suggestions: (cv.education ?? []).length ? educationSuggestions : educationSuggestions.slice(0, 1),
+  };
 
   const projectSuggestions: string[] = [];
   let projectsScore = 0;
@@ -151,12 +155,15 @@ export function buildATSReport(cv: CVData, highlightedKeywords: string[] = []): 
   if (projects.length > 0) projectsScore += 40;
   else projectSuggestions.push('Add a project section if you have relevant portfolio work.');
   if (projects.some((p) => (p.technologies ?? []).length > 0)) projectsScore += 30;
-  else projectSuggestions.push('List tech stack in projects so ATS can match tools/technologies.');
+  else projectSuggestions.push('List the tools you used in each project so hiring software can match them.');
   if (projects.some((p) => /\d/.test(p.description ?? ''))) projectsScore += 15;
   else projectSuggestions.push('Add measurable outcomes in project descriptions where possible.');
   if (projects.some((p) => (p.links ?? []).some((l) => l.url?.trim()))) projectsScore += 15;
   else projectSuggestions.push('Add project links for credibility when available.');
-  sections.projects = { score: clamp(projectsScore), suggestions: projectSuggestions };
+  sections.projects = {
+    score: clamp(projectsScore),
+    suggestions: projects.length ? projectSuggestions : projectSuggestions.slice(0, 1),
+  };
 
   const weights: Array<[string, number]> = [
     ['header', 20],

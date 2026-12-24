@@ -10,6 +10,7 @@ const STATIC_PROTECTED: readonly string[] = [
   '/ai-tools',
   '/settings',
   '/interview',
+  '/welcome',
 ];
 
 export function isProtectedAppPath(pathname: string): boolean {

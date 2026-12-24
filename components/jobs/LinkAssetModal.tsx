@@ -1,184 +1,101 @@
 'use client';
 
 import { useState } from 'react';
-import { FileText, Mail, Search } from 'lucide-react';
-import { Modal } from '@/components/ui/modal';
-import { Button } from '@/components/ui/button';
-import { useToast } from '@/components/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/modal';
+import { useToast } from '@/components/ui/toast';
+import { apiFetch } from '@/lib/api-fetch';
 import { useAuthStore } from '@/stores/useAuthStore';
-import type { CVProfile } from '@/types';
 
-interface LinkAssetModalProps {
+interface Doc {
+  id: string;
+  name: string | null;
+  job_ids: string[] | null;
+  updated_at: string;
+}
+
+/** Picks a CV or letter that already exists, for a job. */
+export function LinkAssetModal({
+  jobId,
+  type,
+  isOpen,
+  onClose,
+}: {
   jobId: string;
   type: 'cv' | 'cover_letter';
   isOpen: boolean;
   onClose: () => void;
-}
-
-interface CoverLetterItem {
-  id: string;
-  name: string | null;
-  job_ids: string[];
-  created_at: string;
-}
-
-function useLinkableCVs(jobId: string, enabled: boolean) {
-  const userId = useAuthStore((s) => s.user?.id);
-  return useQuery({
-    queryKey: ['linkable-cvs', userId, jobId],
-    enabled: enabled && !!userId,
-    queryFn: async () => {
-      const res = await fetch('/api/cvs');
-      if (!res.ok) throw new Error('Failed to load CVs');
-      const data = (await res.json()) as CVProfile[];
-      // Show all CVs, sorted by name
-      return data.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
-    },
-    staleTime: 30_000,
-  });
-}
-
-function useLinkableCoverLetters(jobId: string, enabled: boolean) {
-  const userId = useAuthStore((s) => s.user?.id);
-  return useQuery({
-    queryKey: ['linkable-cls', userId, jobId],
-    enabled: enabled && !!userId,
-    queryFn: async () => {
-      const res = await fetch('/api/cover-letters');
-      if (!res.ok) throw new Error('Failed to load cover letters');
-      const data = (await res.json()) as CoverLetterItem[];
-      return data.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
-    },
-    staleTime: 30_000,
-  });
-}
-
-export function LinkAssetModal({ jobId, type, isOpen, onClose }: LinkAssetModalProps) {
+}) {
   const { toast } = useToast();
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((s) => s.user?.id);
   const [search, setSearch] = useState('');
-  const [linking, setLinking] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const isCv = type === 'cv';
 
-  const { data: cvs = [], isLoading: cvsLoading } = useLinkableCVs(jobId, type === 'cv' && isOpen);
-  const { data: cls = [], isLoading: clsLoading } = useLinkableCoverLetters(jobId, type === 'cover_letter' && isOpen);
+  const { data: docs = [], isPending } = useQuery({
+    queryKey: ['linkable-documents', type, userId, jobId],
+    enabled: isOpen && !!userId,
+    queryFn: async () => {
+      const all = await apiFetch<Doc[]>(isCv ? '/api/cvs' : '/api/cover-letters');
+      return all.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+    },
+  });
+  const free = docs.filter((d) => !(d.job_ids ?? []).includes(jobId));
+  const shown = free.filter((d) => (d.name ?? '').toLowerCase().includes(search.trim().toLowerCase()));
 
-  const isLoading = type === 'cv' ? cvsLoading : clsLoading;
-  const Icon = type === 'cv' ? FileText : Mail;
-  const title = type === 'cv' ? 'Link a CV' : 'Link a Cover Letter';
-
-  const items = (type === 'cv' ? cvs : cls)
-    .filter((item) => {
-      const name = (item as CVProfile).name ?? (item as CoverLetterItem).name ?? '';
-      return name.toLowerCase().includes(search.toLowerCase());
-    })
-    .map((item) => ({
-      id: item.id,
-      name: (item as CVProfile).name ?? (item as CoverLetterItem).name ?? 'Untitled',
-      alreadyLinked: ((item as CVProfile | CoverLetterItem).job_ids ?? []).includes(jobId),
-      info: type === 'cv'
-        ? `${(item as CVProfile).completion_percentage ?? 0}% complete`
-        : new Date((item as CoverLetterItem).created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-    }));
-
-  async function handleLink(assetId: string) {
-    setLinking(assetId);
+  async function pick(doc: Doc) {
+    setBusy(doc.id);
     try {
-      const res = await fetch(`/api/jobs/${jobId}/link`, {
+      await apiFetch(`/api/jobs/${jobId}/link`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type, assetId, action: 'link' }),
+        body: JSON.stringify({ type, assetId: doc.id, action: 'link' }),
       });
-      if (!res.ok) throw new Error('Failed to link');
-      toast(`${type === 'cv' ? 'CV' : 'Cover letter'} linked successfully.`, 'success');
-      void qc.invalidateQueries({ queryKey: ['job-applications'] });
-      void qc.invalidateQueries({ queryKey: ['linkable-cvs'] });
-      void qc.invalidateQueries({ queryKey: ['linkable-cls'] });
+      toast(isCv ? 'CV added.' : 'Letter added.', 'success');
+      for (const key of ['job-detail', 'job-applications', 'linkable-documents']) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
       onClose();
     } catch {
-      toast('Failed to link. Please try again.', 'error');
+      toast('We couldn’t add it. Please try again.', 'error');
     } finally {
-      setLinking(null);
-    }
-  }
-
-  async function handleUnlink(assetId: string) {
-    setLinking(assetId);
-    try {
-      const res = await fetch(`/api/jobs/${jobId}/link`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type, assetId, action: 'unlink' }),
-      });
-      if (!res.ok) throw new Error('Failed to unlink');
-      toast(`${type === 'cv' ? 'CV' : 'Cover letter'} unlinked.`, 'success');
-      void qc.invalidateQueries({ queryKey: ['job-applications'] });
-      void qc.invalidateQueries({ queryKey: ['linkable-cvs'] });
-      void qc.invalidateQueries({ queryKey: ['linkable-cls'] });
-    } catch {
-      toast('Failed to unlink. Please try again.', 'error');
-    } finally {
-      setLinking(null);
+      setBusy(null);
     }
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title} className="max-w-md">
-      {/* Search */}
-      <div className="relative mb-4">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" />
+    <Modal isOpen={isOpen} onClose={onClose} title={isCv ? 'Pick a CV' : 'Pick a letter'}>
+      {free.length > 6 ? (
         <input
           type="search"
-          placeholder={`Search ${type === 'cv' ? 'CVs' : 'cover letters'}…`}
+          className="cp-field mb-4"
+          placeholder="Search by name"
+          aria-label="Search by name"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] py-2 pl-9 pr-3 text-sm outline-none placeholder:text-[var(--color-muted)] focus:border-[var(--color-primary-500)]"
         />
-      </div>
-
-      {isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading…</p>
-      ) : items.length === 0 ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">
-          {search ? 'No results found.' : `No ${type === 'cv' ? 'CVs' : 'cover letters'} found.`}
+      ) : null}
+      {isPending || shown.length === 0 ? (
+        <p className="cp-soft py-8 text-center" role="status">
+          {isPending
+            ? 'One moment…'
+            : search
+              ? 'Nothing with that name.'
+              : `You have no other ${isCv ? 'CVs' : 'letters'} yet.`}
         </p>
       ) : (
-        <ul className="max-h-72 space-y-2 overflow-y-auto">
-          {items.map((item) => (
-            <li
-              key={item.id}
-              className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-faint)] px-3 py-2.5"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <Icon className="h-4 w-4 shrink-0 text-[var(--color-muted)]" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-[var(--color-text-primary)]">
-                    {item.name}
-                  </p>
-                  <p className="text-xs text-[var(--color-muted)]">{item.info}</p>
-                </div>
-              </div>
-              {item.alreadyLinked ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  loading={linking === item.id}
-                  onClick={() => void handleUnlink(item.id)}
-                  className="shrink-0 text-xs text-[var(--color-muted)]"
-                >
-                  Unlink
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="primary"
-                  loading={linking === item.id}
-                  onClick={() => void handleLink(item.id)}
-                  className="shrink-0 text-xs"
-                >
-                  Link
-                </Button>
-              )}
+        <ul className="cp-list max-h-[340px] overflow-y-auto">
+          {shown.map((doc) => (
+            <li key={doc.id}>
+              <button type="button" className="cp-row" disabled={busy !== null} onClick={() => void pick(doc)}>
+                <span className="cp-grow">
+                  <b className="block truncate">{doc.name || 'Untitled'}</b>
+                  <span className="cp-small">
+                    Edited {new Date(doc.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}
+                  </span>
+                </span>
+                <span className="cp-link">{busy === doc.id ? 'Adding…' : 'Add'}</span>
+              </button>
             </li>
           ))}
         </ul>

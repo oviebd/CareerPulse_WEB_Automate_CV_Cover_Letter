@@ -6,20 +6,20 @@ import { useUIStore, type GoPremiumFeature } from '@/stores/useUIStore';
 
 const COPY: Record<GoPremiumFeature, { title: string; body: string }> = {
   interview: {
-    title: 'Interview preparation',
-    body: 'Get AI coaching tailored to your role, practice questions, and readiness scoring with Premium.',
+    title: 'Interview prep is part of Premium',
+    body: 'Practise the questions you’re likely to be asked, and see how ready you are.',
   },
   export: {
-    title: 'Export PDF & DOCX',
-    body: 'Download polished PDFs and Google Docs–compatible files for your CV and cover letters.',
+    title: 'Downloads are part of Premium',
+    body: 'Save your CV and letters as PDF or Word files, ready to send.',
   },
   template: {
-    title: 'Premium templates',
-    body: 'Use premium CV and cover letter layouts, set them as default, and export with your chosen design.',
+    title: 'This template is part of Premium',
+    body: 'Use every look for your CVs and letters.',
   },
   docx: {
-    title: 'DOCX export',
-    body: 'Export to Google Docs (Word) format for easy editing and sharing.',
+    title: 'Word files are part of Premium',
+    body: 'Download a version you can edit in Word or Google Docs.',
   },
 };
 
@@ -33,11 +33,9 @@ export function GoPremiumDialog() {
     <Modal
       isOpen={isOpen}
       onClose={closeGoPremium}
-      title="Go Premium"
-      className="max-w-3xl"
+      title={copy.title}
     >
-      <p className="mb-1 font-medium text-[var(--color-text-primary)]">{copy.title}</p>
-      <p className="mb-6 text-sm text-[var(--color-muted)]">{copy.body}</p>
+      <p className="cp-soft mb-6">{copy.body}</p>
       <UpgradePlans allowCheckout />
     </Modal>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -31,6 +31,8 @@ function injectCVPreviewOverrides(iframe: HTMLIFrameElement): void {
 }
 
 interface PreviewPanelProps {
+  /** Button next to the zoom controls. */
+  headerAction?: ReactNode;
   previewSrc: string;
   previewBusy: boolean;
   zoom: number;
@@ -61,7 +63,9 @@ function PreviewContent({
   scrollRef,
   onPageCountChange,
   fitPagesTarget,
+  headerAction,
 }: {
+  headerAction?: ReactNode;
   previewSrc: string;
   previewBusy: boolean;
   zoom: number;
@@ -119,12 +123,13 @@ function PreviewContent({
 
   return (
     <>
-      <div className="mb-3 flex items-center justify-between border-b border-[var(--color-border)]/80 pb-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)]/80 pb-2">
         <div>
           <p className="text-sm font-semibold text-[var(--color-text-primary)]">Live preview</p>
           <p className="text-[11px] text-[var(--color-muted)]">This is how your PDF will look.</p>
         </div>
         <div className="flex items-center gap-2 font-mono text-xs text-[var(--color-muted)]">
+          {headerAction}
           <Tooltip content="Zoom out">
             <button
               type="button"
@@ -190,7 +195,7 @@ function PreviewContent({
           </p>
         ) : null}
         {fitPagesTarget && pageCount > fitPagesTarget ? (
-          <p className="mt-1 px-1 text-center text-[11px] font-medium text-amber-600">
+          <p className="mt-1 px-1 text-center text-[11px] font-medium text-[var(--cp-error)]">
             Too long for {fitPagesTarget} page{fitPagesTarget > 1 ? 's' : ''}, even at the smallest
             text size. Shorten it to fit.
           </p>
@@ -239,6 +244,7 @@ export function PreviewPanel(props: PreviewPanelProps) {
     mobileOnly = false,
     desktopOnly = false,
     fitPagesTarget = null,
+    headerAction,
   } = props;
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -255,6 +261,7 @@ export function PreviewPanel(props: PreviewPanelProps) {
       scrollRef={scrollRef}
       onPageCountChange={setPageCount}
       fitPagesTarget={fitPagesTarget}
+      headerAction={headerAction}
     />
   );
 

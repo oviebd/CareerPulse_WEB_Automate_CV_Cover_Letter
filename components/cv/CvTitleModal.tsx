@@ -37,21 +37,19 @@ export function CvTitleModal({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Name this CV">
+    <Modal isOpen={isOpen} onClose={onClose} title="Name your CV">
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <Input
-          label="CV title"
+          label="Name"
           name="cv_title"
-          placeholder="e.g. CV _ Habibur Rahman _ 10 jun 26"
+          placeholder="For example, Product design CV"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           autoFocus
           required
           disabled={isSubmitting}
         />
-        <p className="text-xs text-[var(--color-muted)]">
-          This is the display name shown in your CV library.
-        </p>
+        <p className="cp-small">Only you see this name.</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Cancel

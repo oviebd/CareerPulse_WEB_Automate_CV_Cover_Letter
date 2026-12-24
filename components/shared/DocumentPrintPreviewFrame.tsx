@@ -222,7 +222,7 @@ export function DocumentPrintPreviewFrame({
     <div ref={wrapRef} className={cn('w-full', className)}>
       <div
         className={cn(
-          'relative w-full bg-slate-100',
+          'relative w-full bg-[var(--color-surface-2)]',
           isThumbnail ? 'overflow-hidden rounded-t-lg' : 'rounded-lg'
         )}
         style={

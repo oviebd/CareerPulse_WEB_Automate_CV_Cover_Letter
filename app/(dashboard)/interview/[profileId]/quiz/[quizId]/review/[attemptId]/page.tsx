@@ -2,155 +2,102 @@
 
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
-import { PageHeader } from '@/components/shared/PageHeader';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useQuery } from '@tanstack/react-query';
-import { apiFetch } from '@/lib/api-fetch';
+import { BackLink, Ring } from '@/components/app/parts';
+import { useToast } from '@/components/ui/toast';
 import { useGenerateQuiz } from '@/hooks/useInterview';
+import { apiFetch } from '@/lib/api-fetch';
+import { plainInterviewError } from '@/lib/interview/plain-error';
 import { parsePrepTopicParam, prepDashboardHref, quizHref, topicIdForApi } from '@/lib/interview/prep-topic-query';
 
-type ReviewPayload = {
-  attempt: {
+interface Review {
+  attempt: { id: string; quiz_title?: string; score?: number };
+  review: {
     id: string;
-    quiz_title?: string;
-    score?: number;
-    completed_at?: string;
-  };
-  review: Array<{
-    id: string;
-    question_type: string;
     question_text: string;
     user_answer: string;
     correct_answer: unknown;
     explanation?: string | null;
     correct: boolean;
-  }>;
-};
+  }[];
+}
 
-function formatAnswer(value: unknown) {
-  if (Array.isArray(value)) return value.join(', ');
-  if (value === true) return 'True';
-  if (value === false) return 'False';
-  if (value == null || value === '') return '—';
-  return String(value);
+function words(value: unknown): string {
+  if (Array.isArray(value)) return value.map(words).join(', ');
+  if (value === true || value === 'true') return 'True';
+  if (value === false || value === 'false') return 'False';
+  return value == null ? '' : String(value).split('|||').join(', ');
 }
 
 export default function QuizReviewPage() {
-  const params = useParams();
+  const { profileId, quizId, attemptId } = useParams<{ profileId: string; quizId: string; attemptId: string }>();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const profileId = typeof params.profileId === 'string' ? params.profileId : '';
-  const quizId = typeof params.quizId === 'string' ? params.quizId : '';
-  const attemptId = typeof params.attemptId === 'string' ? params.attemptId : '';
-  const generateQuiz = useGenerateQuiz();
-  const topicFilter = parsePrepTopicParam(searchParams.get('topic'));
-
-  const { data, isLoading } = useQuery({
+  const { toast } = useToast();
+  const generate = useGenerateQuiz();
+  const topic = parsePrepTopicParam(useSearchParams().get('topic'));
+  const back = prepDashboardHref(profileId, 'test', topic);
+  const { data, isError } = useQuery({
     queryKey: ['interview-quiz-review', quizId, attemptId],
-    queryFn: () =>
-      apiFetch<ReviewPayload>(`/api/interview/quizzes/${quizId}/attempts/${attemptId}`),
-    enabled: Boolean(quizId && attemptId),
+    queryFn: () => apiFetch<Review>(`/api/interview/quizzes/${quizId}/attempts/${attemptId}`),
   });
 
-  async function handleNewQuiz() {
-    const next = await generateQuiz.mutateAsync({
-      profile_id: profileId,
-      topic_id: topicIdForApi(topicFilter),
-    });
-    router.push(quizHref(profileId, next.quiz.id, topicFilter));
-  }
-
-  if (isLoading || !data) {
-    return <Skeleton className="mx-auto h-64 max-w-3xl rounded-xl" />;
-  }
-
-  const score = data.attempt.score ?? 0;
-  const correctCount = data.review.filter((r) => r.correct).length;
-
-  return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <Link
-        href={prepDashboardHref(profileId, 'quiz', topicFilter)}
-        className="inline-flex items-center gap-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-primary)]"
-      >
-        <ArrowLeft className="h-4 w-4" /> Quiz
-      </Link>
-
-      <Card className="space-y-3 border-[var(--color-primary-200)]/40 bg-gradient-to-br from-[var(--color-primary-50)]/40 to-transparent">
-        <PageHeader
-          title={data.attempt.quiz_title ?? 'Quiz review'}
-          subtitle={`${correctCount} of ${data.review.length} correct`}
-        />
-        <div className="flex items-end gap-3">
-          <p className="font-display text-4xl font-bold text-[var(--color-primary)]">{score}%</p>
-          <Badge variant={score >= 70 ? 'success' : score >= 50 ? 'warning' : 'danger'}>
-            {score >= 70 ? 'Great job' : score >= 50 ? 'Good effort' : 'Keep practicing'}
-          </Badge>
-        </div>
-        <Progress value={score} className="h-2" />
-      </Card>
-
-      <div className="space-y-4">
-        {data.review.map((item, index) => (
-          <Card
-            key={item.id}
-            padding="sm"
-            className={
-              item.correct
-                ? 'border-[var(--color-accent-mint)]/25 bg-[var(--color-accent-mint)]/5'
-                : 'border-[var(--color-accent-coral)]/25 bg-[var(--color-accent-coral)]/5'
-            }
-          >
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-sm font-medium leading-relaxed text-[var(--color-text-primary)]">
-                {index + 1}. {item.question_text}
-              </p>
-              {item.correct ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--color-accent-mint)]" />
-              ) : (
-                <XCircle className="h-5 w-5 shrink-0 text-[var(--color-accent-coral)]" />
-              )}
-            </div>
-            <div className="mt-3 space-y-2 text-sm">
-              <div className="rounded-lg bg-[var(--color-surface-faint)] px-3 py-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-                  Your answer
-                </span>
-                <p className="mt-0.5 text-[var(--color-text-primary)]">
-                  {formatAnswer(item.user_answer)}
-                </p>
-              </div>
-              {!item.correct ? (
-                <div className="rounded-lg border border-[var(--color-accent-mint)]/25 bg-[var(--color-accent-mint)]/8 px-3 py-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-accent-mint)]">
-                    Correct answer
-                  </span>
-                  <p className="mt-0.5 text-[var(--color-text-secondary)]">
-                    {formatAnswer(item.correct_answer)}
-                  </p>
-                </div>
-              ) : null}
-              {item.explanation ? (
-                <p className="text-xs leading-relaxed text-[var(--color-muted)]">{item.explanation}</p>
-              ) : null}
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        <Button variant="primary" loading={generateQuiz.isPending} onClick={() => void handleNewQuiz()}>
-          Take another quiz
-        </Button>
-        <Link href={prepDashboardHref(profileId, 'quiz', topicFilter)}>
-          <Button variant="secondary">Back to dashboard</Button>
+  if (isError) {
+    return (
+      <div className="cp-empty">
+        <p className="cp-h2">We couldn’t load this result.</p>
+        <Link href={back} className="cp-btn" data-kind="blue">
+          Back to practice
         </Link>
       </div>
+    );
+  }
+  if (!data) return <div className="cp-narrow cp-wait h-96" role="status" aria-label="Loading" />;
+
+  const right = data.review.filter((r) => r.correct).length;
+  const score = data.attempt.score ?? 0;
+
+  async function another() {
+    try {
+      const made = await generate.mutateAsync({ profile_id: profileId, topic_id: topicIdForApi(topic) });
+      router.push(quizHref(profileId, made.quiz.id, topic));
+    } catch (e) {
+      toast(plainInterviewError(e, 'We couldn’t make a quiz just now. Please try again.'), 'error');
+    }
+  }
+
+  return (
+    <div className="cp-narrow">
+      <BackLink href={back}>Practice</BackLink>
+      <div className="cp-rise flex flex-col items-center text-center">
+        <Ring value={score} size={190} label={`${score}%`} />
+        <h1 className="cp-title mt-7">{score === 100 ? 'Perfect.' : score > 50 ? 'Nicely done.' : 'A good start.'}</h1>
+        <p className="cp-lead mt-2.5">
+          You got {right} out of {data.review.length}.
+        </p>
+        <div className="mb-10 mt-7 flex flex-wrap justify-center gap-2">
+          <Link href={back} className="cp-btn" data-kind="blue">
+            Back to practice
+          </Link>
+          <button type="button" className="cp-btn" disabled={generate.isPending} onClick={() => void another()}>
+            {generate.isPending ? 'Writing your quiz…' : 'New quiz'}
+          </button>
+        </div>
+      </div>
+      <ul className="flex flex-col gap-2.5">
+        {data.review.map((r) => (
+          <li key={r.id} className="rounded-[22px] bg-[var(--cp-ground)] px-6 py-5">
+            <b className="block font-semibold">{r.question_text}</b>
+            <span className={r.correct ? 'cp-good mt-1 block' : 'cp-bad mt-1 block'}>
+              {r.correct ? 'Right: ' : 'The answer is: '}
+              {words(r.correct_answer) || words(r.user_answer)}
+            </span>
+            {r.correct ? null : (
+              <span className="cp-soft block">{words(r.user_answer) ? `You said: ${words(r.user_answer)}` : 'You skipped this one.'}</span>
+            )}
+            {r.explanation ? <span className="cp-soft mt-2 block">{r.explanation}</span> : null}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

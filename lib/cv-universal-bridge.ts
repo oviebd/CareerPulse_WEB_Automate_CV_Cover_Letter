@@ -12,6 +12,7 @@ import type { CVProfile } from '@/types';
 import type { CVData, Education, WorkExperience } from '@/src/types/cv.types';
 import { toEditorProficiency } from '@/lib/cv-form-slices';
 import { migrateLegacyCVData } from '@/src/utils/cvDefaults';
+import { collectEntryExtra, type EntryExtra } from '@/lib/cv-entry-extra';
 import { generateId } from '@/lib/utils';
 import {
   hasStoredOtherProfileLinks,
@@ -176,6 +177,10 @@ export type CVExtraPayload = {
   educationExtra?: Record<string, EducationExtraEntry>;
   references?: CVData['references'];
   showSkillProficiency?: boolean;
+  pageLayout?: CVData['pageLayout'];
+  textFormats?: CVData['textFormats'];
+  labels?: CVData['labels'];
+  entryExtra?: EntryExtra;
 };
 
 export function universalToProfilePayload(cv: CVData): Record<string, unknown> {
@@ -185,6 +190,7 @@ export function universalToProfilePayload(cv: CVData): Record<string, unknown> {
   if (personal.nationality) personalExtra.nationality = personal.nationality;
 
   const educationExtra = buildEducationExtra(cv.education ?? []);
+  const entryExtra = collectEntryExtra(cv);
   const extra: CVExtraPayload = {
     publications: cv.publications ?? [],
     research: cv.research ?? [],
@@ -195,6 +201,10 @@ export function universalToProfilePayload(cv: CVData): Record<string, unknown> {
     ...(Object.keys(educationExtra).length > 0 ? { educationExtra } : {}),
     ...(cv.references?.length ? { references: cv.references } : {}),
     ...(cv.showSkillProficiency ? { showSkillProficiency: true } : {}),
+    ...(cv.pageLayout ? { pageLayout: cv.pageLayout } : {}),
+    ...(cv.textFormats?.length ? { textFormats: cv.textFormats } : {}),
+    ...(cv.labels ? { labels: cv.labels } : {}),
+    ...(entryExtra ? { entryExtra } : {}),
   };
 
   const links: ProfileLink[] = [];
@@ -209,7 +219,7 @@ export function universalToProfilePayload(cv: CVData): Record<string, unknown> {
       const url = (l.url ?? '').trim();
       const label = (l.label ?? '').trim();
       links.push({
-        id: l.id && String(l.id).length >= 8 ? String(l.id) : generateId(),
+        id: l.id ? String(l.id) : generateId(),
         label: url ? label || 'Link' : label,
         url: l.url ?? '',
       });

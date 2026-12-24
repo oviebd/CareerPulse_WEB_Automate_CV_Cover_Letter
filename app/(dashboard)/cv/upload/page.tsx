@@ -1,16 +1,23 @@
-import Link from 'next/link';
+'use client';
+
+import { PageTitle } from '@/components/app/parts';
 import { CVUploadForm } from '@/components/cv/CVUploadForm';
+import { useCreateBlankCv } from '@/hooks/useCreateBlankCv';
 
 export default function CVUploadPage() {
+  const { createCv, creating } = useCreateBlankCv();
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold">Upload CV</h1>
-        <Link href="/cv/edit" className="text-sm text-[var(--color-primary)]">
-          Skip — edit manually
-        </Link>
-      </div>
+    <div className="cp-narrow">
+      <PageTitle soft="We’ll do the typing." className="mb-11 !justify-center text-center">
+        Upload your CV.
+      </PageTitle>
       <CVUploadForm />
+      <p className="cp-soft mt-7 text-center">
+        No file to hand?{' '}
+        <button type="button" className="cp-link" disabled={creating} onClick={() => void createCv()}>
+          {creating ? 'Opening the editor…' : 'Start a blank CV'}
+        </button>
+      </p>
     </div>
   );
 }

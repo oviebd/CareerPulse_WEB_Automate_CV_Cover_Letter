@@ -60,6 +60,8 @@ export function TemplateThumbnail({
           height={CV_DOC_HEIGHT}
           title={`${name} preview`}
           loading="lazy"
+          tabIndex={-1}
+          scrolling="no"
         />
       </div>
       {/* Overlay to prevent interaction with iframe and add a slight zoom-out look */}

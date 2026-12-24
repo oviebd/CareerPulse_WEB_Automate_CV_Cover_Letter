@@ -5,9 +5,9 @@ export default function CallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center text-sm text-[var(--color-muted)]">
-          Loading…
-        </div>
+        <p className="cp-h2" role="status">
+          Signing you in…
+        </p>
       }
     >
       <CallbackClient />

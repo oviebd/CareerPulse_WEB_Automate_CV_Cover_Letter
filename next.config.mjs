@@ -9,6 +9,29 @@ const allowedImageHosts = (process.env.NEXT_IMAGE_ALLOWED_HOSTS ?? '')
   .map((host) => host.trim())
   .filter(Boolean);
 
+/**
+ * Pages that only send people on. These must be redirects here, not just `redirect()` in the
+ * page: under a `loading.tsx` that redirect runs in the browser, and opening or refreshing the
+ * link crashes with "Rendered more hooks than during the previous render" (React error 310).
+ * They run before the middleware, which then checks sign-in on the destination.
+ */
+const PAGE_REDIRECTS = {
+  '/cv/job-specific/:id/edit': '/cv/edit/:id?tailored=true',
+  '/cv/job-specific': '/dashboard',
+  '/cv': '/documents?tab=resumes',
+  '/cv/builder': '/cv/edit',
+  '/cv/optimise': '/applications/new',
+  '/cv/create-for-job': '/applications/new',
+  '/cover-letters': '/documents?tab=cover-letters',
+  '/settings': '/settings/account',
+  '/applications': '/dashboard',
+  '/tracker': '/dashboard',
+  '/ai-tools': '/dashboard',
+  '/interview/:profileId/lobby': '/interview/:profileId?tab=mock',
+  '/interview/:profileId/prepare': '/interview/:profileId?tab=topics',
+  '/interview/:profileId/quizzes': '/interview/:profileId?tab=quiz',
+};
+
 const nextConfig = {
   /** Fixes standalone trace when another lockfile exists above this project (e.g. home dir). */
   outputFileTracingRoot: path.join(__dirname),
@@ -48,6 +71,13 @@ const nextConfig = {
     })),
   },
   poweredByHeader: false,
+  async redirects() {
+    return Object.entries(PAGE_REDIRECTS).map(([source, destination]) => ({
+      source,
+      destination,
+      permanent: false,
+    }));
+  },
   async headers() {
     return [
       {

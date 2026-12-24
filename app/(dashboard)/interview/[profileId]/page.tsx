@@ -1,414 +1,313 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Loader2 } from 'lucide-react';
-import { PageHeader } from '@/components/shared/PageHeader';
-import { AiWorkingOverlay } from '@/components/shared/AiWorkingOverlay';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { PrepProgressHero } from '@/components/interview/PrepProgressHero';
-import { PrepActionNav } from '@/components/interview/PrepActionNav';
-import { PrepTabPanel } from '@/components/interview/PrepTabPanel';
-import { PrepTopicsPanel } from '@/components/interview/PrepTopicsPanel';
-import { PrepQuizPanel } from '@/components/interview/PrepQuizPanel';
-import { PrepMockPanel, PrepContextDisclosure } from '@/components/interview/PrepMockPanel';
-import { PrepQuestionList } from '@/components/interview/PrepQuestionList';
-import { PrepTopicFilter } from '@/components/interview/PrepTopicFilter';
+import { BackLink, Menu, PageTitle, Ring, Seg, Waiting } from '@/components/app/parts';
 import { ClarificationForm } from '@/components/interview/ClarificationForm';
-import { DeleteInterviewProfileButton } from '@/components/interview/DeleteInterviewProfileButton';
 import { parsePrepTab, type PrepTab } from '@/components/interview/prep-tabs';
+import { PrepQuestions } from '@/components/interview/PrepQuestions';
+import { PrepTest } from '@/components/interview/PrepTest';
+import { PrepTopics, type PrepTopic } from '@/components/interview/PrepTopics';
+import { Modal } from '@/components/ui/modal';
+import { useDeleteWithUndo } from '@/hooks/useDeleteWithUndo';
 import {
+  useClarifyInterview,
   useInterviewProfile,
   usePrepareInterview,
-  useGenerateQuiz,
-  useClarifyInterview,
-  useRetryInterview,
   usePrepQuestions,
+  useRetryInterview,
 } from '@/hooks/useInterview';
+import { ApiError } from '@/lib/api-fetch';
+import { interviewDay } from '@/lib/home';
+import { plainInterviewError } from '@/lib/interview/plain-error';
+import { parsePrepTopicParam, PREP_TOPIC_ALL } from '@/lib/interview/prep-topic-query';
 import { isTopicPrepProfile } from '@/lib/interview/topic-config';
-import {
-  parsePrepTopicParam,
-  PREP_TOPIC_ALL,
-  quizHref,
-  topicIdForApi,
-} from '@/lib/interview/prep-topic-query';
-import type { ClarificationPayload } from '@/types/interview';
+import type { PrepQuestion } from '@/types/interview';
+import '@/components/interview/interview.css';
 
-function ProfileStatusBadge({ status, analyzing }: { status: string; analyzing?: boolean }) {
-  if (analyzing) return <Badge variant="warning">Analyzing…</Badge>;
-  if (status === 'ready') return <Badge variant="info">Ready</Badge>;
-  if (status === 'failed') return <Badge variant="danger">Failed</Badge>;
-  if (status === 'needs_clarification') return <Badge variant="info">Setup needed</Badge>;
-  return null;
-}
+const TABS = [
+  ['topics', 'Topics'],
+  ['questions', 'Questions'],
+  ['test', 'Test yourself'],
+] as const satisfies readonly (readonly [PrepTab, string])[];
 
-export default function InterviewDashboardPage() {
-  const params = useParams();
+/** Longer than this and the analysis has most likely stopped. */
+const STUCK_AFTER = 5 * 60 * 1000;
+
+export default function InterviewPrepPage() {
+  const { profileId } = useParams<{ profileId: string }>();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const profileId = typeof params.profileId === 'string' ? params.profileId : '';
-
-  const { data, isLoading, isError, error, refetch } = useInterviewProfile(profileId);
-  const { data: prepQuestionsData } = usePrepQuestions(profileId);
+  const search = useSearchParams();
+  const { data, isLoading, error, refetch } = useInterviewProfile(profileId);
+  const questionList = usePrepQuestions(profileId);
   const prepare = usePrepareInterview();
-  const quiz = useGenerateQuiz();
   const clarify = useClarifyInterview();
-  const retryInterview = useRetryInterview(profileId);
+  const retry = useRetryInterview(profileId);
+  const { remove } = useDeleteWithUndo(['interview-profiles']);
+  const [asking, setAsking] = useState<'answers' | 'topics' | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const [showClarifyEdit, setShowClarifyEdit] = useState(false);
-  const [clarifyError, setClarifyError] = useState<string | null>(null);
-
-  const activeTab = parsePrepTab(searchParams.get('tab'));
-  const topicFilter = parsePrepTopicParam(searchParams.get('topic'));
-
-  function setTab(tab: PrepTab) {
-    const params = new URLSearchParams();
-    params.set('tab', tab);
-    if (topicFilter !== PREP_TOPIC_ALL) params.set('topic', topicFilter);
-    router.replace(`/interview/${profileId}?${params.toString()}`, { scroll: false });
-  }
-
-  function setTopicFilter(next: string) {
-    const params = new URLSearchParams();
-    params.set('tab', activeTab);
-    if (next !== PREP_TOPIC_ALL) params.set('topic', next);
-    router.replace(`/interview/${profileId}?${params.toString()}`, { scroll: false });
-  }
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (window.location.hash === '#likely-questions') {
-      const params = new URLSearchParams();
-      params.set('tab', 'questions');
-      if (topicFilter !== PREP_TOPIC_ALL) params.set('topic', topicFilter);
-      router.replace(`/interview/${profileId}?${params.toString()}`, { scroll: false });
-    }
-  }, [profileId, router, topicFilter]);
+  const questions = useMemo(
+    () => (questionList.data?.questions ?? []) as unknown as PrepQuestion[],
+    [questionList.data]
+  );
 
   if (isLoading) {
-    return <Skeleton className="mx-auto h-64 max-w-4xl rounded-xl" />;
-  }
-
-  if (isError || !data) {
     return (
-      <div className="mx-auto max-w-4xl space-y-4">
-        <Card className="space-y-3 p-6 text-center">
-          <p className="text-sm font-medium text-[var(--color-text-primary)]">
-            Could not load this interview profile.
-          </p>
-          <p className="text-sm text-[var(--color-muted)]">
-            {error instanceof Error ? error.message : 'The profile may still be analyzing. Try again.'}
-          </p>
-          <div className="flex justify-center gap-2">
-            <Button size="sm" variant="primary" onClick={() => void refetch()}>
-              Retry
-            </Button>
-            <Link href="/interview">
-              <Button size="sm" variant="secondary">
-                Back to interview list
-              </Button>
-            </Link>
-          </div>
-        </Card>
+      <div role="status" aria-label="Loading">
+        <div className="cp-wait h-36 max-w-[620px]" />
+        <div className="cp-wait mt-10 h-80" />
       </div>
     );
   }
 
-  const { profile, readiness, topics, sessions, plan, quiz_attempts, in_progress_quiz } = data;
-  const topicOptions = topics.map((t) => ({
-    id: t.id as string,
-    name: t.name as string,
-  }));
-  const safeTopicFilter =
-    topicFilter === PREP_TOPIC_ALL || topicOptions.some((t) => t.id === topicFilter)
-      ? topicFilter
-      : PREP_TOPIC_ALL;
-  const topicProfile = isTopicPrepProfile(profile);
-  const clarification = profile.clarification_json as ClarificationPayload | null;
-  const isReady = profile.status === 'ready' && topics.length > 0;
-  const isAnalyzing = profile.status === 'analyzing' || clarify.isPending;
-  const analyzingStaleMs = 5 * 60 * 1000;
-  const isAnalyzingStale =
+  if (!data) {
+    const gone = error instanceof ApiError && error.status === 404;
+    return (
+      <div className="cp-empty">
+        <p className="cp-h2">{gone ? 'This practice isn’t here any more.' : 'We couldn’t load your practice.'}</p>
+        <p className="cp-soft">{gone ? 'It may have been deleted.' : 'Check your connection, then try again.'}</p>
+        {gone ? (
+          <Link href="/interview" className="cp-btn" data-kind="blue">
+            All interview prep
+          </Link>
+        ) : (
+          <button type="button" className="cp-btn" data-kind="blue" onClick={() => void refetch()}>
+            Try again
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const { profile, readiness } = data;
+  const topics = data.topics as unknown as PrepTopic[];
+  const isTopic = isTopicPrepProfile(profile);
+  const name = (isTopic ? profile.job_title : profile.company_name?.trim() || profile.job_title) || 'Interview prep';
+  const day = interviewDay(profile, new Date());
+  const soft = day ? `Interview ${day}.` : isTopic ? 'One step at a time.' : profile.job_title ? `${profile.job_title}.` : undefined;
+
+  const tab = parsePrepTab(search.get('tab'));
+  const topic = topics.find((t) => t.id === parsePrepTopicParam(search.get('topic'))) ?? null;
+  const go = (next: PrepTab, topicId?: string | null) =>
+    router.replace(
+      `/interview/${profileId}?tab=${next}${topicId && topicId !== PREP_TOPIC_ALL ? `&topic=${topicId}` : ''}`,
+      { scroll: false }
+    );
+
+  const setup = profile.clarification_json;
+  const analyzing = profile.status === 'analyzing' || clarify.isPending || retry.isPending;
+  const stuck =
     profile.status === 'analyzing' &&
     !clarify.isPending &&
-    Date.now() - new Date(profile.updated_at).getTime() > analyzingStaleMs;
+    !retry.isPending &&
+    Date.now() - new Date(profile.updated_at).getTime() > STUCK_AFTER;
 
-  const questionCount = prepQuestionsData?.questions?.length ?? 0;
-  const topicsDone = topics.filter((t) => (t.status as string) === 'done').length;
-  const completedQuizzes = quiz_attempts.filter((a) => a.completed_at);
-  const lastQuizScore = completedQuizzes[0]?.score as number | undefined;
-  const completedMocks = sessions.filter((s) => s.status === 'completed');
-
-  const quizStatus = in_progress_quiz
-    ? 'In progress'
-    : lastQuizScore != null
-      ? `Last: ${lastQuizScore}%`
-      : 'Not started';
-  const mockStatus =
-    completedMocks.length > 0
-      ? `${completedMocks.length} completed`
-      : sessions.some((s) => s.status === 'active')
-        ? 'In progress'
-        : 'Not started';
-
-  const blueprint = profile.blueprint_json as {
-    interview_strategy?: {
-      duration_minutes?: number;
-      question_count?: number;
-      difficulty?: string;
-    };
-  } | null;
-
-  async function handlePrepare(force = false) {
-    await prepare.mutateAsync(force ? { profileId, force: true } : profileId);
-    void refetch();
-  }
-
-  async function handleResumeQuiz() {
-    if (!in_progress_quiz?.quiz_id) return;
-    router.push(quizHref(profileId, in_progress_quiz.quiz_id as string, safeTopicFilter));
-  }
-
-  async function handleNewQuiz() {
-    const result = await quiz.mutateAsync({
-      profile_id: profileId,
-      topic_id: topicIdForApi(safeTopicFilter),
-    });
-    router.push(quizHref(profileId, result.quiz.id, safeTopicFilter));
-  }
-
-  async function handleClarify(answers: Record<string, string>) {
-    setClarifyError(null);
+  async function answer(answers: Record<string, string>) {
+    setProblem(null);
+    setAsking(null);
     try {
-      const result = await clarify.mutateAsync({ profile_id: profileId, answers });
-      setShowClarifyEdit(false);
-      await refetch();
-      if (result.status === 'ready') {
-        setTab('questions');
-      }
+      await clarify.mutateAsync({ profile_id: profileId, answers });
     } catch (e) {
-      setClarifyError(
-        e instanceof Error ? e.message : 'Analysis failed. Please try again in a moment.'
-      );
-      void refetch();
+      setProblem(plainInterviewError(e, 'We couldn’t finish that. Please try again.'));
     }
-  }
-
-  async function handleRetry() {
-    await retryInterview.mutateAsync();
     void refetch();
   }
+
+  async function again() {
+    setProblem(null);
+    try {
+      await retry.mutateAsync();
+    } catch (e) {
+      setProblem(plainInterviewError(e, 'That didn’t work. Please try again in a moment.'));
+    }
+    void refetch();
+  }
+
+  async function newTopics() {
+    setProblem(null);
+    setAsking(null);
+    try {
+      await prepare.mutateAsync({ profileId, force: Boolean(data?.plan) });
+    } catch (e) {
+      setProblem(plainInterviewError(e, 'We couldn’t find new topics. Your topics are the same as before.'));
+    }
+    void refetch();
+  }
+
+  const menu = (
+    <Menu label="More">
+      {profile.status === 'ready' && !isTopic && setup?.questions?.length ? (
+        <button type="button" onClick={() => setAsking('answers')}>
+          Change what you told us
+        </button>
+      ) : null}
+      {profile.status === 'ready' && topics.length > 0 ? (
+        <button type="button" onClick={() => setAsking('topics')}>
+          Suggest new topics
+        </button>
+      ) : null}
+      <button
+        type="button"
+        data-danger
+        onClick={() => {
+          remove(`/api/interview/profiles/${profileId}`, `${name} deleted.`);
+          router.push('/interview');
+        }}
+      >
+        Delete
+      </button>
+    </Menu>
+  );
+
+  const alert = problem ? (
+    <p role="alert" className="cp-problem mt-6">
+      {problem}
+    </p>
+  ) : null;
+
+  if (profile.status !== 'ready') {
+    const questionsToAsk = profile.status === 'needs_clarification' && setup?.questions?.length && !analyzing;
+    return (
+      <div className="cp-narrow">
+        <BackLink href="/interview">Interview prep</BackLink>
+        <PageTitle soft={questionsToAsk ? 'A few quick questions first.' : soft} actions={menu}>
+          {name}.
+        </PageTitle>
+        {alert}
+        <div className="mt-10">
+          {questionsToAsk ? (
+            <>
+              <p className="cp-soft mb-2">Your CV didn’t cover these. Your answers make the practice more like you.</p>
+              <ClarificationForm
+                questions={setup.questions}
+                initialAnswers={setup.answers}
+                onSubmit={(a) => void answer(a)}
+              />
+            </>
+          ) : analyzing && !stuck ? (
+            <Waiting title="Finding likely topics…">This usually takes under a minute. The page updates by itself.</Waiting>
+          ) : (
+            <div className="cp-empty">
+              <p className="cp-h2">{stuck ? 'This is taking too long.' : 'We couldn’t finish getting this ready.'}</p>
+              <p className="cp-soft">Nothing is lost. Trying again usually works.</p>
+              <button type="button" className="cp-btn" data-kind="blue" onClick={() => void again()}>
+                Try again
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const done = topics.filter((t) => t.status === 'done').length;
+  const score = readiness.overall;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <AiWorkingOverlay
-        open={isAnalyzing && !isReady}
-        title={topicProfile ? 'Setting up your topics' : 'Finding topics to practice'}
-        messages={[
-          topicProfile ? 'Saving your topic plan…' : 'Reading the job and your CV…',
-          'AI is organizing your preparation focus…',
-          'This usually takes under a minute…',
-        ]}
-      />
-      <Link
-        href="/interview"
-        className="inline-flex items-center gap-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-primary)]"
+    <>
+      <BackLink href="/interview">Interview prep</BackLink>
+      <PageTitle
+        soft={soft}
+        actions={
+          <>
+            <span className="flex items-center gap-[18px]">
+              <Ring value={score} size={104} label={`${score}% ready`} />
+              <span>
+                <span className="cp-h3 block">
+                  {score >= 85 ? 'You’re ready' : score >= 50 ? 'Nearly there' : score > 0 ? 'Good start' : 'Let’s begin'}
+                </span>
+                <span className="cp-soft">
+                  {done} of {topics.length} {topics.length === 1 ? 'topic' : 'topics'} done
+                </span>
+              </span>
+            </span>
+            {menu}
+          </>
+        }
       >
-        <ArrowLeft className="h-4 w-4" /> Interview prep
-      </Link>
+        {name}.
+      </PageTitle>
+      {alert}
 
-      {!isReady ? (
-        <PageHeader
-          title={profile.job_title ?? 'Interview prep'}
-          subtitle={profile.company_name ?? undefined}
-          actions={
-            <>
-              <ProfileStatusBadge status={profile.status} analyzing={isAnalyzing} />
-              <DeleteInterviewProfileButton profileId={profileId} label="Delete" redirectTo="/interview" />
-            </>
-          }
-        />
-      ) : null}
-
-      {isAnalyzing ? (
-        <Card className="border-[var(--color-warning)]/30 bg-[var(--color-accent-gold)]/8 p-4 text-sm">
-          <div className="flex items-start gap-3">
-            <Loader2
-              className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-[var(--color-primary)] motion-reduce:animate-none"
-              aria-hidden
-            />
-            <div>
-              <p className="font-medium text-[var(--color-text-primary)]">
-                {topicProfile
-                  ? 'Setting up your topic preparation…'
-                  : 'AI is finding topics to practice…'}
-              </p>
-              <p className="mt-1 text-[var(--color-muted)]">
-                Keep this tab open — the page updates automatically when topics are ready.
-              </p>
+      {topics.length === 0 || prepare.isPending ? (
+        <div className="mt-10">
+          {prepare.isPending ? (
+            <Waiting title="Finding likely topics…">This can take up to a minute. Keep this page open.</Waiting>
+          ) : (
+            <div className="cp-empty">
+              <p className="cp-h2">Let’s find your topics.</p>
+              <p className="cp-soft">We’ll suggest what this interview is likely to cover.</p>
+              <button type="button" className="cp-btn" data-kind="blue" onClick={() => void newTopics()}>
+                Suggest topics
+              </button>
             </div>
-          </div>
-          {isAnalyzingStale ? (
-            <Button
-              className="mt-3"
-              size="sm"
-              variant="secondary"
-              loading={retryInterview.isPending}
-              onClick={() => void handleRetry()}
-            >
-              Retry analysis
-            </Button>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {profile.status === 'failed' ? (
-        <Card className="border-[var(--color-danger)]/30 bg-[var(--color-accent-coral)]/8 p-4">
-          <p className="text-sm font-medium text-[var(--color-danger)]">Analysis failed.</p>
-          <Button
-            className="mt-3"
-            size="sm"
-            variant="primary"
-            loading={retryInterview.isPending}
-            onClick={() => void handleRetry()}
-          >
-            Retry analysis
-          </Button>
-        </Card>
-      ) : null}
-
-      {!topicProfile &&
-      profile.status === 'needs_clarification' &&
-      clarification?.questions?.length &&
-      !isAnalyzing ? (
+          )}
+        </div>
+      ) : (
         <>
-          <Card className="border-[var(--color-border)] bg-[var(--color-surface-2)]/40 p-4 text-sm">
-            <p className="font-medium text-[var(--color-text-primary)]">
-              Step 1 — Fill gaps in your profile
-            </p>
-            <p className="mt-1 text-[var(--color-muted)]">
-              These setup questions help us analyze your CV against the job. After you continue,
-              you&apos;ll get likely interview questions with suggested answers.
-            </p>
-          </Card>
-          {clarifyError ? (
-            <Card className="border-[var(--color-danger)]/30 bg-[var(--color-surface-2)]/40 p-4 text-sm">
-              <p className="font-medium text-[var(--color-danger)]">Analysis failed</p>
-              <p className="mt-1 text-[var(--color-muted)]">{clarifyError}</p>
-            </Card>
-          ) : null}
-          <ClarificationForm
-            questions={clarification.questions}
-            initialAnswers={clarification.answers}
-            onSubmit={(a) => void handleClarify(a)}
-            loading={clarify.isPending}
+          <Seg
+            label="Interview prep"
+            options={TABS}
+            value={tab}
+            onChange={(next) => go(next)}
+            className="cp-rise mb-8 mt-10 max-w-[620px]"
           />
-        </>
-      ) : null}
-
-      {isReady ? (
-        <>
-          <PrepProgressHero
-            readiness={readiness}
-            jobTitle={profile.job_title ?? 'Interview prep'}
-            companyName={profile.company_name ?? undefined}
-            actions={
-              <>
-                <ProfileStatusBadge status={profile.status} analyzing={isAnalyzing} />
-                <DeleteInterviewProfileButton profileId={profileId} label="Delete" redirectTo="/interview" />
-              </>
-            }
-            nav={
-              <PrepActionNav
-                activeTab={activeTab}
-                onTabChange={setTab}
-                topicsDone={topicsDone}
-                topicsTotal={topics.length}
-                questionCount={questionCount}
-                quizStatus={quizStatus}
-                mockStatus={mockStatus}
-              />
-            }
-          />
-
-          {clarification?.answers &&
-          Object.keys(clarification.answers).length > 0 &&
-          !topicProfile ? (
-            <PrepContextDisclosure
-              questions={clarification.questions ?? []}
-              answers={clarification.answers}
-              showEdit={showClarifyEdit}
-              onEdit={() => setShowClarifyEdit(true)}
-              onCancelEdit={() => setShowClarifyEdit(false)}
-            >
-              {clarification.questions?.length ? (
-                <ClarificationForm
-                  questions={clarification.questions}
-                  initialAnswers={clarification.answers}
-                  onSubmit={(a) => void handleClarify(a)}
-                  loading={clarify.isPending}
-                />
-              ) : null}
-            </PrepContextDisclosure>
-          ) : null}
-
-          {activeTab === 'questions' || activeTab === 'quiz' ? (
-            <PrepTopicFilter
-              topics={topicOptions}
-              value={safeTopicFilter}
-              onChange={setTopicFilter}
-              disabled={!isReady || topicOptions.length === 0}
-            />
-          ) : null}
-
-          <PrepTabPanel tab={activeTab}>
-            {activeTab === 'topics' ? (
-              <PrepTopicsPanel
+          <div key={tab} className="cp-rise">
+            {tab === 'topics' ? (
+              <PrepTopics
                 profileId={profileId}
                 topics={topics}
-                plan={plan}
-                isReady={isReady}
-                generating={prepare.isPending}
-                onGenerateTopics={() => handlePrepare(Boolean(plan))}
+                questionsFor={(id) => questions.filter((q) => q.topic_id === id).length}
+                onPractise={(id) => go('questions', id)}
               />
-            ) : null}
-            {activeTab === 'questions' ? (
-              <PrepQuestionList
+            ) : tab === 'questions' ? (
+              questionList.isLoading ? (
+                <div className="cp-wait h-72" role="status" aria-label="Loading" />
+              ) : (
+                <PrepQuestions
+                  key={topic?.id ?? PREP_TOPIC_ALL}
+                  profileId={profileId}
+                  questions={questions}
+                  topics={topics}
+                  topic={topic}
+                  onShowAll={() => go('questions')}
+                />
+              )
+            ) : (
+              <PrepTest
                 profileId={profileId}
-                profileReady={isReady}
-                profileStatus={profile.status}
-                topics={topicOptions}
-                topicFilter={safeTopicFilter}
+                data={data}
+                topics={topics}
+                topic={topic}
+                onTopic={(id) => go('test', id)}
               />
-            ) : null}
-            {activeTab === 'quiz' ? (
-              <PrepQuizPanel
-                profileId={profileId}
-                quizAttempts={quiz_attempts}
-                inProgressQuiz={in_progress_quiz}
-                isReady={isReady}
-                topics={topicOptions}
-                topicFilter={safeTopicFilter}
-                generating={quiz.isPending}
-                onNewQuiz={handleNewQuiz}
-                onResumeQuiz={() => void handleResumeQuiz()}
-              />
-            ) : null}
-            {activeTab === 'mock' ? (
-              <PrepMockPanel
-                profileId={profileId}
-                isReady={isReady}
-                sessions={sessions}
-                blueprint={blueprint}
-              />
-            ) : null}
-          </PrepTabPanel>
+            )}
+          </div>
         </>
-      ) : null}
-    </div>
+      )}
+
+      <Modal isOpen={asking === 'topics'} onClose={() => setAsking(null)} title="Suggest new topics?">
+        <p className="cp-soft">This replaces your {topics.length} topics, and which ones are done.</p>
+        <div className="app-actions mt-6">
+          <button type="button" className="cp-btn" data-kind="blue" onClick={() => void newTopics()}>
+            Replace my topics
+          </button>
+          <button type="button" className="cp-btn" onClick={() => setAsking(null)}>
+            Cancel
+          </button>
+        </div>
+      </Modal>
+      <Modal isOpen={asking === 'answers'} onClose={() => setAsking(null)} title="What you told us" className="max-w-xl">
+        <p className="cp-soft mb-2">Changing these finds your topics again.</p>
+        <ClarificationForm
+          questions={setup?.questions ?? []}
+          initialAnswers={setup?.answers}
+          onSubmit={(a) => void answer(a)}
+          submitLabel="Update my practice"
+        />
+      </Modal>
+    </>
   );
 }

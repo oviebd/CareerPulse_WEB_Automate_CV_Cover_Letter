@@ -1,12 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/ui/modal';
-import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast';
 import { invalidateCreditQueries } from '@/hooks/useCredits';
 
@@ -15,8 +11,8 @@ const TONE_OPTIONS = [
   { value: 'confident', label: 'Confident' },
   { value: 'motivated', label: 'Motivated' },
   { value: 'positive', label: 'Positive' },
-  { value: 'natural_human', label: 'Natural & Human' },
-  { value: 'achievement_focused', label: 'Achievement Focused' },
+  { value: 'natural_human', label: 'Natural' },
+  { value: 'achievement_focused', label: 'Results first' },
   { value: 'creative', label: 'Creative' },
   { value: 'concise', label: 'Concise' },
   { value: 'formal', label: 'Formal' },
@@ -29,7 +25,7 @@ const WORD_LIMIT_OPTIONS = [
   { value: '100', label: '100 words' },
   { value: '150', label: '150 words' },
   { value: '200', label: '200 words' },
-  { value: 'other', label: 'Other (custom)' },
+  { value: 'other', label: 'Another length' },
 ];
 
 interface CVRewriteWithAIModalProps {
@@ -70,16 +66,8 @@ export function CVRewriteWithAIModal({
   const [bestIndex, setBestIndex] = useState<number | null>(null);
   const [bestReason, setBestReason] = useState('');
 
-  const disabled = useMemo(() => !sourceText.trim() || loading, [sourceText, loading]);
-  const currentWordCount = useMemo(
-    () => sourceText.trim().split(/\s+/).filter(Boolean).length,
-    [sourceText]
-  );
-
-  const activeWordLimit = useMemo(
-    () => (wordLimitPreset === 'other' ? customWordLimit : wordLimitPreset),
-    [wordLimitPreset, customWordLimit]
-  );
+  const words = sourceText.trim().split(/\s+/).filter(Boolean).length;
+  const activeWordLimit = wordLimitPreset === 'other' ? customWordLimit : wordLimitPreset;
 
   function toggleTone(toneValue: string) {
     setSelectedTones((prev) => {
@@ -97,12 +85,12 @@ export function CVRewriteWithAIModal({
       return;
     }
     if (!sourceText.trim()) {
-      toast('Add text first to rewrite with AI.', 'error');
+      toast('Write something first, then we can improve it.', 'error');
       return;
     }
     const parsedWordLimit = Number(activeWordLimit);
     if (!Number.isFinite(parsedWordLimit) || parsedWordLimit < 5 || parsedWordLimit > 500) {
-      toast('Word count must be between 5 and 500.', 'error');
+      toast('Pick a length between 5 and 500 words.', 'error');
       return;
     }
     setLoading(true);
@@ -135,10 +123,10 @@ export function CVRewriteWithAIModal({
       };
       if (!res.ok) {
         if (res.status === 402) {
-          toast('Upgrade required for Rewrite with AI.', 'error');
+          toast('You don’t have enough credits for this.', 'error');
           return;
         }
-        toast(json.error ?? 'Failed to generate suggestions.', 'error');
+        toast('We couldn’t write suggestions just now. Please try again.', 'error');
         return;
       }
       const items = (json.result?.suggestions ?? [])
@@ -154,7 +142,7 @@ export function CVRewriteWithAIModal({
         })
         .filter((s) => s.text.trim());
       if (!items.length) {
-        toast('No suggestions generated. Try changing options.', 'error');
+        toast('Nothing came back. Try another length or tone.', 'error');
         return;
       }
       setSuggestions(items.slice(0, 3));
@@ -168,120 +156,105 @@ export function CVRewriteWithAIModal({
       setBestReason((json.result?.best_reason ?? '').trim());
       invalidateCreditQueries(queryClient);
     } catch {
-      toast('Failed to generate suggestions.', 'error');
+      toast('We couldn’t write suggestions just now. Please try again.', 'error');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Rewrite with AI">
-      <div className="space-y-4">
-        <p className="text-sm text-[var(--color-muted)]">
-          Generate section-specific suggestions for <strong>{section}</strong> -{' '}
-          <strong>{inputLabel}</strong>.
-        </p>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Select
-            label="Word count"
-            value={wordLimitPreset}
-            onChange={(e) => setWordLimitPreset(e.target.value)}
-            options={WORD_LIMIT_OPTIONS}
-          />
-          {wordLimitPreset === 'other' ? (
-            <Input
-              label="Custom word count"
-              type="number"
-              min={5}
-              max={500}
-              step={1}
-              value={customWordLimit}
-              onChange={(e) => setCustomWordLimit(e.target.value)}
-            />
-          ) : (
-            <Input
-              label="Current length"
-              readOnly
-              value={`${currentWordCount} words`}
-            />
-          )}
-        </div>
-
-        <div>
-          <p className="mb-1 block text-sm font-medium text-[var(--color-text-primary)]">Tone (multi-select)</p>
-          <div className="flex flex-wrap gap-2">
-            {TONE_OPTIONS.map((tone) => {
-              const active = selectedTones.includes(tone.value);
-              return (
-                <button
-                  key={tone.value}
-                  type="button"
-                  onClick={() => toggleTone(tone.value)}
-                  className={cn(
-                    'rounded-full border px-3 py-1.5 text-sm transition',
-                    active
-                      ? 'border-[var(--color-primary-400)]/50 bg-[var(--color-primary-100)]/50 text-[var(--color-primary-400)]'
-                      : 'border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-primary)] hover:bg-[var(--color-hover-surface)]'
-                  )}
-                  aria-pressed={active}
-                >
-                  {tone.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <Button
-          variant="primary"
-          onClick={() => void generateSuggestions()}
-          loading={loading}
-          disabled={disabled}
-        >
-          Generate 3 suggestions
-        </Button>
-
-        {suggestions.length > 0 ? (
-          <div className="space-y-2">
-            {suggestions.map((item, idx) => (
-              <div
-                key={`${idx}-${item.text.slice(0, 30)}`}
-                className="rounded-lg border border-[var(--color-border)] p-3"
-              >
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span className="rounded-full border border-[var(--color-primary-200)]/40 bg-[var(--color-primary-100)]/40 px-2 py-0.5 text-xs font-medium text-[var(--color-primary-400)]">
-                    {item.tone}
+    <Modal isOpen={isOpen} onClose={onClose} title={suggestions.length ? 'Pick one' : 'Rewrite this'} className="max-w-xl">
+      {suggestions.length > 0 ? (
+        <>
+          <ul className="flex flex-col gap-3">
+            {suggestions.map((item, i) => (
+              <li key={i} className="rounded-3xl bg-[var(--cp-ground)] p-5">
+                {i === bestIndex ? (
+                  <span className="cp-tag mb-2.5" data-tone="good">
+                    Our pick
                   </span>
-                  {bestIndex === idx ? (
-                    <span className="rounded-full border border-[var(--color-accent-mint)]/40 bg-[var(--color-accent-mint)]/15 px-2 py-0.5 text-xs font-medium text-[var(--color-accent-mint)]">
-                      AI pick
-                    </span>
-                  ) : null}
-                </div>
-                <p className="whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">{item.text}</p>
-                <p className="mt-2 text-xs text-[var(--color-muted)]">{item.why}</p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="mt-2"
+                ) : null}
+                <p className="whitespace-pre-wrap">{item.text}</p>
+                <p className="cp-small mt-2">{i === bestIndex && bestReason ? bestReason : item.why}</p>
+                <button
+                  type="button"
+                  className="cp-btn mt-3.5"
+                  data-kind={i === bestIndex ? 'blue' : 'card'}
+                  data-size="small"
                   onClick={() => {
                     onSelectSuggestion(item.text);
                     onClose();
                   }}
                 >
-                  Use this suggestion
-                </Button>
-              </div>
+                  Use this
+                </button>
+              </li>
             ))}
-            {bestReason ? (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-                <strong>AI recommendation:</strong> {bestReason}
-              </div>
+          </ul>
+          <button type="button" className="cp-btn mt-5" onClick={() => setSuggestions([])}>
+            Try again
+          </button>
+        </>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void generateSuggestions();
+          }}
+        >
+          <p className="cp-soft" style={{ marginBottom: 20 }}>
+            {inputLabel}, {words} {words === 1 ? 'word' : 'words'} now. We’ll write three versions to choose from.
+          </p>
+          <span className="cp-label">How should it sound?</span>
+          <div className="cp-chips" role="group" aria-label="Tone">
+            {TONE_OPTIONS.map((tone) => (
+              <button
+                key={tone.value}
+                type="button"
+                className="cp-chip"
+                aria-pressed={selectedTones.includes(tone.value)}
+                disabled={loading}
+                onClick={() => toggleTone(tone.value)}
+              >
+                {tone.label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <label>
+              <span className="cp-label">How long?</span>
+              <select
+                className="cp-field"
+                value={wordLimitPreset}
+                disabled={loading}
+                onChange={(e) => setWordLimitPreset(e.target.value)}
+              >
+                {WORD_LIMIT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {wordLimitPreset === 'other' ? (
+              <label>
+                <span className="cp-label">Words</span>
+                <input
+                  className="cp-field"
+                  type="number"
+                  min={5}
+                  max={500}
+                  value={customWordLimit}
+                  onChange={(e) => setCustomWordLimit(e.target.value)}
+                />
+              </label>
             ) : null}
           </div>
-        ) : null}
-      </div>
+          <button type="submit" className="cp-btn mt-6" data-kind="blue" disabled={!sourceText.trim() || loading}>
+            {loading ? 'Writing…' : 'Write three versions'}
+          </button>
+        </form>
+      )}
     </Modal>
   );
 }

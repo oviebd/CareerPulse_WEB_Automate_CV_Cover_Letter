@@ -200,6 +200,11 @@ a {
   margin-bottom: 0;
 }
 
+.cv-numbers {
+  padding-left: 17pt;
+  list-style: decimal;
+}
+
 .pub-list {
   margin: 0;
   padding: 0 0 0 16pt;

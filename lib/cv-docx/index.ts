@@ -4,8 +4,11 @@ import {
   Packer,
   Paragraph,
   AlignmentType,
+  LevelFormat,
 } from 'docx';
 import { withCleanBullets } from '@/lib/cv-bullets';
+import { withoutHiddenContacts } from '@/lib/cv-page-layout';
+import { withStyledText } from '@/lib/cv-text-format';
 import { normalizeTemplateId } from '@/src/utils/cvDefaults';
 import type { CVData } from '@/src/types/cv.types';
 import { buildGoogleDocsLayout } from './layouts/google-docs-compat';
@@ -13,7 +16,7 @@ import { buildEuropassLayout } from './layouts/europass';
 import { buildPremiumLayout } from './layouts/premium';
 import { buildSingleColumnLayout } from './layouts/single-column';
 import { buildTwoColumnStandardLayout } from './layouts/two-column-standard';
-import { run } from './primitives';
+import { NUMBERED_LIST, run } from './primitives';
 import { resolveDocxTheme } from './theme';
 import type { DocxBlock } from './types';
 import { isPremiumTemplate } from './utils';
@@ -24,7 +27,7 @@ function watermarkFooter(theme: ReturnType<typeof resolveDocxTheme>): Footer {
       new Paragraph({
         alignment: AlignmentType.CENTER,
         children: [
-          run(theme, 'Created with CareerPulse', {
+          ...run(theme, 'Created with CareerPulse', {
             size: 16,
             color: '9CA3AF',
           }),
@@ -34,13 +37,32 @@ function watermarkFooter(theme: ReturnType<typeof resolveDocxTheme>): Footer {
   });
 }
 
+/** The 1, 2, 3 list style. Left out when no entry uses it, so other files stay as they were. */
+function numbering(cv: CVData) {
+  const owners = [
+    ...(cv.experience ?? []),
+    ...(cv.projects ?? []),
+    ...(cv.custom ?? []).flatMap((c) => c.items ?? []),
+  ];
+  if (!owners.some((o) => o.numbered)) return undefined;
+  const level = {
+    level: 0,
+    format: LevelFormat.DECIMAL,
+    text: '%1.',
+    alignment: AlignmentType.LEFT,
+    // Same indent as the bullets.
+    style: { paragraph: { indent: { left: 720, hanging: 360 } } },
+  };
+  return { config: [{ reference: NUMBERED_LIST, levels: [level] }] };
+}
+
 async function buildDocumentBlocks(
   cvData: CVData,
   opts?: { singleColumn?: boolean }
 ): Promise<DocxBlock[]> {
   const tid = normalizeTemplateId(cvData.meta?.templateId);
   const themed: CVData = {
-    ...withCleanBullets(cvData),
+    ...withCleanBullets(withStyledText(withoutHiddenContacts(cvData))),
     meta: { ...cvData.meta, templateId: tid },
   };
   const theme = resolveDocxTheme(themed, opts);
@@ -77,6 +99,7 @@ export async function generateCVDocx(
   const children = await buildDocumentBlocks(cvData, opts);
 
   const doc = new Document({
+    numbering: numbering(cvData),
     sections: [
       {
         properties: {

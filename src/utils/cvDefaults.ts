@@ -1,3 +1,7 @@
+import { applyEntryExtra } from '@/lib/cv-entry-extra';
+import { parseLabels } from '@/lib/cv-labels';
+import { parsePageLayout, resolvePageLayout } from '@/lib/cv-page-layout';
+import { parseTextFormats } from '@/lib/cv-text-format';
 import { createEmptySkillCategory, migrateSkillsToRated } from '@/src/utils/migrateSkills';
 import { TEMPLATE_CONFIGS } from '../config/templateConfig';
 import type {
@@ -88,8 +92,10 @@ function sectionHasContent(key: string, d: CVData): boolean {
 
 export function getVisibleSections(templateId: TemplateId, cvData: CVData): string[] {
   const cfg = TEMPLATE_CONFIGS[templateId];
-  const order =
-    cvData.meta?.sectionOrder?.length > 0
+  const page = cvData.pageLayout ? resolvePageLayout(cvData, templateId) : null;
+  const order = page
+    ? ['personal', ...page.main, ...page.side]
+    : cvData.meta?.sectionOrder?.length > 0
       ? cvData.meta.sectionOrder
       : cfg.sectionOrder;
   const hide = new Set(cfg.hideIfEmpty ?? []);
@@ -201,6 +207,9 @@ export function migrateLegacyCVData(legacyData: unknown): CVData {
     } else if (typeof L.showSkillProficiency === 'boolean') {
       merged.showSkillProficiency = L.showSkillProficiency;
     }
+    merged.pageLayout = parsePageLayout(L.pageLayout);
+    merged.textFormats = parseTextFormats(L.textFormats);
+    merged.labels = parseLabels(L.labels);
     return merged;
   }
 
@@ -625,6 +634,7 @@ export function migrateLegacyCVData(legacyData: unknown): CVData {
             bullets: Array.isArray(x.bullets)
               ? x.bullets.map((b) => str(b))
               : undefined,
+            ...(x.numbered === true ? { numbered: true } : {}),
           };
         })
       : [];
@@ -641,7 +651,10 @@ export function migrateLegacyCVData(legacyData: unknown): CVData {
   } else if (typeof L.showSkillProficiency === 'boolean') {
     out.showSkillProficiency = L.showSkillProficiency;
   }
-  return out;
+  out.pageLayout = parsePageLayout(xtra?.pageLayout);
+  out.textFormats = parseTextFormats(xtra?.textFormats);
+  out.labels = parseLabels(xtra?.labels);
+  return applyEntryExtra(out, xtra?.entryExtra);
 }
 
 function normalizeUniversalExperience(raw: unknown): WorkExperience[] {
@@ -680,6 +693,7 @@ function normalizeUniversalExperience(raw: unknown): WorkExperience[] {
         ? row.technologies.map((x) => str(x))
         : undefined,
       highlights: row.highlights ? str(row.highlights) : undefined,
+      ...(row.numbered === true ? { numbered: true } : {}),
     };
   });
 }

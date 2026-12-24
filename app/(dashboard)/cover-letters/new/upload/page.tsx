@@ -1,21 +1,20 @@
 import Link from 'next/link';
+import { PageTitle } from '@/components/app/parts';
 import { CoverLetterUploadForm } from '@/components/cover-letter/CoverLetterUploadForm';
 
 export default function CoverLetterUploadPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold">Upload Cover Letter</h1>
-          <p className="mt-1 text-sm text-[var(--color-muted)]">
-            Import a PDF or DOCX cover letter, then edit it in your chosen template.
-          </p>
-        </div>
-        <Link href="/cover-letters/new" className="text-sm text-[var(--color-primary)]">
-          ← Other options
-        </Link>
-      </div>
+    <div className="cp-narrow">
+      <PageTitle soft="Then make it look its best." className="mb-11 !justify-center text-center">
+        Upload your letter.
+      </PageTitle>
       <CoverLetterUploadForm />
+      <p className="cp-soft mt-7 text-center">
+        No file to hand?{' '}
+        <Link href="/cover-letters/new" className="cp-link">
+          Write a new letter
+        </Link>
+      </p>
     </div>
   );
 }

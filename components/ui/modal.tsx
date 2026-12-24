@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from './button';
 
 export function Modal({
   isOpen,
@@ -39,20 +39,20 @@ export function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="cp-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? 'modal-title' : undefined}
     >
       <button
         type="button"
-        className="absolute inset-0 bg-black/40"
+        className="cp-dialog-shade"
         aria-label="Close dialog"
         onClick={stableOnClose}
       />
       <div
         className={cn(
-          'relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-xl',
+          'cp-dialog-box',
           className
         )}
       >
@@ -60,16 +60,16 @@ export function Modal({
           {title ? (
             <h2
               id="modal-title"
-              className="font-display text-lg font-semibold text-[var(--color-text-primary)]"
+              className="cp-h2 pt-2"
             >
               {title}
             </h2>
           ) : (
             <span />
           )}
-          <Button variant="ghost" size="sm" onClick={stableOnClose} aria-label="Close">
-            ✕
-          </Button>
+          <button type="button" className="cp-round -mr-2 -mt-1" onClick={stableOnClose} aria-label="Close">
+            <X className="h-5 w-5" aria-hidden />
+          </button>
         </div>
         {children}
       </div>

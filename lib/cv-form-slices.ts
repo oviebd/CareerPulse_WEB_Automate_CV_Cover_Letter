@@ -1,3 +1,5 @@
+import { carryEntryExtra } from '@/lib/cv-entry-extra';
+import { carryTextFormats } from '@/lib/cv-text-format';
 import type {
   AwardEntry,
   CertificationEntry,
@@ -284,7 +286,7 @@ export function formSlicesToCvData(
 ): CVData {
   const tid = normalizeTemplateId(design.preferred_template_id) as TemplateId;
   const cfg = TEMPLATE_CONFIGS[tid];
-  return {
+  const next: CVData = {
     meta: {
       templateId: tid,
       colorScheme: design.accent_color,
@@ -340,5 +342,8 @@ export function formSlicesToCvData(
     custom: slices.custom,
     showSkillProficiency: slices.showSkillProficiency,
     watermark: prev.watermark,
+    ...(prev.pageLayout ? { pageLayout: prev.pageLayout } : {}),
+    ...(prev.labels ? { labels: prev.labels } : {}),
   };
+  return carryTextFormats(prev, carryEntryExtra(prev, next));
 }

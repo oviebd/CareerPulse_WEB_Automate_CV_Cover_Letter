@@ -28,11 +28,8 @@ export default function CallbackClient() {
   }, [router, searchParams]);
 
   return (
-    <div className="flex min-h-[40vh] flex-col items-center justify-center px-6 text-center">
-      <p className="font-[family-name:var(--font-dm-sans)] text-lg font-medium text-[var(--color-secondary)]">
-        Completing sign-in…
-      </p>
-      <p className="mt-2 text-sm text-[var(--color-muted)]">Please wait.</p>
-    </div>
+    <p className="cp-h2" role="status">
+      Signing you in…
+    </p>
   );
 }

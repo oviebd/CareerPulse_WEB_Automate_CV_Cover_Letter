@@ -1,0 +1,655 @@
+/* Public pages: landing, pricing, sign in and sign up. */
+
+.site {
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  background: var(--cp-bar);
+  font-size: 15px;
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+.site-header-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  max-width: 1224px;
+  height: 60px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+.site-header nav,
+.site-header-end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.site-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  color: var(--cp-ink-2);
+  white-space: nowrap;
+  transition: background-color 0.25s;
+}
+
+.site-link:hover {
+  background: var(--cp-control);
+}
+
+.site-link[aria-current],
+.site-link[data-strong] {
+  color: var(--cp-ink);
+}
+
+.site-wrap {
+  max-width: 1224px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+.site-section {
+  padding-top: 170px;
+  scroll-margin-top: -60px;
+}
+
+.site-h2 {
+  font-size: clamp(36px, 5.2vw, 68px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.site-h2 > span {
+  display: block;
+  color: var(--cp-grey);
+}
+
+.site-h2[data-size='big'] {
+  font-size: clamp(42px, 7vw, 92px);
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 1224px;
+  margin: auto auto 0;
+  padding: 30px 32px 40px;
+  color: var(--cp-ink-3);
+  font-size: 15px;
+}
+
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -14px;
+}
+
+/* ── Hero ───────────────────────────────────────────────────────────────── */
+
+.land-hero {
+  padding-top: 96px;
+  text-align: center;
+}
+
+.land-hero h1 {
+  font-size: clamp(46px, 8.4vw, 112px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.land-hero h1 span {
+  display: block;
+  color: var(--cp-grey);
+}
+
+.land-hero-lead {
+  max-width: 34ch;
+  margin: 26px auto 32px;
+  color: var(--cp-ink-2);
+  font-size: clamp(19px, 1.8vw, 24px);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.land-stage {
+  position: relative;
+  display: flow-root;
+  max-width: 900px;
+  margin: 72px auto 0;
+  padding: 64px 24px 0;
+  overflow: clip;
+  border-radius: 44px;
+  background: var(--cp-azure);
+}
+
+.land-stage-page {
+  width: min(480px, 84%);
+  margin: 0 auto -18%;
+}
+
+.land-stage-page .cp-sheet {
+  box-shadow: 0 30px 90px rgba(20, 24, 33, 0.22);
+}
+
+.land-score {
+  position: absolute;
+  top: 34%;
+  right: 6%;
+  padding: 16px;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgba(20, 24, 33, 0.2);
+  color: #14161b;
+  animation: cp-rise 0.6s var(--cp-ease) 0.7s both;
+}
+
+.land-score p {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* ── The job and your CV ────────────────────────────────────────────────── */
+
+.land-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 20px;
+  margin-top: 48px;
+}
+
+.land-pair .cp-panel,
+.land-jobs {
+  padding: 44px;
+  border-radius: 36px;
+}
+
+.land-pair h3 {
+  margin-bottom: 18px;
+  color: var(--cp-ink-2);
+  font-weight: 600;
+}
+
+.land-pair [data-tone='dark'] h3 {
+  color: #b5bbc6;
+}
+
+.land-pair blockquote {
+  font-size: clamp(22px, 2.2vw, 30px);
+  line-height: 1.5;
+  letter-spacing: -0.022em;
+}
+
+.land-pair mark {
+  margin: 0 -4px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: linear-gradient(#c9dafb, #c9dafb) no-repeat 0 0 / 100% 100%;
+  color: #14161b;
+}
+
+.land-pair ul {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-size: clamp(21px, 2vw, 27px);
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+/* ── Looks ──────────────────────────────────────────────────────────────── */
+
+.land-strip {
+  display: flex;
+  gap: 28px;
+  width: max-content;
+  padding: 60px 40px 70px;
+}
+
+.land-strip li {
+  flex: 0 0 290px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.land-strip p {
+  margin-top: 16px;
+}
+
+/* ── Jobs and practice ──────────────────────────────────────────────────── */
+
+.land-jobs {
+  margin-top: 48px;
+  padding-block: 20px;
+  background: var(--cp-ground);
+}
+
+.land-jobs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 0;
+}
+
+.land-jobs li + li {
+  border-top: 1px solid var(--cp-line);
+}
+
+.land-jobs h3 {
+  font-size: clamp(21px, 2.2vw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.land-stage-pill {
+  flex: none;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: var(--cp-card);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.land-stage-pill[data-tone='dark'] {
+  background: var(--cp-dark);
+  color: var(--cp-on-dark);
+}
+
+.land-stage-pill[data-tone='green'] {
+  background: #0b7a55;
+  color: #fff;
+}
+
+.land-practise {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: clamp(40px, 7vw, 100px) clamp(24px, 7vw, 110px);
+  overflow: clip;
+  border-radius: 44px;
+  background: #14161b;
+  color: #fff;
+}
+
+[data-theme='dark'] .land-practise {
+  background: #191c22;
+}
+
+.land-practise .site-h2 > span {
+  color: #9ba1ad;
+}
+
+.land-practise > p {
+  max-width: 40ch;
+  margin: 22px 0 48px;
+  color: #b5bbc6;
+  font-size: 21px;
+}
+
+.land-asks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+}
+
+.land-asks li {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 210px;
+  padding: 28px;
+  border-radius: 30px;
+  background: #24272f;
+  color: #b5bbc6;
+}
+
+.land-asks h3 {
+  color: #fff;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.028em;
+}
+
+.land-end {
+  padding-block: 190px 170px;
+  text-align: center;
+}
+
+.land-end div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 36px;
+}
+
+@keyframes land-mark {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+@keyframes land-slide {
+  from {
+    transform: translateX(6%);
+  }
+  to {
+    transform: translateX(-46%);
+  }
+}
+
+@keyframes land-grow {
+  from {
+    border-radius: 80px;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes land-page {
+  from {
+    transform: translateY(120px) scale(0.95);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .land-pair mark {
+    animation: land-mark linear both;
+    animation-timeline: view();
+    animation-range: cover 25% cover 48%;
+  }
+
+  .land-strip {
+    animation: land-slide linear both;
+    animation-timeline: view();
+    animation-range: cover 0% cover 100%;
+  }
+
+  .land-practise {
+    animation: land-grow linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 40%;
+  }
+
+  .land-stage-page {
+    animation: land-page linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 45%;
+  }
+}
+
+/* ── Pricing ────────────────────────────────────────────────────────────── */
+
+.plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  padding: 44px;
+  border-radius: 36px;
+  background: var(--cp-ground);
+}
+
+.plan[data-tone='dark'] {
+  --cp-blue: #8fb2fa;
+  background: #14161b;
+  color: #fff;
+}
+
+[data-theme='dark'] .plan[data-tone='dark'] {
+  background: #24272f;
+}
+
+.plan h2,
+.plan h3 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.032em;
+}
+
+.plan-price {
+  margin-top: 14px;
+  font-size: 64px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.plan-price + p {
+  margin-top: 8px;
+  color: var(--cp-ink-2);
+}
+
+.plan[data-tone='dark'] .plan-price + p {
+  color: #b5bbc6;
+}
+
+.plan .cp-ticks {
+  margin: 28px 0 34px;
+}
+
+.plan > :last-child {
+  margin-top: auto;
+}
+
+.plan-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.plan-table :is(th, td) {
+  padding: 18px 12px;
+  border-bottom: 1px solid var(--cp-line);
+  font-weight: 400;
+  text-align: center;
+}
+
+.plan-table :is(th:first-child) {
+  width: 52%;
+  padding-left: 0;
+  text-align: left;
+}
+
+.plan-table :is(thead th:not(:first-child), td:last-child) {
+  font-weight: 600;
+}
+
+/* ── Sign in, sign up, welcome ──────────────────────────────────────────── */
+
+.door {
+  display: flex;
+  flex-direction: column;
+}
+
+.door > header {
+  padding: 10px 22px;
+}
+
+.door > main {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 20px 20px 90px;
+}
+
+.door-box {
+  width: min(400px, 100%);
+  text-align: center;
+}
+
+.door-box h1 {
+  font-size: clamp(38px, 10vw, 48px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.door-box h1 span {
+  display: block;
+  color: var(--cp-grey);
+}
+
+.door-box form,
+.door-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.door-form {
+  margin-top: 32px;
+}
+
+.door-box label {
+  text-align: left;
+}
+
+.door-box .cp-field,
+.door-box .cp-btn {
+  min-height: 54px;
+}
+
+.door-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  margin-top: 48px;
+}
+
+.door-choice {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 30px;
+  min-height: 230px;
+  padding: 34px;
+  border-radius: 34px;
+  background: var(--cp-ground);
+  text-align: left;
+  transition: background-color 0.25s, transform 0.4s var(--cp-spring);
+}
+
+.door-choice:hover {
+  transform: translateY(-4px);
+}
+
+.door-choice[data-tone='blue'] {
+  background: var(--cp-blue);
+  color: #fff;
+}
+
+.door-choice > svg {
+  align-self: flex-end;
+}
+
+.door-choice b {
+  display: block;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.034em;
+}
+
+.door-choice small {
+  display: block;
+  margin-top: 8px;
+  color: var(--cp-ink-2);
+  font-size: 17px;
+}
+
+.door-choice[data-tone='blue'] small {
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .site-header-in,
+  .site-wrap {
+    padding-inline: 18px;
+  }
+
+  .site-header nav {
+    display: none;
+  }
+
+  .site-header .site-link {
+    padding: 0 12px;
+  }
+
+  .site-footer {
+    padding-inline: 18px;
+  }
+
+  .site-section {
+    padding-top: 100px;
+  }
+
+  .land-hero {
+    padding-top: 56px;
+  }
+
+  .land-stage {
+    margin-top: 48px;
+    padding-top: 44px;
+    border-radius: 34px;
+  }
+
+  .land-score {
+    right: 14px;
+  }
+
+  .land-strip {
+    gap: 18px;
+    padding: 40px 18px 50px;
+  }
+
+  .land-strip li {
+    flex-basis: 210px;
+  }
+
+  .land-pair .cp-panel,
+  .land-jobs,
+  .plan {
+    padding: 28px 24px;
+    border-radius: 30px;
+  }
+
+  .land-jobs {
+    padding-block: 8px;
+  }
+
+  .land-end {
+    padding-block: 120px;
+  }
+
+  .door-choice {
+    min-height: 170px;
+    padding: 26px 24px;
+  }
+}

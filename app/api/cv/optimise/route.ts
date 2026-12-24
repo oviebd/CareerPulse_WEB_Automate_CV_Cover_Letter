@@ -13,6 +13,7 @@ import type {
 } from '@/types';
 import { migrateLegacyCVData } from '@/src/utils/cvDefaults';
 import { clampSkillCategories } from '@/src/utils/migrateSkills';
+import { keepOwnDesign } from '@/lib/optimise-result';
 import { getCvsRepo } from '@/lib/db/repositories/cvs';
 import { runWithAiUsageContext } from '@/lib/ai/usage-context';
 
@@ -219,7 +220,7 @@ Optimise the candidate's CV for this role. Return a JSON object with:
     ? companyInput
     : parsed.inferred_company_name?.trim() || null;
 
-  const cvContent = JSON.stringify(parsed.optimised_cv);
+  const cvContent = JSON.stringify(keepOwnDesign(cvData, parsed.optimised_cv));
 
   return {
     cvContent,

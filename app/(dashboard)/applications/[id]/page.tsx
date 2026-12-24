@@ -1,279 +1,190 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ExternalLink,
-  FileText,
-  Mail,
-  Pencil,
-  Plus,
-} from 'lucide-react';
-import { PageHeader } from '@/components/shared/PageHeader';
-import { ContextualAITools } from '@/components/applications/ContextualAITools';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
-import { Tabs } from '@/components/ui/tabs';
-import {
-  APPLICATION_COLUMN_CONFIG,
-  jobStatusToColumn,
-} from '@/lib/job-status-ui';
-import type { Job } from '@/types/database';
+import { BackLink, PageTitle } from '@/components/app/parts';
+import { FollowUpEmail } from '@/components/applications/FollowUpEmail';
+import { JobDetails } from '@/components/applications/JobDetails';
+import { NextStep } from '@/components/applications/NextStep';
+import { SentDocuments } from '@/components/applications/SentDocuments';
+import { Modal } from '@/components/ui/modal';
+import { useToast } from '@/components/ui/toast';
+import { useJobEditing } from '@/hooks/useJobEditing';
+import { useUpdateApplicationStatus } from '@/hooks/useTracker';
+import { STAGES, stageOf, type StageId } from '@/lib/home';
+import type { Job, JobStatus } from '@/types/database';
+import '@/components/applications/applications.css';
 
-export default function ApplicationDetailPage() {
-  const params = useParams();
-  const id = typeof params.id === 'string' ? params.id : '';
-  const [activeTab, setActiveTab] = useState('overview');
-  const [notes, setNotes] = useState('');
-  const [notesSaved, setNotesSaved] = useState(false);
+const day = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '';
 
-  const { data: job, isLoading } = useQuery({
-    queryKey: ['job-detail', id],
-    queryFn: async (): Promise<Job | null> => {
-      const res = await fetch(`/api/jobs/${id}`);
-      if (!res.ok) return null;
-      return res.json() as Promise<Job>;
-    },
-    enabled: Boolean(id),
-  });
+/** When a stage was reached, where we know it. */
+function reached(job: Job, stage: StageId): string {
+  if (stage === 'saved') return day(job.saved_at ?? job.created_at);
+  if (stage === 'applied') return day(job.applied_at);
+  if (stage === 'interview') return day(job.interview_at);
+  return stage === 'offer' ? day(job.offer_at) : '';
+}
 
-  const column = useMemo(
-    () => (job ? jobStatusToColumn(job.status) : null),
-    [job]
-  );
-  const cfg = column ? APPLICATION_COLUMN_CONFIG[column] : null;
+function Application({ job }: { job: Job }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { mutate } = useUpdateApplicationStatus();
+  const { edit, retry, state } = useJobEditing(job.id);
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  const linkedCVs = job?.cvs ?? [];
-  const linkedCLs = job?.cover_letters ?? [];
-  const hasDocuments = linkedCVs.length > 0 || linkedCLs.length > 0;
+  const stage = stageOf(job.status);
+  const at = STAGES.findIndex((s) => s.id === stage);
 
-  async function saveNotes() {
-    if (!job) return;
-    await fetch(`/api/jobs/${job.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ notes }),
-    });
-    setNotesSaved(true);
-    setTimeout(() => setNotesSaved(false), 2000);
-  }
-
-  if (isLoading) {
-    return <Skeleton className="mx-auto h-64 max-w-4xl rounded-xl" />;
-  }
-
-  if (!job) {
-    return (
-      <div className="mx-auto max-w-4xl text-center">
-        <p className="text-[var(--color-muted)]">Application not found.</p>
-        <Link href="/dashboard" className="mt-4 inline-block text-[var(--color-primary)]">
-          ← Back to Applications
-        </Link>
-      </div>
+  function setStatus(status: JobStatus, undoTo?: JobStatus) {
+    const before = job.status;
+    const show = (s: JobStatus) =>
+      queryClient.setQueryData<Job | null>(['job-detail', job.id], (j) => (j ? { ...j, status: s } : j));
+    show(status);
+    mutate(
+      { id: job.id, status },
+      {
+        onError: () => {
+          show(before);
+          toast('That move wasn’t saved. Please try again.', 'error');
+        },
+        onSuccess: () => {
+          if (!undoTo) return;
+          toast(`Moved to ${STAGES.find((s) => s.id === stageOf(status))!.label}`, 'success', {
+            label: 'Undo',
+            onClick: () => setStatus(undoTo),
+          });
+        },
+      }
     );
   }
 
+  async function remove() {
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/jobs/${job.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      void queryClient.invalidateQueries({ queryKey: ['job-applications'] });
+      void queryClient.invalidateQueries({ queryKey: ['tracked-jobs-count'] });
+      toast('Application deleted.', 'success');
+      router.push('/dashboard');
+    } catch {
+      setDeleting(false);
+      toast('We couldn’t delete it. Please try again.', 'error');
+    }
+  }
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <Link
-        href="/dashboard"
-        className="inline-flex items-center gap-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-primary)]"
-      >
-        <ArrowLeft className="h-4 w-4" /> Applications
-      </Link>
+    <>
+      <BackLink href="/dashboard">All applications</BackLink>
+      <PageTitle soft={`${job.job_title || 'Untitled job'}.`}>{job.company_name || 'No company yet'}.</PageTitle>
 
-      <PageHeader
-        title={job.job_title || 'Untitled role'}
-        subtitle={job.company_name || 'Company'}
-        actions={
-          cfg ? (
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${cfg.bgColor} ${cfg.textColor}`}
-            >
-              {cfg.emoji} {cfg.label}
+      <div className="app-stages cp-rise" role="group" aria-label="Stage" style={{ animationDelay: '.08s' }}>
+        {STAGES.map((s, i) => (
+          <button
+            key={s.id}
+            type="button"
+            aria-pressed={s.id === stage}
+            data-past={i <= at || undefined}
+            onClick={() => s.id !== stage && setStatus(s.status, job.status)}
+          >
+            <i aria-hidden />
+            <b>{s.label}</b>
+            <small>{i <= at ? reached(job, s.id) : ''}</small>
+          </button>
+        ))}
+      </div>
+
+      <div className="app-grid cp-rise" style={{ animationDelay: '.14s' }}>
+        <NextStep job={job} onStatus={(status) => setStatus(status, job.status)} />
+        <SentDocuments job={job} sent={stage !== 'saved'} />
+        <section className="cp-panel app-notes" data-tone="azure" aria-labelledby="notes">
+          <div className="app-head">
+            <h2 id="notes">Notes</h2>
+            <span role="status" className="cp-small">
+              {state === 'saving' ? (
+                'Saving…'
+              ) : state === 'saved' ? (
+                'Saved'
+              ) : (
+                <button type="button" className="cp-link min-h-[44px]" onClick={() => void retry()}>
+                  Not saved. Try again
+                </button>
+              )}
             </span>
-          ) : null
-        }
-      />
-
-      <Tabs
-        tabs={[
-          { id: 'overview', label: 'Overview' },
-          { id: 'documents', label: `Documents${hasDocuments ? ` (${linkedCVs.length + linkedCLs.length})` : ''}` },
-          { id: 'notes', label: 'Notes' },
-        ]}
-        value={activeTab}
-        onChange={setActiveTab}
-      />
-
-      {/* ── Notes tab ── */}
-      {activeTab === 'notes' ? (
-        <Card className="space-y-3">
-          <Textarea
-            value={notes || job.notes || ''}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={6}
-            placeholder="Interview notes, contacts, next steps…"
-          />
-          <Button size="sm" variant="primary" onClick={() => void saveNotes()}>
-            {notesSaved ? 'Saved' : 'Save notes'}
-          </Button>
-        </Card>
-      ) : null}
-
-      {/* ── Documents tab ── */}
-      {activeTab === 'documents' ? (
-        <div className="space-y-4">
-          {/* Generate CTA */}
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-[var(--color-muted)]">
-              {hasDocuments
-                ? 'Documents generated for this application.'
-                : 'No documents yet. Generate a tailored resume and cover letter for this role.'}
-            </p>
-            <Link href="/applications/new">
-              <Button variant="primary" size="sm" className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                {hasDocuments ? 'Generate another' : 'Generate documents'}
-              </Button>
-            </Link>
           </div>
-
-          {/* Linked Resumes */}
-          {linkedCVs.length > 0 ? (
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-                Resumes
-              </h3>
-              {linkedCVs.map((cv) => (
-                <div
-                  key={cv.id}
-                  className="flex items-center gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--color-primary-100)]">
-                    <FileText className="h-5 w-5 text-[var(--color-primary)]" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-[var(--color-text-primary)]">
-                      {cv.title || 'Tailored Resume'}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[var(--color-muted)]">Resume</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Link href={`/cv/edit/${cv.id}?tailored=true`}>
-                      <Button variant="secondary" size="sm" className="gap-1.5">
-                        <Pencil className="h-3.5 w-3.5" /> Edit
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          {/* Linked Cover Letters */}
-          {linkedCLs.length > 0 ? (
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-                Cover Letters
-              </h3>
-              {linkedCLs.map((cl) => (
-                <div
-                  key={cl.id}
-                  className="flex items-center gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-950/40">
-                    <Mail className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-[var(--color-text-primary)]">
-                      {cl.title || 'Cover Letter'}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[var(--color-muted)]">Cover letter</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Link href={`/cover-letters/${cl.id}`}>
-                      <Button variant="secondary" size="sm" className="gap-1.5">
-                        <Pencil className="h-3.5 w-3.5" /> Edit
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          {!hasDocuments ? (
-            <div className="rounded-xl border border-dashed border-[var(--color-border)] py-12 text-center">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-surface-2)]">
-                <FileText className="h-6 w-6 text-[var(--color-muted)]" />
-              </div>
-              <p className="font-medium text-[var(--color-text-primary)]">No documents yet</p>
-              <p className="mt-1 text-sm text-[var(--color-muted)]">
-                Generate a tailored resume and cover letter for{' '}
-                {job.company_name || 'this role'}.
-              </p>
-              <Link href="/applications/new" className="mt-4 inline-block">
-                <Button variant="primary" size="sm" className="gap-1.5">
-                  <Plus className="h-4 w-4" /> Generate documents
-                </Button>
-              </Link>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* ── Overview tab ── */}
-      {activeTab === 'overview' ? (
-        <div className="space-y-4">
-          <Card className="flex flex-wrap gap-3">
-            {linkedCVs[0] ? (
-              <Link href={`/cv/edit/${linkedCVs[0].id}?tailored=true`}>
-                <Button variant="secondary" size="sm" icon={<Pencil className="h-4 w-4" />}>
-                  Edit tailored resume
-                </Button>
-              </Link>
-            ) : (
-              <Link href="/applications/new">
-                <Button variant="primary" size="sm">
-                  Generate tailored resume
-                </Button>
-              </Link>
-            )}
-            {linkedCLs[0] ? (
-              <Link href={`/cover-letters/${linkedCLs[0].id}`}>
-                <Button variant="secondary" size="sm" icon={<Mail className="h-4 w-4" />}>
-                  Cover letter
-                </Button>
-              </Link>
-            ) : (
-              <Link href="/applications/new">
-                <Button variant="secondary" size="sm" icon={<Mail className="h-4 w-4" />}>
-                  Generate cover letter
-                </Button>
-              </Link>
-            )}
-            {job.job_url ? (
-              <a href={job.job_url} target="_blank" rel="noopener noreferrer">
-                <Button variant="ghost" size="sm" icon={<ExternalLink className="h-4 w-4" />}>
-                  Job posting
-                </Button>
-              </a>
-            ) : null}
-          </Card>
-
-          <ContextualAITools
-            jobId={job.id}
-            status={job.status}
-            jobSummary={job.job_summary}
+          <textarea
+            aria-label="Notes"
+            value={job.notes ?? ''}
+            placeholder="Interview notes, contacts, next steps…"
+            onChange={(e) => edit({ notes: e.target.value || null })}
           />
+        </section>
+        <FollowUpEmail job={job} />
+        <JobDetails job={job} onEdit={edit} />
+      </div>
+
+      <div className="mt-9 flex justify-center">
+        <button type="button" className="cp-btn text-[var(--color-danger)]" data-kind="plain" onClick={() => setAsking(true)}>
+          Delete this application
+        </button>
+      </div>
+
+      <Modal isOpen={asking} onClose={() => setAsking(false)} title="Delete this application?">
+        <p className="cp-soft">Your notes go with it. Your CV and letter stay in Documents.</p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <button type="button" className="cp-btn" data-kind="danger" disabled={deleting} onClick={() => void remove()}>
+            {deleting ? 'Deleting…' : 'Delete'}
+          </button>
+          <button type="button" className="cp-btn" onClick={() => setAsking(false)}>
+            Keep it
+          </button>
         </div>
-      ) : null}
+      </Modal>
+    </>
+  );
+}
+
+export default function ApplicationPage() {
+  const { id } = useParams<{ id: string }>();
+  const { data: job, isPending, isError, refetch } = useQuery({
+    queryKey: ['job-detail', id],
+    queryFn: async (): Promise<Job | null> => {
+      const res = await fetch(`/api/jobs/${id}`);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error('job_fetch_failed');
+      return res.json() as Promise<Job>;
+    },
+  });
+
+  if (job) return <Application key={job.id} job={job} />;
+  if (isPending) {
+    return (
+      <div aria-label="Loading" role="status">
+        <div className="cp-wait mb-9 h-32 max-w-xl" />
+        <div className="cp-wait h-96" />
+      </div>
+    );
+  }
+  return (
+    <div className="cp-empty">
+      <p className="cp-h2">{isError ? 'We couldn’t load this application.' : 'This application isn’t here any more.'}</p>
+      <p className="cp-soft">
+        {isError ? 'Check your connection, then try again.' : 'It may have been deleted.'}
+      </p>
+      {isError ? (
+        <button type="button" className="cp-btn" data-kind="blue" onClick={() => void refetch()}>
+          Try again
+        </button>
+      ) : (
+        <Link href="/dashboard" className="cp-btn" data-kind="blue">
+          All applications
+        </Link>
+      )}
     </div>
   );
 }

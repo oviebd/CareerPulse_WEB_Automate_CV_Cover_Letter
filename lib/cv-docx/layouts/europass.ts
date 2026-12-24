@@ -17,6 +17,7 @@ import {
 import { europassHeaderBar, run, sectionHeading, subline } from '../primitives';
 import { linksRuns } from '../sections/builders';
 import { dateRange } from '../utils';
+import { headingText, labelText } from '@/lib/cv-labels';
 
 export function buildEuropassLayout(
   cvData: CVData,
@@ -27,14 +28,15 @@ export function buildEuropassLayout(
   blocks.push(europassHeaderBar(theme, name));
 
   const p = cvData.personal;
-  blocks.push(sectionHeading(theme, 'Personal information'));
+  const label = (key: string, fallback: string) => labelText(cvData, `info-${key}`, fallback);
+  blocks.push(sectionHeading(theme, headingText(cvData, 'info', 'Personal information')));
   const infoRows: [string, string][] = [];
-  if (p.email) infoRows.push(['Email', p.email]);
-  if (p.phone) infoRows.push(['Phone', p.phone]);
-  if (p.location) infoRows.push(['Location', p.location]);
-  if (cvData.postalAddress) infoRows.push(['Address', cvData.postalAddress]);
-  if (p.dateOfBirth) infoRows.push(['Date of birth', p.dateOfBirth]);
-  if (p.nationality) infoRows.push(['Nationality', p.nationality]);
+  if (p.email) infoRows.push([label('email', 'Email'), p.email]);
+  if (p.phone) infoRows.push([label('phone', 'Phone'), p.phone]);
+  if (p.location) infoRows.push([label('location', 'Location'), p.location]);
+  if (cvData.postalAddress) infoRows.push([label('address', 'Address'), cvData.postalAddress]);
+  if (p.dateOfBirth) infoRows.push([label('birth', 'Date of birth'), p.dateOfBirth]);
+  if (p.nationality) infoRows.push([label('nationality', 'Nationality'), p.nationality]);
   if (infoRows.length) {
     blocks.push(infoTable(theme, infoRows));
   }
@@ -74,7 +76,7 @@ function infoTable(
               shading: { fill: 'E8EEF7', type: ShadingType.CLEAR },
               children: [
                 new Paragraph({
-                  children: [run(theme, label, { bold: true, size: 18 })],
+                  children: [...run(theme, label, { bold: true, size: 18 })],
                 }),
               ],
             }),
@@ -82,7 +84,7 @@ function infoTable(
               width: { size: 75, type: WidthType.PERCENTAGE },
               children: [
                 new Paragraph({
-                  children: [run(theme, value, { size: 18 })],
+                  children: [...run(theme, value, { size: 18 })],
                 }),
               ],
             }),
@@ -98,10 +100,10 @@ function buildEuropassTimeline(
   title: string
 ): DocxBlock[] {
   if (!(cvData.experience ?? []).length) return [];
-  const out: DocxBlock[] = [sectionHeading(theme, title)];
+  const out: DocxBlock[] = [sectionHeading(theme, headingText(cvData, 'experience', title))];
   const rows = (cvData.experience ?? []).map((e) => [
-    dateRange(e.startDate, e.endDate, e.current),
-    [e.role, e.company, ...(e.bullets ?? [])].filter(Boolean).join('\n'),
+    dateRange(e.startDate, e.endDate, e.current, cvData),
+    [e.role, e.company, ...(e.bullets ?? []).map((b, i) => (e.numbered ? `${i + 1}. ${b}` : b))].filter(Boolean).join('\n'),
   ] as [string, string]);
   out.push(timelineTable(theme, rows));
   return out;
@@ -120,7 +122,7 @@ function buildEuropassLanguages(
 ): DocxBlock[] {
   const langs = cvData.languages ?? [];
   if (!langs.length) return [];
-  const out: DocxBlock[] = [sectionHeading(theme, 'Language skills')];
+  const out: DocxBlock[] = [sectionHeading(theme, headingText(cvData, 'languages', 'Language skills'))];
   const hasCefr = langs.some((l) => l.cefr);
   if (hasCefr) {
     out.push(
@@ -134,7 +136,10 @@ function buildEuropassLanguages(
                   children: [
                     new Paragraph({
                       children: [
-                        run(theme, h, { bold: true, size: 16 }),
+                        ...run(theme, h && labelText(cvData, `cefr-${h.toLowerCase()}`, h), {
+                          bold: true,
+                          size: 16,
+                        }),
                       ],
                     }),
                   ],
@@ -153,7 +158,7 @@ function buildEuropassLanguages(
                 new TableCell({
                   children: [
                     new Paragraph({
-                      children: [run(theme, v, { size: 16 })],
+                      children: [...run(theme, v, { size: 16 })],
                     }),
                   ],
                 })
@@ -184,7 +189,7 @@ function timelineTable(
               children: [
                 new Paragraph({
                   children: [
-                    run(theme, dates, { size: 16, color: theme.mutedColor }),
+                    ...run(theme, dates, { size: 16, color: theme.mutedColor }),
                   ],
                 }),
               ],
@@ -194,7 +199,7 @@ function timelineTable(
               children: body.split('\n').map(
                 (line) =>
                   new Paragraph({
-                    children: [run(theme, line, { size: 18 })],
+                    children: [...run(theme, line, { size: 18 })],
                   })
               ),
             }),

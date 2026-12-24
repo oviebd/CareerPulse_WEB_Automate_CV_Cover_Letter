@@ -154,7 +154,7 @@ export function usePrepareInterview() {
     onSuccess: (_d, input) => {
       const profileId = typeof input === 'string' ? input : input.profileId;
       void qc.invalidateQueries({ queryKey: ['interview-profile', profileId] });
-      void qc.invalidateQueries({ queryKey: ['prep-questions', profileId] });
+      void qc.invalidateQueries({ queryKey: ['interview-prep-questions', profileId] });
       invalidateCreditQueries(qc);
     },
   });

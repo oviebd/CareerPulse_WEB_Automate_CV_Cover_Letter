@@ -1,123 +1,119 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { Ring } from '@/components/app/parts';
+import { ActionPacksCard } from '@/components/billing/ActionPacksCard';
+import { LearnCreditsCard } from '@/components/billing/LearnCreditsCard';
+import { useBillingSubscription } from '@/hooks/useBillingSubscription';
+import { useCredits } from '@/hooks/useCredits';
 import { apiFetch } from '@/lib/api-fetch';
-import { Card } from '@/components/ui/card';
-import type { CreditTransaction } from '@/types';
-import { formatCredits } from '@/lib/credits/calculator';
+import { longDate, plainCredits, usageName } from '@/lib/plain-usage';
+import type { CreditTransaction, CreditTransactionType } from '@/types';
 
-function formatTokenCount(value: number | null | undefined) {
-  if (value == null) return null;
-  return value.toLocaleString();
-}
+const MONTHLY_CREDITS = 700;
 
-function formatWhen(iso: string) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+/** Holds are put back within seconds, so they'd only confuse. */
+const HIDDEN: CreditTransactionType[] = ['reservation', 'reservation_release', 'refund'];
+
+const GIFTS: Partial<Record<CreditTransactionType, string>> = {
+  initial_grant: 'Welcome credits',
+  admin_grant: 'A gift from us',
+  admin_adjust: 'Changed by our team',
+  promo_grant: 'Promo code',
+  subscription_grant: 'Monthly credits',
+  credit_purchase: 'Credits you bought',
+};
+
+function when(iso: string): string {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000);
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : longDate(iso);
 }
 
 export default function CreditsSettingsPage() {
-  const { data: credits, isLoading: creditsLoading } = useQuery({
-    queryKey: ['user-credits'],
-    queryFn: () => apiFetch<{ balance: number; rule: Record<string, number> }>('/api/user/credits'),
-  });
-
-  const { data: txData, isLoading: txLoading } = useQuery({
+  const { data: credits } = useCredits();
+  const { data: billing } = useBillingSubscription();
+  const history = useQuery({
     queryKey: ['user-credit-transactions'],
-    queryFn: () =>
-      apiFetch<{ transactions: CreditTransaction[] }>('/api/user/credits/transactions?limit=30'),
+    queryFn: () => apiFetch<{ transactions: CreditTransaction[] }>('/api/user/credits/transactions?limit=60'),
   });
+  const rows = (history.data?.transactions ?? []).filter((t) => !HIDDEN.includes(t.type)).slice(0, 30);
 
-  const transactions = (txData?.transactions ?? []).filter(
-    (t) => t.type !== 'reservation' && t.type !== 'reservation_release' && t.type !== 'refund'
-  );
+  const balance = credits?.balance ?? 0;
+  const subscribed = billing?.source === 'paddle' && billing.tier === 'pro' && !billing.cancelAtPeriodEnd;
+  const next = billing?.billingInterval === 'monthly' ? longDate(billing.currentPeriodEnd) : '';
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-[var(--color-text-primary)]">Usage ledger</h1>
-        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-          Your plan limits tailored CVs, letters, and interview prep. This ledger is the internal safety
-          wallet for AI usage.{' '}
-          <Link href="/settings/billing" className="text-[var(--color-primary)] hover:underline">
-            Upgrade or buy action packs
-          </Link>
-          .
-        </p>
-      </div>
-
-      <Card className="p-6">
-        <p className="text-sm text-[var(--color-text-muted)]">Available credits</p>
-        <p className="mt-2 text-4xl font-semibold text-[var(--color-text-primary)]">
-          {creditsLoading ? '…' : formatCredits(credits?.balance ?? 0)}
-        </p>
-        {!creditsLoading && credits?.rule && (
-          <p className="mt-3 text-xs text-[var(--color-text-muted)]">
-            ~{formatCredits(credits.rule.input_token_credits)} credit per {credits.rule.input_token_unit} input
-            tokens · ~{formatCredits(credits.rule.output_token_credits)} credits per{' '}
-            {credits.rule.output_token_unit} output tokens
-          </p>
-        )}
-      </Card>
-
-      <Card className="p-6">
-        <h2 className="font-semibold">Recent usage</h2>
-        {txLoading ? (
-          <p className="mt-4 text-sm text-[var(--color-text-muted)]">Loading…</p>
+    <>
+      {credits ? (
+        <section className="cp-panel flex flex-wrap items-center gap-7">
+          <Ring
+            value={(balance / Math.max(MONTHLY_CREDITS, balance)) * 100}
+            size={150}
+            text={plainCredits(balance)}
+            label={`${plainCredits(balance)} credits`}
+          />
+          <div className="flex-[1_1_280px]">
+            <h2 className="text-[34px] font-semibold leading-tight tracking-[-0.032em]">
+              {plainCredits(balance)} {balance === 1 ? 'credit' : 'credits'} left.
+            </h2>
+            <p className="cp-soft mt-1.5 max-w-[42ch]">
+              {subscribed
+                ? `You get ${MONTHLY_CREDITS} each month.${next ? ` The next ${MONTHLY_CREDITS} arrive on ${next}.` : ''} `
+                : ''}
+              Credits pay for anything the AI writes.
+              {billing?.tier === 'free' ? (
+                <>
+                  {' '}
+                  <Link href="/settings/billing" className="cp-link">
+                    Get {MONTHLY_CREDITS} a month with Premium
+                  </Link>
+                </>
+              ) : null}
+            </p>
+          </div>
+        </section>
+      ) : (
+        <div className="cp-wait h-52" role="status" aria-label="Loading" />
+      )}
+      <ActionPacksCard />
+      <LearnCreditsCard />
+      <section className="px-2 pt-5">
+        <h2 className="cp-h2 mb-4">Where they went</h2>
+        {history.isError ? (
+          <p className="cp-soft">We couldn’t load this list. Please try again later.</p>
+        ) : !history.data ? (
+          <div className="cp-wait h-24" />
+        ) : rows.length === 0 ? (
+          <p className="cp-soft">Nothing used yet.</p>
         ) : (
-          <div className="mt-4 space-y-2 text-sm">
-            {transactions.length === 0 ? (
-              <p className="text-[var(--color-text-muted)]">No credit activity yet.</p>
-            ) : (
-              transactions.map((t) => {
-                const readTokens = formatTokenCount(t.input_tokens);
-                const writeTokens = formatTokenCount(t.output_tokens);
-                const hasTokens = readTokens != null && writeTokens != null;
-
-                return (
-                  <div
-                    key={t.id}
-                    className="flex items-start justify-between gap-4 border-b border-[var(--color-border)] py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium capitalize">{t.type.replace(/_/g, ' ')}</p>
-                      <p className="text-[var(--color-text-muted)]">{t.description ?? '—'}</p>
-                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                        {formatWhen(t.created_at)}
-                      </p>
-                      {hasTokens ? (
-                        <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                          Read {readTokens} · Write {writeTokens}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p
-                        className={
-                          t.amount >= 0
-                            ? 'text-[var(--color-success)]'
-                            : 'text-[var(--color-text-primary)]'
-                        }
-                      >
-                        {t.amount >= 0 ? '+' : ''}
-                        {formatCredits(t.amount)}
-                      </p>
-                      <p className="text-xs text-[var(--color-text-muted)]">
-                        Bal {formatCredits(t.balance_after)}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })
-            )}
+          <div className="cp-table-wrap" tabIndex={0} role="region" aria-label="Credit use">
+            <table className="cp-table" style={{ minWidth: 300 }}>
+              <thead>
+                <tr>
+                  <th scope="col">What</th>
+                  <th scope="col">When</th>
+                  <th scope="col" data-end>
+                    Credits
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((t) => (
+                  <tr key={t.id}>
+                    <th scope="row">{GIFTS[t.type] ?? usageName(t.description)}</th>
+                    <td>{when(t.created_at)}</td>
+                    <td data-end className={t.amount > 0 ? 'cp-good' : undefined}>
+                      {t.amount > 0 ? '+' : '−'}
+                      {plainCredits(Math.abs(t.amount))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-      </Card>
-    </div>
+      </section>
+    </>
   );
 }

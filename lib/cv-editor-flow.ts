@@ -13,8 +13,8 @@ export const SECTION_HINTS: Record<CVFormTab, { label: string; hint: string }> =
     hint: 'Optional headshot. Turn it off in the sidebar if this template or role should not show a photo.',
   },
   header: {
-    label: 'Header',
-    hint: 'Name and contact shown at the top of the CV.',
+    label: 'Contact details',
+    hint: 'Your name, and how employers reach you.',
   },
   address: {
     label: 'Address',

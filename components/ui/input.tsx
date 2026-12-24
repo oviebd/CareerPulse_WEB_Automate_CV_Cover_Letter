@@ -20,7 +20,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label ? (
           <label
             htmlFor={inputId}
-            className="mb-1 block text-sm font-medium text-[var(--color-text-primary)]"
+            className="cp-label"
           >
             {label}
           </label>
@@ -34,11 +34,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           <input
             ref={ref}
             id={inputId}
+            aria-invalid={error ? true : undefined}
             className={cn(
-              'w-full rounded-btn border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] outline-none transition duration-200 placeholder:text-[var(--color-muted)] focus:border-[var(--color-primary-500)] focus:shadow-[0_0_0_3px_var(--color-focus-ring)]',
+              'cp-field',
               leftIcon && 'pl-10',
               rightIcon && 'pr-10',
-              error && 'border-[var(--color-danger)] focus:shadow-[0_0_0_3px_rgba(255,107,107,0.2)]',
               className
             )}
             {...props}
@@ -50,9 +50,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           ) : null}
         </div>
         {error ? (
-          <p className="mt-1 text-xs text-[var(--color-danger)]">{error}</p>
+          <p className="cp-bad mt-1.5 pl-1 text-sm">{error}</p>
         ) : helperText ? (
-          <p className="mt-1 text-xs text-[var(--color-muted)]">{helperText}</p>
+          <p className="mt-1.5 pl-1 text-sm text-[var(--color-muted)]">{helperText}</p>
         ) : null}
       </div>
     );

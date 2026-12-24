@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { Button } from '@/components/ui/button';
+import { UploadArrow } from '@/components/app/parts';
 import { useToast } from '@/components/ui/toast';
 import { uploadFileWithProgress, createSignedUploadUrl, removeUploadedFile } from '@/lib/file-upload-client';
 import { isAllowedCvFile } from '@/lib/cv-file';
@@ -14,16 +14,16 @@ import { defaultCoverLetterDisplayName } from '@/lib/cv-display-name';
 const MAX = 10 * 1024 * 1024;
 
 const EXTRACT_ERROR_HINT: Record<string, string> = {
-  Unauthorized: 'Session expired — sign in again.',
-  fileUrl_required: 'Missing file URL — try uploading again.',
-  file_fetch_failed: 'Could not read the uploaded file. Try uploading again.',
-  invalid_file_type: 'File was not recognized as PDF or DOCX.',
-  invalid_file_url: 'Invalid file URL.',
-  pdf_parse_failed: 'Could not read text from this file. Try exporting as a text-based PDF or DOCX.',
-  empty_document: 'No readable text found. Scanned/image PDFs are not supported — use a text-based PDF or DOCX.',
-  RATE_LIMIT: 'Too many attempts — wait a minute and try again.',
-  file_too_large: 'File is too large.',
-  extraction_failed: 'Import failed. Try again or paste the letter instead.',
+  Unauthorized: 'You were signed out. Please sign in again.',
+  fileUrl_required: 'The upload didn’t finish. Please try again.',
+  file_fetch_failed: 'We couldn’t open the file. Please try again.',
+  invalid_file_type: 'That file isn’t a PDF or Word document.',
+  invalid_file_url: 'The upload didn’t finish. Please try again.',
+  pdf_parse_failed: 'We couldn’t read the text in this file. Try saving it again as a PDF or Word document.',
+  empty_document: 'We found no text in this file. A scan or photo won’t work, so please use the original.',
+  RATE_LIMIT: 'That was a lot at once. Wait a minute, then try again.',
+  file_too_large: 'That file is too big. The limit is 10 MB.',
+  extraction_failed: 'That didn’t work. Try again, or paste your letter instead.',
 };
 
 type Props = {
@@ -42,14 +42,13 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
   const [phase, setPhase] = useState<
     'idle' | 'uploading' | 'analysing' | 'complete'
   >('idle');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [over, setOver] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
 
   function reportError(message: string) {
     console.error('[CL upload]', message);
     setErrorMessage(message);
-    toast(message, 'error');
   }
 
   async function runUpload(file: File) {
@@ -58,7 +57,7 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
     setPhase('uploading');
     try {
       if (!userId) {
-        reportError('Session expired — sign in again.');
+        reportError('You were signed out. Please sign in again.');
         setPhase('idle');
         setUploadProgress(0);
         router.push('/login?returnTo=%2Fcover-letters%2Fnew%2Fupload');
@@ -77,10 +76,8 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
         (p) => setUploadProgress(p)
       );
       if (upErr) {
-        const hint = upErr.message.includes('Bucket not found')
-          ? `${upErr.message} Ensure the cv-uploads bucket exists.`
-          : `${upErr.message} If storage fails, check the cv-uploads bucket.`;
-        reportError(hint);
+        console.error('[CL upload]', upErr.message);
+        reportError('The upload didn’t work. Please try again.');
         setPhase('idle');
         setUploadProgress(0);
         return;
@@ -91,7 +88,7 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
       const { signedUrl, error: signErr } = await createSignedUploadUrl('cv-uploads', path, 3600);
       if (signErr || !signedUrl) {
         console.error('createSignedUrl', signErr);
-        reportError(signErr?.message ?? 'Could not create a signed URL for the file.');
+        reportError('The upload didn’t finish. Please try again.');
         setPhase('idle');
         setUploadProgress(0);
         if (canDeleteFromStorage) {
@@ -116,9 +113,8 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
             body: JSON.stringify({ fileUrl: signedUrl }),
           });
         } catch (e) {
-          const msg =
-            e instanceof Error ? e.message : 'Could not reach the server.';
-          reportError(`Import request failed: ${msg}`);
+          console.error('[CL upload]', e);
+          reportError('We couldn’t reach the server. Check your connection and try again.');
           setPhase('idle');
           setUploadProgress(0);
           return;
@@ -136,11 +132,7 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
             ? (JSON.parse(raw) as typeof json)
             : {};
         } catch {
-          reportError(
-            raw
-              ? `Import failed (${res.status}): ${raw.slice(0, 280)}`
-              : `Import failed: empty response (HTTP ${res.status}).`
-          );
+          reportError('That didn’t work. Please try again.');
           setPhase('idle');
           setUploadProgress(0);
           return;
@@ -149,10 +141,9 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
         if (!res.ok || !json.letter) {
           const hint =
             (json.error && EXTRACT_ERROR_HINT[json.error]) ||
-            (json.error
-              ? `Import failed (${json.error}).`
-              : `Import failed (HTTP ${res.status}).`);
-          reportError(json.detail ? `${hint} (${json.detail})` : hint);
+            'That didn’t work. Try again, or paste your letter instead.';
+          if (json.detail) console.error('[CL upload]', json.detail);
+          reportError(hint);
           setPhase('idle');
           setUploadProgress(0);
           if (json.error === 'Unauthorized') {
@@ -165,7 +156,6 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
           onExtracted(json.letter);
           setPhase('complete');
           setUploadProgress(100);
-          toast('Cover letter text imported.', 'success');
           return;
         }
 
@@ -193,7 +183,7 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
           }),
         });
         if (!createRes.ok) {
-          reportError('Could not save cover letter. Please try again.');
+          reportError('We couldn’t save the letter. Please try again.');
           setPhase('idle');
           setUploadProgress(0);
           return;
@@ -202,7 +192,7 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
         void queryClient.invalidateQueries({ queryKey: ['cover-letters'] });
         setPhase('complete');
         setUploadProgress(100);
-        toast('Cover letter imported. Review and edit.', 'success');
+        toast('Check your letter. It saves as you go.', 'success');
         router.push(`/cover-letters/${created.id}`);
       } finally {
         if (canDeleteFromStorage) {
@@ -214,8 +204,8 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
         }
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      reportError(`Unexpected error: ${msg}`);
+      console.error('[CL upload]', e);
+      reportError('Something went wrong. Please try again.');
       setPhase('idle');
       setUploadProgress(0);
     }
@@ -224,94 +214,70 @@ export function CoverLetterUploadForm({ onExtracted }: Props) {
   function onPick(f: File | null) {
     if (!f) return;
     if (f.size > MAX) {
-      toast('File must be under 10MB.', 'error');
+      setErrorMessage('That file is too big. The limit is 10 MB.');
       return;
     }
     if (!isAllowedCvFile(f)) {
-      toast('Please choose a .pdf or .docx file.', 'error');
+      setErrorMessage('Please choose a PDF or Word (.docx) file.');
       return;
     }
-    setErrorMessage(null);
-    setSelectedFile(f);
+    void runUpload(f);
   }
 
+  const busy = phase !== 'idle';
+
   return (
-    <div className="mx-auto max-w-xl">
-      <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-16 text-center transition hover:border-[var(--color-primary)]">
-        <input
-          type="file"
-          accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          className="hidden"
-          onChange={(e) => onPick(e.target.files?.[0] ?? null)}
-        />
-        <span className="text-sm font-medium text-[var(--color-secondary)]">
-          Drop your cover letter here or click to browse
-        </span>
-        <span className="mt-2 text-xs text-[var(--color-muted)]">
-          PDF or DOCX · max 10MB
-        </span>
-        {selectedFile ? (
-          <span className="mt-3 max-w-full truncate text-xs font-medium text-[var(--color-primary)]">
-            {selectedFile.name}
+    <div>
+      {busy ? (
+        <div role="status" className="cp-empty min-h-[320px] justify-center">
+          <p className="cp-h2">
+            {phase === 'uploading'
+              ? 'Uploading your file…'
+              : phase === 'analysing'
+                ? 'Reading your letter…'
+                : 'Got it.'}
+          </p>
+          <span className={`cp-bar my-2.5 w-[min(320px,100%)] ${phase === 'analysing' ? 'cp-bar-busy' : ''}`}>
+            <span
+              style={{ width: `${phase === 'uploading' ? uploadProgress * 0.4 : phase === 'analysing' ? 85 : 100}%` }}
+            />
           </span>
-        ) : null}
-      </label>
-      <div className="mt-4 flex justify-center">
-        <Button
-          variant="primary"
-          disabled={!selectedFile || phase !== 'idle'}
-          onClick={() => {
-            if (selectedFile && phase === 'idle') void runUpload(selectedFile);
+          <p className="cp-soft">This can take up to a minute.</p>
+        </div>
+      ) : (
+        <label
+          className="drop"
+          data-over={over || undefined}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            onPick(e.dataTransfer.files?.[0] ?? null);
           }}
         >
-          Upload
-        </Button>
-      </div>
+          <input
+            type="file"
+            aria-label="Choose your letter"
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            onChange={(e) => {
+              onPick(e.target.files?.[0] ?? null);
+              e.target.value = '';
+            }}
+          />
+          <UploadArrow />
+          <b>{over ? 'Drop it here' : 'Choose a file'}</b>
+          <span>Or drop it here. PDF or Word, up to 10 MB.</span>
+        </label>
+      )}
 
       {errorMessage ? (
-        <div
-          role="alert"
-          className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-100"
-        >
-          <p className="font-medium">Something went wrong</p>
-          <p className="mt-1 whitespace-pre-wrap break-words">{errorMessage}</p>
-        </div>
-      ) : null}
-
-      {phase !== 'idle' ? (
-        <div className="mt-6">
-          <div className="mb-1 flex justify-between text-xs text-[var(--color-muted)]">
-            <span>
-              {phase === 'uploading'
-                ? 'Uploading file…'
-                : phase === 'complete'
-                  ? 'Done'
-                  : 'Reading document and extracting…'}
-            </span>
-            {phase === 'uploading' ? (
-              <span className="font-medium tabular-nums text-[var(--color-secondary)]">
-                {uploadProgress}%
-              </span>
-            ) : phase === 'analysing' ? (
-              <span className="animate-pulse">Working…</span>
-            ) : null}
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-[var(--color-border)]">
-            <div
-              className={`h-full rounded-full bg-[var(--color-primary)] transition-[width] duration-150 ease-out ${
-                phase === 'analysing' ? 'animate-pulse' : ''
-              }`}
-              style={{
-                width:
-                  phase === 'uploading'
-                    ? `${uploadProgress}%`
-                    : phase === 'complete'
-                      ? '100%'
-                      : '85%',
-              }}
-            />
-          </div>
-        </div>
+        <p role="alert" className="cp-problem mt-5">
+          {errorMessage}
+        </p>
       ) : null}
     </div>
   );

@@ -1,45 +1,43 @@
 'use client';
 
 import { CurrentPlanCard } from '@/components/billing/CurrentPlanCard';
-import { FreePlanCard, UpgradePlans } from '@/components/billing/UpgradePlans';
 import { PastDueBanner } from '@/components/billing/PastDueBanner';
-import { PromoCodeCard } from '@/components/billing/PromoCodeCard';
 import { PaymentHistory } from '@/components/billing/PaymentHistory';
-import { ActionPacksCard } from '@/components/billing/ActionPacksCard';
-import { LearnCreditsCard } from '@/components/billing/LearnCreditsCard';
+import { PromoCodeCard } from '@/components/billing/PromoCodeCard';
+import { UpgradePlans } from '@/components/billing/UpgradePlans';
 import { useBillingSubscription } from '@/hooks/useBillingSubscription';
 import { useSubscription } from '@/hooks/useSubscription';
 
 export default function BillingPage() {
-  const { billedTier, profile } = useSubscription();
-  const { data: billing } = useBillingSubscription();
-  const showPremium = (billing?.tier ?? billedTier) === 'pro';
+  const { billedTier } = useSubscription();
+  const { data: billing, isError, refetch } = useBillingSubscription();
+  const premium = (billing?.tier ?? billedTier) === 'pro';
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
-      <div>
-        <h1 className="font-display text-2xl font-bold">Billing</h1>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">Manage your plan and payment details.</p>
-      </div>
-
-      {billing?.status === 'past_due' && (
-        <PastDueBanner canManageBilling={billing.canManageBilling} />
-      )}
-
-      {showPremium && billing ? (
-        <CurrentPlanCard billing={billing} profile={profile} />
+    <>
+      {billing?.status === 'past_due' ? <PastDueBanner canManageBilling={billing.canManageBilling} /> : null}
+      {isError ? (
+        <div className="cp-empty">
+          <p className="cp-h2">We couldn’t load your plan.</p>
+          <button type="button" className="cp-btn" data-kind="blue" onClick={() => void refetch()}>
+            Try again
+          </button>
+        </div>
+      ) : !billing ? (
+        <div className="cp-wait h-48" role="status" aria-label="Loading" />
+      ) : premium ? (
+        <CurrentPlanCard billing={billing} />
       ) : (
-        <FreePlanCard email={profile?.email} />
+        <>
+          <section className="cp-panel">
+            <h2 className="cp-h2">You’re on Free</h2>
+            <p className="cp-soft mt-1">Go Premium for downloads, interview prep and more credits.</p>
+          </section>
+          <UpgradePlans allowCheckout />
+        </>
       )}
-
-      {!showPremium && <UpgradePlans allowCheckout />}
-
-      <ActionPacksCard />
-
-      <LearnCreditsCard />
-
-      <PromoCodeCard profile={profile} />
+      <PromoCodeCard />
       <PaymentHistory />
-    </div>
+    </>
   );
 }

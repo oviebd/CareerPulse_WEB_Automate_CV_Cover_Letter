@@ -51,13 +51,21 @@ describe('resolvePostSaveAck', () => {
     }
   });
 
-  it('rehydrates when user edited during save', () => {
+  it('keeps what was typed during the save, and takes the saved name', () => {
+    const typed = {
+      ...DEFAULT_EDITOR_STATE,
+      name: 'Untitled CV',
+      cvData: { ...DEFAULT_EDITOR_STATE.cvData, summary: 'Typed while saving' },
+    };
     const ack = resolvePostSaveAck(
-      JSON.stringify({ ...DEFAULT_EDITOR_STATE, name: 'Edited locally' }),
+      JSON.stringify(typed),
       snapshot,
-      minimalProfile(),
-      DEFAULT_EDITOR_STATE
+      minimalProfile({ name: 'Test CV', summary: null }),
+      typed
     );
-    expect(ack.kind).toBe('rehydrate');
+    expect(ack.savedSnapshot).toBe(snapshot);
+    if (ack.kind !== 'keep_edits') throw new Error('expected the edits to be kept');
+    expect(ack.editorState.cvData).toBe(typed.cvData);
+    expect(ack.editorState.name).toBe('Test CV');
   });
 });

@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
-import { motion } from 'framer-motion';
+
+const pads = { none: 'p-0', sm: 'p-4', md: 'p-6', lg: 'p-9' } as const;
 
 export function Card({
   className,
@@ -9,55 +10,27 @@ export function Card({
 }: {
   className?: string;
   children: React.ReactNode;
-  padding?: 'none' | 'sm' | 'md' | 'lg';
+  padding?: keyof typeof pads;
   hoverable?: boolean;
 }) {
-  const p = {
-    none: '',
-    sm: 'p-3',
-    md: 'p-5',
-    lg: 'p-8',
-  }[padding];
   return (
-    <motion.div
+    <div
       className={cn(
-        'glass-panel rounded-card border border-[var(--color-border)] shadow-sm transition-all duration-200',
-        hoverable &&
-          'hover:-translate-y-0.5 hover:border-[var(--color-border-hover)] hover:shadow-md',
-        p,
+        'glass-panel rounded-card',
+        hoverable && 'transition-transform duration-500 ease-[cubic-bezier(.32,.72,0,1)] hover:-translate-y-1',
+        pads[padding],
         className
       )}
-      whileHover={hoverable ? { y: -2 } : undefined}
     >
       {children}
-    </motion.div>
-  );
-}
-
-export function CardHeader({
-  className,
-  children,
-}: {
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn('mb-4 border-b border-[var(--color-border)] pb-3', className)}>
-      {children}
     </div>
   );
 }
 
-export function CardFooter({
-  className,
-  children,
-}: {
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn('mt-4 border-t border-[var(--color-border)] pt-3', className)}>
-      {children}
-    </div>
-  );
+export function CardHeader({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={cn('mb-4', className)}>{children}</div>;
+}
+
+export function CardFooter({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={cn('mt-5', className)}>{children}</div>;
 }

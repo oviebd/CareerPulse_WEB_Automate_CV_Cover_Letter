@@ -40,9 +40,19 @@ export interface DocxTheme {
   /** Section title uppercase like base.css. */
   sectionTitleUppercase: boolean;
   sidebarWidthPct: number;
+  /** Side column on the right of the page. */
+  sidebarRight: boolean;
+  /** Set when people chose it themselves; otherwise each header keeps its own. */
+  contactAlign?: 'left' | 'center' | 'right';
+  /** Multiplies the space between sections, entries and bullets. */
+  spacing: number;
+  /** For sections in the side column that also work in the main one. */
+  narrow?: boolean;
   /** ATS-friendly single-column export: flattens two-column/premium table
    * layouts into plain paragraphs (also Google Docs import friendly). */
   googleDocsCompat: boolean;
+  /** How many 1, 2, 3 lists there are so far; shared by copies of the theme. */
+  lists: { count: number };
 }
 
 export interface SectionContext {

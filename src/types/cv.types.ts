@@ -74,6 +74,8 @@ export interface WorkExperience {
   bullets: string[];
   technologies?: string[];
   highlights?: string;
+  /** Bullets are shown as 1, 2, 3. */
+  numbered?: boolean;
 }
 
 export interface Education {
@@ -135,6 +137,8 @@ export interface Project {
   /** Still going: prints "Present" as the end date. */
   current?: boolean;
   featured: boolean;
+  /** Bullets are shown as 1, 2, 3. */
+  numbered?: boolean;
 }
 
 export interface Publication {
@@ -231,11 +235,56 @@ export interface CustomSection {
     date?: string;
     description?: string;
     bullets?: string[];
+    /** Bullets are shown as 1, 2, 3. */
+    numbered?: boolean;
   }[];
+}
+
+/** Part of a text with its own style, or a link. Positions count characters. */
+export interface CVTextMark {
+  from: number;
+  to: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  href?: string;
+  /** One of the fonts in src/templates/fonts.json. */
+  font?: string;
+  /** In points. */
+  size?: number;
+  /** "#rrggbb" */
+  color?: string;
+}
+
+/**
+ * Bold, colour, links and so on, kept beside the plain text so that forms,
+ * ATS checks and AI never see markup. `field` comes from lib/cv-text-format.ts.
+ */
+export interface CVTextFormat {
+  field: string;
+  text: string;
+  marks: CVTextMark[];
+}
+
+/** Changes people made to a template's own layout. Anything missing follows the template. */
+export interface CVPageLayout {
+  columns?: 'one' | 'left' | 'right';
+  /** Width of the side column, in percent of the page. */
+  sideWidth?: number;
+  sideSections?: string[];
+  sectionOrder?: string[];
+  spacing?: 'compact' | 'normal' | 'roomy';
+  contactAlign?: 'left' | 'center' | 'right';
+  contactOrder?: string[];
+  contactHidden?: string[];
 }
 
 export interface CVData {
   meta: CVMeta;
+  pageLayout?: CVPageLayout;
+  textFormats?: CVTextFormat[];
+  /** The user's own wording for headings, small labels and links (see lib/cv-labels.ts). */
+  labels?: Record<string, string>;
   personal: PersonalInfo;
   /** Full postal / mailing address (legacy `address` column). */
   postalAddress?: string;

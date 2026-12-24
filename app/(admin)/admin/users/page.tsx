@@ -1,15 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
-import { Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { DataTable } from '@/components/admin/parts';
 import { apiFetch } from '@/lib/api-fetch';
-import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { AdminDataTable } from '@/components/admin/AdminDataTable';
-import { StatusBadge } from '@/components/admin/StatusBadge';
-import { Input } from '@/components/ui/input';
-import { formatCredits } from '@/lib/credits/calculator';
+import { longDate, plainCredits } from '@/lib/plain-usage';
 
 type AdminUser = {
   id: string;
@@ -23,86 +19,63 @@ type AdminUser = {
 };
 
 export default function AdminUsersPage() {
-  const router = useRouter();
+  const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
-  const [debounced, setDebounced] = useState('');
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['admin-users', debounced],
-    queryFn: () => {
-      const params = new URLSearchParams();
-      if (debounced.trim()) params.set('search', debounced.trim());
-      const qs = params.toString();
-      return apiFetch<{ users: AdminUser[] }>(`/api/admin/users${qs ? `?${qs}` : ''}`);
-    },
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(typed.trim()), 300);
+    return () => clearTimeout(id);
+  }, [typed]);
+
+  const { data, isError } = useQuery({
+    queryKey: ['admin-users', search],
+    queryFn: () => apiFetch<{ users: AdminUser[] }>(`/api/admin/users${search ? `?${new URLSearchParams({ search })}` : ''}`),
+    placeholderData: keepPreviousData,
   });
 
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setDebounced(search);
-  }
-
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title="Users"
-        description="Search accounts, review plans and credits, and manage permissions."
+    <>
+      <input
+        type="search"
+        className="cp-field mb-7 max-w-[420px]"
+        aria-label="Search users by email"
+        placeholder="Search by email"
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
       />
-
-      <form onSubmit={handleSearchSubmit} className="max-w-md">
-        <Input
-          placeholder="Search by email…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          leftIcon={<Search className="h-4 w-4" />}
-        />
-      </form>
-
-      <AdminDataTable
-        isLoading={isLoading}
-        rows={data?.users ?? []}
-        emptyMessage="No users match your search."
-        onRowClick={(row) => router.push(`/admin/users/${row.id}`)}
+      <DataTable
+        label="Users"
+        rows={data?.users}
+        failed={isError}
+        empty="No one matches that email."
         columns={[
           {
-            key: 'email',
-            header: 'User',
-            render: (u) => (
-              <div>
-                <p className="font-medium">{u.email}</p>
-                {u.full_name ? (
-                  <p className="text-xs text-[var(--color-text-muted)]">{u.full_name}</p>
-                ) : null}
-              </div>
+            name: 'User',
+            show: (u) => (
+              <>
+                {u.email}
+                {u.full_name ? <span className="cp-small block font-normal">{u.full_name}</span> : null}
+              </>
             ),
           },
+          { name: 'Plan', show: (u) => (u.subscription_tier === 'pro' ? 'Premium' : 'Free') },
           {
-            key: 'plan',
-            header: 'Plan',
-            render: (u) => <StatusBadge status={u.subscription_tier} />,
+            name: 'Account',
+            show: (u) =>
+              u.is_active === false ? <span className="cp-bad">Suspended</span> : u.role === 'super_admin' ? 'Admin' : 'Active',
           },
+          { name: 'Credits', show: (u) => plainCredits(u.balance) },
+          { name: 'Joined', show: (u) => longDate(u.created_at) },
           {
-            key: 'role',
-            header: 'Role',
-            render: (u) => <StatusBadge status={u.role} />,
-          },
-          {
-            key: 'status',
-            header: 'Account',
-            render: (u) => <StatusBadge status={u.is_active !== false ? 'active' : 'inactive'} />,
-          },
-          {
-            key: 'credits',
-            header: 'Credits',
-            render: (u) => formatCredits(u.balance),
-          },
-          {
-            key: 'created',
-            header: 'Joined',
-            render: (u) => new Date(u.created_at).toLocaleDateString(),
+            name: '',
+            show: (u) => (
+              <Link href={`/admin/users/${u.id}`} className="cp-btn" data-size="small" aria-label={`Manage ${u.email}`}>
+                Manage
+              </Link>
+            ),
           },
         ]}
       />
-    </div>
+    </>
   );
 }

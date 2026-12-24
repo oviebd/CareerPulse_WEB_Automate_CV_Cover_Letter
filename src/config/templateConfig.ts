@@ -32,6 +32,19 @@ export interface TemplateConfig {
 /** Fonts offered in the editor. Each must be in src/templates/fonts.json; the first means "template's own font". */
 export const CV_FONT_OPTIONS = ['Inter', 'Manrope', 'DM Sans', 'Lora', 'Outfit', 'Roboto'] as const;
 
+/** Fonts for a part of the text. Also from src/templates/fonts.json. */
+export const CV_TEXT_FONTS = [
+  ...CV_FONT_OPTIONS,
+  'Lato',
+  'Nunito Sans',
+  'Poppins',
+  'Roboto Condensed',
+  'Space Grotesk',
+  'Source Serif 4',
+  'Gelasio',
+  'JetBrains Mono',
+] as const;
+
 /**
  * Every key handled by `renderMainSection` in `src/templates/shared/sections.js`.
  * Each template's `sectionOrder` must include each key exactly once so saved orders merge
@@ -54,6 +67,24 @@ export const CV_TEMPLATE_SECTION_KEYS_ALL: readonly string[] = [
   'references',
   'custom',
 ];
+
+/**
+ * Templates that draw their own columns, so sections can't move between them.
+ * Lists what each keeps in its side column (see buildPremiumHtml in sections.js).
+ */
+const FIXED_SIDE_SECTIONS: Partial<Record<TemplateId, readonly string[]>> = {
+  'amber-strike': ['education', 'references'],
+  'midnight-pro': ['skills', 'languages', 'interests'],
+  'golden-hour': ['skills', 'languages'],
+  'ocean-slate': [],
+  'violet-edge': ['skills', 'languages', 'interests'],
+  europass: [],
+};
+
+/** The template's own side column when it can't be changed, otherwise null. */
+export function fixedSideSections(id: TemplateId): readonly string[] | null {
+  return FIXED_SIDE_SECTIONS[id] ?? null;
+}
 
 export const TEMPLATE_CONFIGS: Record<TemplateId, TemplateConfig> = {
   classic: {

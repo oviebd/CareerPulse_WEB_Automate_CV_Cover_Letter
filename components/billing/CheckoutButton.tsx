@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api-fetch';
 import { refreshCareerPulseSession } from '@/lib/auth/refresh-session';
 import { hasPremiumAccess } from '@/lib/access/premium';
@@ -30,11 +29,9 @@ async function waitForActivation(): Promise<boolean> {
 
 export function CheckoutButton({
   interval,
-  variant = 'primary',
   label,
 }: {
   interval: BillingInterval;
-  variant?: 'primary' | 'secondary';
   label: string;
 }) {
   const { toast } = useToast();
@@ -79,8 +76,15 @@ export function CheckoutButton({
   }
 
   return (
-    <Button variant={variant} size="sm" className="mt-5 w-full" onClick={() => void start()} loading={loading}>
-      {label}
-    </Button>
+    <button
+      type="button"
+      className="cp-btn"
+      data-kind="white"
+      data-full
+      disabled={loading}
+      onClick={() => void start()}
+    >
+      {loading ? 'Opening checkout…' : label}
+    </button>
   );
 }

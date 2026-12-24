@@ -1,22 +1,9 @@
 import { TEMPLATE_CONFIGS } from '@/src/config/templateConfig';
 import type { CVData, TemplateId } from '@/src/types/cv.types';
+import { resolvePageLayout } from '@/lib/cv-page-layout';
+import { mapFont } from './fonts';
 import type { DocxTheme, ExperienceStyle, SkillDisplayMode } from './types';
 import { hexColor, isPremiumTemplate } from './utils';
-
-const FONT_MAP: Record<string, string> = {
-  Inter: 'Calibri',
-  'DM Sans': 'Calibri',
-  'Source Serif 4': 'Georgia',
-  Georgia: 'Georgia',
-  Roboto: 'Calibri',
-  'Roboto Condensed': 'Calibri',
-  Lato: 'Calibri',
-  Poppins: 'Calibri',
-  'Nunito Sans': 'Calibri',
-  'Space Grotesk': 'Calibri',
-  'ui-monospace': 'Courier New',
-  monospace: 'Courier New',
-};
 
 const PREMIUM_SIDEBAR: Partial<
   Record<TemplateId, { bg: string; text: string; accent: string }>
@@ -28,14 +15,9 @@ const PREMIUM_SIDEBAR: Partial<
   'violet-edge': { bg: 'F3F0FF', text: '4C1D95', accent: 'A78BFA' },
 };
 
-function mapFont(name: string | undefined): string {
-  const raw = (name ?? 'Inter').trim() || 'Inter';
-  return FONT_MAP[raw] ?? 'Calibri';
-}
-
 function skillDisplayFor(
   id: TemplateId,
-  cfg: (typeof TEMPLATE_CONFIGS)[TemplateId],
+  cfg: Pick<(typeof TEMPLATE_CONFIGS)[TemplateId], 'layout' | 'showSkillBars'>,
   showSkillProficiency: boolean
 ): SkillDisplayMode {
   if (!showSkillProficiency) {
@@ -114,6 +96,11 @@ export function resolveDocxTheme(
   const photoAllowed =
     !cvData.sectionVisibility || cvData.sectionVisibility.photo !== false;
 
+  // Columns, order and spacing people changed themselves; the template's own otherwise.
+  const page = cvData.pageLayout ? resolvePageLayout(cvData, templateId) : null;
+  const own = page?.canChangeColumns ? page : null;
+  const layout = own ? (own.columns === 'one' ? 'single-column' : 'two-column') : cfg.layout;
+
   const showRatings =
     Boolean(cvData.showSkillProficiency) &&
     (cfg.showSkillBars || cfg.showsSkillRatingInCv);
@@ -129,11 +116,11 @@ export function resolveDocxTheme(
     headingFont,
     sidebarBg,
     sidebarText,
-    layout: cfg.layout,
-    sidebarSections: cfg.sidebarSections ?? [],
+    layout,
+    sidebarSections: own ? own.side : (cfg.sidebarSections ?? []),
     showPhoto: Boolean(cfg.showPhoto && cvData.meta?.showPhoto && photoAllowed),
     showSkillBars: showRatings,
-    skillDisplay: skillDisplayFor(templateId, cfg, Boolean(cvData.showSkillProficiency)),
+    skillDisplay: skillDisplayFor(templateId, { ...cfg, layout }, Boolean(cvData.showSkillProficiency)),
     experienceStyle: experienceStyleFor(templateId),
     educationDetail: cfg.educationDetail ?? 'basic',
     publicationStyle: cfg.publicationStyle ?? 'plain',
@@ -141,7 +128,11 @@ export function resolveDocxTheme(
     minimalDecor: templateId === 'ats-plain' || templateId === 'minimal',
     nameAccent: templateId === 'executive' ? 'C9A84C' : undefined,
     sectionTitleUppercase: !premium && templateId !== 'europass',
-    sidebarWidthPct: templateId === 'violet-edge' ? 34 : 32,
+    sidebarWidthPct: own?.columns !== 'one' && own ? own.sideWidth : templateId === 'violet-edge' ? 34 : 32,
+    sidebarRight: own?.columns === 'right',
+    contactAlign: own ? cvData.pageLayout?.contactAlign : undefined,
+    spacing: { compact: 0.6, normal: 1, roomy: 1.5 }[page?.spacing ?? 'normal'],
     googleDocsCompat: Boolean(opts?.singleColumn),
+    lists: { count: 0 },
   };
 }

@@ -1,0 +1,95 @@
+/* The letter editor uses the CV editor's frame, with two columns. */
+
+.pe[data-letter] .pe-work {
+  grid-template-columns: minmax(0, 1fr) 400px;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.pe[data-letter] .pe-stage {
+  border-radius: 0 28px 0 0;
+}
+
+.pe[data-letter] .pe-desk {
+  padding-bottom: 60px;
+}
+
+.pe[data-letter] .pe-tabs {
+  grid-template-columns: repeat(var(--tabs), 1fr);
+}
+
+.pe[data-letter] .pe-thumb {
+  width: calc((100% - 6px) / var(--tabs));
+}
+
+.pe-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.pe-stack textarea,
+.pe-stack input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pe-field);
+  color: var(--pe-ink);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.pe-stack textarea {
+  resize: vertical;
+}
+
+.pe-stack .pe-field > span span {
+  color: var(--pe-ink-3);
+  font-weight: 400;
+}
+
+.pe-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pe-chips button {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--pe-field);
+  color: var(--pe-ink-2);
+  font-weight: 500;
+  transition: background-color 0.25s, color 0.25s;
+}
+
+.pe-chips button:hover {
+  background: var(--pe-hover);
+}
+
+.pe-chips button[aria-pressed='true'] {
+  background: var(--pe-dark);
+  color: var(--pe-on-dark);
+}
+
+@media (max-width: 860px) {
+  .pe[data-letter] .pe-work {
+    display: flex;
+  }
+
+  .pe[data-letter] .pe-stage {
+    border-radius: 0;
+  }
+
+  .pe[data-letter] .pe-desk {
+    padding: 14px 14px 30px;
+  }
+
+  .pe[data-letter] .pe-tabs button {
+    font-size: 14px;
+  }
+}

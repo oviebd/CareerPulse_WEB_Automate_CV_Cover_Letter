@@ -23,7 +23,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         {label ? (
           <label
             htmlFor={selectId}
-            className="mb-1 block text-sm font-medium text-[var(--color-text-primary)]"
+            className="cp-label"
           >
             {label}
           </label>
@@ -31,9 +31,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         <select
           ref={ref}
           id={selectId}
+          aria-invalid={error ? true : undefined}
           className={cn(
-            'w-full rounded-btn border border-[var(--color-border)] bg-[var(--color-input-bg)] py-2.5 pl-3 pr-8 text-sm text-[var(--color-text-primary)] outline-none transition duration-150 focus:border-[var(--color-primary-500)] focus:shadow-[0_0_0_3px_rgba(108,99,255,0.2)]',
-            error && 'border-[var(--color-danger)]',
+            'cp-field',
             className
           )}
           {...props}
@@ -45,7 +45,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           ))}
         </select>
         {error ? (
-          <p className="mt-1 text-xs text-[var(--color-danger)]">{error}</p>
+          <p className="cp-bad mt-1.5 pl-1 text-sm">{error}</p>
         ) : null}
       </div>
     );

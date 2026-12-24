@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import type { CVData } from '@/types';
@@ -48,7 +49,11 @@ export function KeywordPopover({
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('touchstart', onPointer);
+    // A click on the CV page, which is a window of its own.
+    const onBlur = () => onOpenChange(false);
+    window.addEventListener('blur', onBlur);
     return () => {
+      window.removeEventListener('blur', onBlur);
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('touchstart', onPointer);
     };
@@ -59,7 +64,10 @@ export function KeywordPopover({
     (keywords.length ? keywords.join(', ') : '') ||
     null;
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  // In the body, so that it also opens above the full-screen page editor.
+  return createPortal(
     <AnimatePresence>
       {open ? (
         <motion.div
@@ -124,6 +132,7 @@ export function KeywordPopover({
           </div>
         </motion.div>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

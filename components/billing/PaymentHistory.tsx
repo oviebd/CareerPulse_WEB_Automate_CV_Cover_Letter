@@ -1,80 +1,72 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { CreditCard } from 'lucide-react';
-import { Card } from '@/components/ui/card';
 import { apiFetch } from '@/lib/api-fetch';
-import { cn, formatDate } from '@/lib/utils';
+import { longDate } from '@/lib/plain-usage';
 
 type Payment = { id: string; plan: string; amount: number; status: string; created_at: string };
 
-const STATUS_STYLES: Record<string, string> = {
-  success: 'bg-[var(--color-success)]/15 text-[var(--color-success)]',
-  pending: 'bg-[var(--color-accent-gold)]/20 text-[var(--color-accent-gold)]',
-  failed: 'bg-[var(--color-danger)]/15 text-[var(--color-danger)]',
-  cancelled: 'bg-[var(--color-hover-surface)] text-[var(--color-muted)]',
-  refunded: 'bg-[var(--color-hover-surface)] text-[var(--color-muted)]',
+const PLANS: Record<string, string> = {
+  pro_monthly: 'Premium monthly',
+  pro_yearly: 'Premium yearly',
+  credits5: '300 credits',
+  credits10: '650 credits',
 };
 
-function formatPlanName(plan: string) {
-  return plan.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-}
+const STATES: Record<string, string> = {
+  success: 'Paid',
+  pending: 'On its way',
+  failed: 'Didn’t go through',
+  cancelled: 'Cancelled',
+  refunded: 'Refunded',
+};
+
+const planName = (plan: string) => {
+  const known = PLANS[plan.replace(/^pack_/, '')];
+  const words = plan.replace(/_/g, ' ');
+  return known ?? words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 export function PaymentHistory() {
-  const { data: payments = [], isLoading } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ['payments'],
     queryFn: () => apiFetch<Payment[]>('/api/payments'),
     staleTime: 5 * 60 * 1000,
   });
 
   return (
-    <Card>
-      <h2 className="font-semibold">Payment History</h2>
-      {isLoading ? (
-        <div className="mt-4 space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-10 animate-pulse rounded-lg bg-[var(--color-surface-2)]" />
-          ))}
-        </div>
-      ) : payments.length === 0 ? (
-        <div className="mt-4 flex flex-col items-center gap-2 py-10 text-center">
-          <CreditCard className="h-8 w-8 text-[var(--color-muted)]" />
-          <p className="text-sm font-medium text-[var(--color-text-primary)]">No payments yet</p>
-          <p className="text-xs text-[var(--color-muted)]">
-            Your payment history will appear here after your first purchase.
-          </p>
-        </div>
+    <section className="px-2 pt-5">
+      <h2 className="cp-h2 mb-4">Payments</h2>
+      {isError ? (
+        <p className="cp-soft">We couldn’t load your payments. Please try again later.</p>
+      ) : !data ? (
+        <div className="cp-wait h-24" />
+      ) : data.length === 0 ? (
+        <p className="cp-soft">You haven’t paid for anything yet.</p>
       ) : (
-        <table className="mt-4 w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-[var(--color-border)] text-[var(--color-muted)]">
-              <th className="py-2 font-medium">Date</th>
-              <th className="font-medium">Plan</th>
-              <th className="font-medium">Amount</th>
-              <th className="font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {payments.map((row) => (
-              <tr key={row.id} className="border-b border-[var(--color-border)] last:border-0">
-                <td className="py-2.5">{formatDate(row.created_at)}</td>
-                <td>{formatPlanName(row.plan)}</td>
-                <td>${row.amount}</td>
-                <td>
-                  <span
-                    className={cn(
-                      'rounded-full px-2 py-0.5 text-xs font-semibold',
-                      STATUS_STYLES[row.status] ?? 'bg-[var(--color-hover-surface)] text-[var(--color-muted)]'
-                    )}
-                  >
-                    {row.status.charAt(0).toUpperCase() + row.status.slice(1)}
-                  </span>
-                </td>
+        <div className="cp-table-wrap" tabIndex={0} role="region" aria-label="Payments">
+          <table className="cp-table">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">For</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.map((row) => (
+                <tr key={row.id}>
+                  <th scope="row">{longDate(row.created_at)}</th>
+                  <td>{planName(row.plan)}</td>
+                  <td>${Number(row.amount).toFixed(2)}</td>
+                  <td>{STATES[row.status] ?? row.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </Card>
+    </section>
   );
 }

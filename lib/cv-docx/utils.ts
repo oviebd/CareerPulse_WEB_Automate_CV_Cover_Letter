@@ -1,5 +1,7 @@
 import { TEMPLATE_CONFIGS } from '@/src/config/templateConfig';
-import type { TemplateId } from '@/src/types/cv.types';
+import { labelText } from '@/lib/cv-labels';
+import { plainText, splitStyledText } from '@/lib/cv-text-format';
+import type { CVData, TemplateId } from '@/src/types/cv.types';
 
 /** Strip # from hex for docx TextRun color fields. */
 export function hexColor(raw: string | undefined, fallback: string): string {
@@ -20,24 +22,29 @@ export function formatYm(ym: string | undefined): string {
 }
 
 export function dateRange(
-  start?: string,
-  end?: string,
-  current?: boolean
+  start: string | undefined,
+  end: string | undefined,
+  current: boolean | undefined,
+  cv: CVData
 ): string {
   const a = formatYm(start);
-  const b = current ? 'Present' : formatYm(end);
+  const b = current ? labelText(cv, 'present', 'Present') : formatYm(end);
   if (a && b) return `${a} – ${b}`;
   return a || b || '';
 }
 
 export function splitFullName(full: string): { first: string; last: string } {
-  const parts = (full ?? '').trim().split(/\s+/);
-  if (parts.length <= 1) return { first: parts[0] ?? '', last: '' };
-  return { first: parts[0], last: parts.slice(1).join(' ') };
+  const name = (full ?? '').trim();
+  const m = /^(\S+)(\s+)\S/.exec(plainText(name));
+  if (!m) return { first: name, last: '' };
+  return {
+    first: splitStyledText(name, m[1].length)[0],
+    last: splitStyledText(name, m[1].length + m[2].length)[1],
+  };
 }
 
 export function nameInitial(full: string): string {
-  const t = (full ?? '').trim();
+  const t = plainText(full ?? '').trim();
   return t ? t.charAt(0).toUpperCase() : '?';
 }
 

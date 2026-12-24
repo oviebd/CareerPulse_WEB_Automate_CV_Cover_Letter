@@ -112,6 +112,28 @@ export type AiJobContext = {
   keywords?: string[];
 };
 
+/** The job a CV is for, as background for AI suggestions. */
+export function aiJobContextText(aiJobContext: AiJobContext | undefined): string {
+  if (!aiJobContext) return '';
+  const MAX_CHARS = 1200;
+  const lines: string[] = [];
+  if (aiJobContext.jobTitle) lines.push(`Job title: ${aiJobContext.jobTitle}`);
+  if (aiJobContext.companyName) lines.push(`Company: ${aiJobContext.companyName}`);
+  if (aiJobContext.keywords?.length) {
+    const keywords = aiJobContext.keywords.slice(0, 20).join(', ');
+    lines.push(`Target keywords: ${keywords}`);
+  }
+  if (aiJobContext.jobDescription) {
+    const raw = aiJobContext.jobDescription.trim();
+    lines.push(
+      `Job description: ${
+        raw.length > MAX_CHARS ? `${raw.slice(0, MAX_CHARS)}...` : raw
+      }`
+    );
+  }
+  return lines.join('\n');
+}
+
 type Props = {
   tab: CVFormTab;
   onTabChange: (id: string) => void;
@@ -182,6 +204,7 @@ type Props = {
   /** Job-specific context injected into "Rewrite with AI" requests. */
   aiJobContext?: AiJobContext;
   atsBySection?: Record<string, { score: number; suggestions: string[] }>;
+  hideIntro?: boolean;
   templates?: CVTemplate[];
   selectedTemplateId?: string;
   onTemplateChange?: (id: string) => void;
@@ -312,6 +335,7 @@ export function CVFormFields(props: Props) {
     highlightedKeywords,
     aiJobContext,
     atsBySection,
+    hideIntro = false,
     templates = [],
     selectedTemplateId,
     onTemplateChange,
@@ -328,27 +352,7 @@ export function CVFormFields(props: Props) {
     ? TAB_DEFS.filter((t) => !hiddenTabs.includes(t.id))
     : TAB_DEFS;
   const kw = highlightedKeywords ?? [];
-  const jobContextText = useMemo(() => {
-    if (!aiJobContext) return '';
-
-    const MAX_CHARS = 1200;
-    const lines: string[] = [];
-    if (aiJobContext.jobTitle) lines.push(`Job title: ${aiJobContext.jobTitle}`);
-    if (aiJobContext.companyName) lines.push(`Company: ${aiJobContext.companyName}`);
-    if (aiJobContext.keywords?.length) {
-      const keywords = aiJobContext.keywords.slice(0, 20).join(', ');
-      lines.push(`Target keywords: ${keywords}`);
-    }
-    if (aiJobContext.jobDescription) {
-      const raw = aiJobContext.jobDescription.trim();
-      lines.push(
-        `Job description: ${
-          raw.length > MAX_CHARS ? `${raw.slice(0, MAX_CHARS)}...` : raw
-        }`
-      );
-    }
-    return lines.join('\n');
-  }, [aiJobContext]);
+  const jobContextText = useMemo(() => aiJobContextText(aiJobContext), [aiJobContext]);
 
   const mergeExtraContext = (fieldExtraContext?: string) => {
     const pieces = [jobContextText, fieldExtraContext?.trim() ?? ''].filter(Boolean);
@@ -414,7 +418,7 @@ export function CVFormFields(props: Props) {
           </div>
         ) : null}
 
-        <SectionIntro tab={tab} />
+        {hideIntro ? null : <SectionIntro tab={tab} />}
 
         {tab === 'design' ? (
           <div className="space-y-6">

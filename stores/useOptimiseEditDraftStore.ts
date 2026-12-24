@@ -31,73 +31,35 @@ export interface CvOptimiseEditDraft {
   coverLetterEmphasis?: string | null;
 }
 
-/** Passed from optimise result or enhance-existing page → cover letter editor when nothing is saved yet. */
-export interface CoverLetterOptimiseEditDraft {
-  content: string;
-  originalCvId: string | null;
-  companyName?: string | null;
-  jobTitle?: string | null;
-  tone?: CoverLetterTone;
-  length?: CoverLetterLength;
-  emphasis?: string | null;
-  templateId?: string | null;
-  savedJobId?: string | null;
-  sourceType?: 'job_description' | 'existing_cover_letter' | 'scratch' | null;
-}
-
 interface OptimiseEditDraftState {
   cvEditDraft: CvOptimiseEditDraft | null;
   setCvEditDraft: (draft: CvOptimiseEditDraft | null) => void;
-  clEditDraft: CoverLetterOptimiseEditDraft | null;
-  setClEditDraft: (draft: CoverLetterOptimiseEditDraft | null) => void;
 }
 
-type StoredDrafts = {
-  cvEditDraft: CvOptimiseEditDraft | null;
-  clEditDraft: CoverLetterOptimiseEditDraft | null;
-};
-
-function readStored(): StoredDrafts {
-  if (typeof window === 'undefined') {
-    return { cvEditDraft: null, clEditDraft: null };
-  }
+function readStored(): CvOptimiseEditDraft | null {
+  if (typeof window === 'undefined') return null;
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return { cvEditDraft: null, clEditDraft: null };
-    const parsed = JSON.parse(raw) as StoredDrafts;
-    return {
-      cvEditDraft: parsed?.cvEditDraft ?? null,
-      clEditDraft: parsed?.clEditDraft ?? null,
-    };
+    return raw ? ((JSON.parse(raw) as Partial<OptimiseEditDraftState>).cvEditDraft ?? null) : null;
   } catch {
-    return { cvEditDraft: null, clEditDraft: null };
+    return null;
   }
 }
 
-function writeStored(next: StoredDrafts) {
+function writeStored(cvEditDraft: CvOptimiseEditDraft | null) {
   if (typeof window === 'undefined') return;
   try {
-    if (!next.cvEditDraft && !next.clEditDraft) {
-      sessionStorage.removeItem(STORAGE_KEY);
-      return;
-    }
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    if (cvEditDraft) sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ cvEditDraft }));
+    else sessionStorage.removeItem(STORAGE_KEY);
   } catch {
     /* quota / private mode */
   }
 }
 
-const initial = readStored();
-
-export const useOptimiseEditDraftStore = create<OptimiseEditDraftState>((set, get) => ({
-  cvEditDraft: initial.cvEditDraft,
+export const useOptimiseEditDraftStore = create<OptimiseEditDraftState>((set) => ({
+  cvEditDraft: readStored(),
   setCvEditDraft: (cvEditDraft) => {
-    writeStored({ cvEditDraft, clEditDraft: get().clEditDraft });
+    writeStored(cvEditDraft);
     set({ cvEditDraft });
-  },
-  clEditDraft: initial.clEditDraft,
-  setClEditDraft: (clEditDraft) => {
-    writeStored({ cvEditDraft: get().cvEditDraft, clEditDraft });
-    set({ clEditDraft });
   },
 }));

@@ -38,6 +38,7 @@ export function useTrackedJobsCount() {
 
 export function useUpdateApplicationStatus() {
   const qc = useQueryClient();
+  const userId = useAuthStore((s) => s.user?.id);
   return useMutation({
     mutationFn: async ({ id, status }: { id: string; status: JobStatus }) => {
       const res = await fetch(`/api/jobs/${id}/status`, {
@@ -47,7 +48,18 @@ export function useUpdateApplicationStatus() {
       });
       if (!res.ok) throw new Error('update_failed');
     },
-    onSuccess: () => {
+    // Show the move straight away; the list is put back if saving fails.
+    onMutate: async ({ id, status }) => {
+      const key = ['job-applications', userId];
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<Job[]>(key);
+      qc.setQueryData<Job[]>(key, (jobs) => jobs?.map((j) => (j.id === id ? { ...j, status } : j)));
+      return { key, before };
+    },
+    onError: (_error, _move, context) => {
+      if (context) qc.setQueryData(context.key, context.before);
+    },
+    onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['job-applications'] });
       void qc.invalidateQueries({ queryKey: ['tracked-jobs-count'] });
     },
@@ -80,6 +92,7 @@ export function useUpsertJobApplication() {
           company_name: payload.company_name,
           job_title: payload.job_title,
           job_url: payload.job_url ?? undefined,
+          notes: payload.notes ?? undefined,
           keywords: payload.keywords ?? [],
           status: payload.status ?? 'apply_later',
         }),

@@ -1,8 +1,7 @@
-export type PrepTab = 'topics' | 'questions' | 'quiz' | 'mock';
+export type PrepTab = 'topics' | 'questions' | 'test';
 
-export const PREP_TABS: PrepTab[] = ['topics', 'questions', 'quiz', 'mock'];
-
+/** Older links say "quiz" or "mock"; both are on one tab now. */
 export function parsePrepTab(value: string | null): PrepTab {
-  if (value && PREP_TABS.includes(value as PrepTab)) return value as PrepTab;
-  return 'questions';
+  if (value === 'questions') return 'questions';
+  return value === 'test' || value === 'quiz' || value === 'mock' ? 'test' : 'topics';
 }

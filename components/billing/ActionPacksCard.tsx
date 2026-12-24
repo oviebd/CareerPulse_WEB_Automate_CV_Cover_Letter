@@ -2,8 +2,6 @@
 
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api-fetch';
 import { openPaddleCheckout } from '@/lib/paddle/browser';
 import { CREDIT_PACKS, type CreditPackKey } from '@/lib/paddle/packs';
@@ -43,7 +41,7 @@ export function ActionPacksCard() {
         customData: payload.customData,
       });
       if (result === 'error') {
-        toast('Checkout could not be completed. Please try again.', 'error');
+        toast('The payment didn’t go through. Please try again.', 'error');
         return;
       }
 
@@ -51,58 +49,45 @@ export function ActionPacksCard() {
       if (result === 'closed') {
         const granted = await waitForCreditBalance(queryClient, before.balance, minIncrease, 3);
         await invalidateCreditQueries(queryClient);
-        if (granted) toast('Credits added to your account.', 'success');
+        if (granted) toast('Your credits are here.', 'success');
         return;
       }
 
-      toast('Payment received. Adding credits…', 'info');
+      toast('Thank you. Adding your credits…', 'info');
       const granted = await waitForCreditBalance(queryClient, before.balance, minIncrease);
       await invalidateCreditQueries(queryClient);
       if (granted) {
-        toast('Credits added to your account.', 'success');
+        toast('Your credits are here.', 'success');
       } else {
-        toast('Payment received. Credits will appear in a moment.', 'info');
+        toast('Thank you. Your credits will be here in a moment.', 'info');
       }
-    } catch (e) {
-      const message = e instanceof Error ? e.message : 'Checkout failed.';
-      toast(message, 'error');
+    } catch {
+      toast('We couldn’t open the payment page. Please try again.', 'error');
     } finally {
       setLoading(null);
     }
   }
 
   return (
-    <Card>
-      <h2 className="font-display text-lg font-semibold text-[var(--color-text-primary)]">
-        Credit packs
-      </h2>
-      <p className="mt-1 text-sm text-[var(--color-muted)]">
-        One-time top-ups for AI features. No subscription change.
-      </p>
-      <ul className="mt-4 space-y-3">
-        {PACK_ORDER.map((key) => {
-          const pack = CREDIT_PACKS[key];
-          return (
-            <li
-              key={key}
-              className="flex flex-col gap-2 rounded-lg border border-[var(--color-border)] p-3 sm:flex-row sm:items-center sm:justify-between"
+    <div className="grid gap-5 sm:grid-cols-2">
+      {PACK_ORDER.map((key) => {
+        const pack = CREDIT_PACKS[key];
+        return (
+          <section key={key} className="cp-panel" data-tone="azure">
+            <h2 className="text-[30px] font-semibold leading-tight tracking-[-0.032em]">{pack.credits} more</h2>
+            <p className="cp-soft mb-6 mt-1">One payment of ${pack.priceUsd}</p>
+            <button
+              type="button"
+              className="cp-btn"
+              data-kind="card"
+              disabled={loading !== null}
+              onClick={() => void buy(key)}
             >
-              <div>
-                <div className="font-medium text-[var(--color-text-primary)]">{pack.label}</div>
-                <div className="text-xs text-[var(--color-muted)]">${pack.priceUsd.toFixed(2)} one-time</div>
-              </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                loading={loading === key}
-                onClick={() => void buy(key)}
-              >
-                Buy credits
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+              {loading === key ? 'Opening…' : `Buy ${pack.credits}`}
+            </button>
+          </section>
+        );
+      })}
+    </div>
   );
 }

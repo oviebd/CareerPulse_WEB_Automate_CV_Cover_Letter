@@ -1,307 +1,254 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Pause, Play } from 'lucide-react';
-import { PageHeader } from '@/components/shared/PageHeader';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { InterviewAnswerArea } from '@/components/interview/InterviewAnswerArea';
-import { SessionTimer } from '@/components/interview/SessionTimer';
+import { useParams, useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { AnswerBox, type Answer } from '@/components/interview/AnswerBox';
+import { FullScreen } from '@/components/interview/FullScreen';
 import {
-  useInterviewSession,
-  useSubmitInterviewAnswer,
   useCompleteInterviewSession,
   useDebouncedSessionDraft,
-  usePauseInterviewSession,
+  useInterviewSession,
   useResumeInterviewSession,
+  useSubmitInterviewAnswer,
 } from '@/hooks/useInterview';
 import { usePauseInterviewOnLeave } from '@/hooks/usePauseInterviewOnLeave';
+import { clock, useSessionClock } from '@/hooks/useSessionClock';
+import { plainInterviewError } from '@/lib/interview/plain-error';
+import type { InterviewTurnResult } from '@/types/interview';
+import '@/components/applications/applications.css';
 
-type TurnFeedback = {
-  instant_feedback: string;
-  overall_score?: number;
-  questionText: string;
-  answerText: string;
-};
+interface Feedback {
+  text: string;
+  /** Out of 10; only in practice. */
+  score?: number;
+  good: string[];
+  next: string[];
+  over: boolean;
+}
 
 export default function InterviewSessionPage() {
-  const params = useParams();
+  const { profileId, sessionId } = useParams<{ profileId: string; sessionId: string }>();
   const router = useRouter();
-  const profileId = typeof params.profileId === 'string' ? params.profileId : '';
-  const sessionId = typeof params.sessionId === 'string' ? params.sessionId : '';
-
-  const { data, isLoading, refetch } = useInterviewSession(sessionId);
+  const queryClient = useQueryClient();
+  const { data, isError, refetch } = useInterviewSession(sessionId);
   const submit = useSubmitInterviewAnswer(sessionId);
   const complete = useCompleteInterviewSession(sessionId);
-  const pause = usePauseInterviewSession(sessionId);
   const resume = useResumeInterviewSession(sessionId);
+  const saveDraft = useDebouncedSessionDraft(sessionId);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [loadingNext, setLoadingNext] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  /** Kept until it has been sent, so a failed try loses nothing. */
+  const [unsent, setUnsent] = useState<string | null>(null);
 
-  const [turnFeedback, setTurnFeedback] = useState<TurnFeedback | null>(null);
-  const [turnComplete, setTurnComplete] = useState(false);
+  const session = data?.session;
+  const status = session?.status as string | undefined;
   const skipPause = useRef(false);
-  const { clearLeavePause } = usePauseInterviewOnLeave(
-    sessionId,
-    data?.session.status as string | undefined,
-    skipPause
-  );
+  const { clearLeavePause } = usePauseInterviewOnLeave(sessionId, status, skipPause);
+  const back = `/interview/${profileId}?tab=test`;
+  const report = `/interview/${profileId}/report/${sessionId}`;
 
-  const handleFinishEarly = useCallback(async () => {
+  const finish = useCallback(async () => {
     skipPause.current = true;
+    setProblem(null);
+    setFinishing(true);
     try {
       await complete.mutateAsync();
-      router.push(`/interview/${profileId}/report/${sessionId}`);
-    } catch {
+      void queryClient.invalidateQueries({ queryKey: ['interview-profile', profileId] });
+      void queryClient.invalidateQueries({ queryKey: ['interview-profiles'] });
+      await queryClient.invalidateQueries({ queryKey: ['interview-session', sessionId] });
+      router.replace(report);
+    } catch (e) {
       skipPause.current = false;
+      setFinishing(false);
+      setProblem(plainInterviewError(e, 'We couldn’t write your report. Your answers are saved, so please try again.'));
     }
-  }, [complete, profileId, router, sessionId]);
+  }, [complete, profileId, queryClient, report, router, sessionId]);
 
-  const saveDraft = useDebouncedSessionDraft(sessionId);
+  const left = useSessionClock({
+    minutes: (session?.duration_minutes as number) ?? 25,
+    elapsed: (session?.elapsed_seconds as number) ?? 0,
+    startedAt: (session?.timer_started_at as string) ?? null,
+    running: status === 'active' && !finishing,
+    onTimeUp: () => void finish(),
+  });
 
-  const handlePause = useCallback(async () => {
-    try {
-      await pause.mutateAsync();
-    } finally {
-      await refetch();
-    }
-  }, [pause, refetch]);
+  useEffect(() => {
+    if (status === 'completed' && !finishing) router.replace(report);
+  }, [finishing, report, router, status]);
 
-  const handleResume = useCallback(async () => {
+  if (isError) {
+    return (
+      <div className="cp-empty">
+        <p className="cp-h2">We couldn’t load this interview.</p>
+        <Link href={back} className="cp-btn" data-kind="blue">
+          Back to practice
+        </Link>
+      </div>
+    );
+  }
+  if (!data || status === 'completed') return <div className="cp-wait h-96" role="status" aria-label="Loading" />;
+
+  const question = data.current_question;
+  const number = (session!.question_count as number) || 1;
+  const total = Math.max((session!.target_question_count as number) ?? 8, number);
+  const paused = status === 'paused';
+
+  async function carryOn() {
+    setProblem(null);
     clearLeavePause();
     try {
       await resume.mutateAsync();
-    } finally {
-      await refetch();
+    } catch (e) {
+      setProblem(plainInterviewError(e, 'We couldn’t carry on just now. Please try again.'));
     }
-  }, [clearLeavePause, resume, refetch]);
-
-  if (isLoading || !data) {
-    return <Skeleton className="mx-auto h-64 max-w-2xl rounded-xl" />;
+    await refetch();
   }
 
-  const { session, current_question, answered_questions = [] } = data;
-  const progress = session.question_count as number;
-  const target = (session.target_question_count as number) ?? 8;
-  const durationMinutes = (session.duration_minutes as number) ?? 25;
-  const elapsedSeconds = (session.elapsed_seconds as number) ?? 0;
-  const timerStartedAt = (session.timer_started_at as string) ?? null;
-  const sessionStatus = session.status as string;
-  const isPaused = sessionStatus === 'paused';
-  const isPractice = session.mode === 'practice';
-  const currentId = current_question?.id as string | undefined;
-  const priorAnswers = answered_questions.filter(
-    (item) => (item.question.id as string) !== currentId
-  );
-
-  async function handleSubmit(payload: {
-    text_answer?: string;
-    transcript?: string;
-    audio_path?: string;
-  }) {
-    const answerText = payload.transcript?.trim() || payload.text_answer?.trim() || '';
+  async function send(answer: Answer) {
+    setProblem(null);
+    setUnsent(answer.transcript ?? answer.text_answer ?? null);
     try {
-      const result = (await submit.mutateAsync(payload)) as {
-        complete?: boolean;
-        instant_feedback?: string;
-        overall_score?: number;
-      };
-
-      setTurnFeedback({
-        instant_feedback: result.instant_feedback ?? '',
-        overall_score: result.overall_score,
-        questionText: (current_question?.question_text as string) ?? '',
-        answerText,
+      const result = await submit.mutateAsync(answer);
+      setUnsent(null);
+      const turn = result.feedback as unknown as InterviewTurnResult | null;
+      const practice = session!.mode === 'practice';
+      setFeedback({
+        text: result.instant_feedback,
+        score: result.overall_score,
+        good: practice ? (turn?.strengths ?? []) : [],
+        next: practice ? [...(turn?.weaknesses ?? []), ...(turn?.missing_points ?? [])].slice(0, 3) : [],
+        over: result.complete,
       });
-      setTurnComplete(Boolean(result.complete));
-
-      if (result.complete) {
-        skipPause.current = true;
-        await complete.mutateAsync();
-        router.push(`/interview/${profileId}/report/${sessionId}`);
-      }
-    } catch {
-      /* submit.isError surfaces in UI */
+    } catch (e) {
+      setProblem(plainInterviewError(e, 'We couldn’t send your answer. It’s still here, so please try again.'));
     }
   }
 
-  function handleContinue() {
-    setTurnFeedback(null);
-    setTurnComplete(false);
-    void refetch();
+  async function nextQuestion() {
+    setLoadingNext(true);
+    await refetch();
+    setLoadingNext(false);
+    setFeedback(null);
   }
+
+  const alert = problem ? (
+    <p role="alert" className="cp-problem">
+      {problem}
+    </p>
+  ) : null;
+
+  const wait = finishing ? 'Writing your report…' : submit.isPending ? 'Reading your answer…' : null;
+  const answered = number - (feedback ? 0 : 1);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <Link
-        href={`/interview/${profileId}`}
-        className="inline-flex items-center gap-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-primary)]"
-      >
-        <ArrowLeft className="h-4 w-4" /> Dashboard
-      </Link>
-
-      <PageHeader
-        title="Mock interview"
-        subtitle={`Question ${progress} / ${target}`}
-      />
-
-      <div className="flex items-center justify-between gap-3">
-        <SessionTimer
-          durationMinutes={durationMinutes}
-          elapsedSeconds={elapsedSeconds}
-          timerStartedAt={timerStartedAt}
-          status={sessionStatus}
-          onTimeUp={() => void handleFinishEarly()}
-        />
-        {isPaused ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Play className="h-4 w-4" />}
-            loading={resume.isPending}
-            onClick={() => void handleResume()}
-          >
-            Resume
-          </Button>
-        ) : (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Pause className="h-4 w-4" />}
-            loading={pause.isPending}
-            onClick={() => void handlePause()}
-          >
-            Pause
-          </Button>
-        )}
-      </div>
-      {complete.isError ? (
-        <p className="text-sm text-[var(--color-accent-coral)]">
-          {complete.error instanceof Error
-            ? complete.error.message
-            : 'Could not complete interview.'}
-        </p>
-      ) : null}
-      {submit.isError ? (
-        <p className="text-sm text-[var(--color-accent-coral)]">
-          {submit.error instanceof Error
-            ? submit.error.message
-            : 'Could not submit your answer. Try again.'}
-        </p>
-      ) : null}
-
-      {isPaused ? (
-        <Card className="py-8 text-center">
-          <p className="text-sm font-semibold text-[var(--color-text-primary)]">Interview paused</p>
-          <p className="mt-2 text-sm text-[var(--color-muted)]">
-            Your timer is frozen. Resume when you are ready to continue.
+    <FullScreen
+      dark
+      closeLabel="Leave. Your place is saved."
+      onClose={() => {
+        void queryClient.invalidateQueries({ queryKey: ['interview-profile', profileId] });
+        router.push(back);
+      }}
+      progress={(answered / total) * 100}
+      aside={
+        <>
+          <p>
+            {number} of {total}
           </p>
-          <div className="mt-4 flex justify-center gap-2">
-            <Button variant="primary" loading={resume.isPending} onClick={() => void handleResume()}>
-              Resume interview
-            </Button>
-            <Button
-              variant="ghost"
-              loading={complete.isPending}
-              onClick={() => void handleFinishEarly()}
-            >
-              End interview
-            </Button>
+          <p className="cp-soft hidden sm:block">{clock(left)} left</p>
+          {paused || wait ? null : (
+            <button type="button" className="cp-btn" data-size="small" onClick={() => void finish()}>
+              Finish now
+            </button>
+          )}
+        </>
+      }
+    >
+      {wait ? (
+        <div className="flex flex-col items-center gap-6" role="status">
+          <span className="cp-spin" aria-hidden />
+          <h1>{wait}</h1>
+        </div>
+      ) : paused ? (
+        <div className="cp-rise flex flex-col items-center gap-9">
+          <h1>
+            Paused.
+            <span>Your time has stopped, and your place is saved.</span>
+          </h1>
+          {alert}
+          <div className="app-actions justify-center">
+            <button type="button" className="cp-btn" data-kind="white" disabled={resume.isPending} onClick={() => void carryOn()}>
+              Carry on
+            </button>
+            <button type="button" className="cp-btn" onClick={() => void finish()}>
+              Finish and see my report
+            </button>
           </div>
-        </Card>
-      ) : null}
-
-      {!isPaused && priorAnswers.length > 0 ? (
-        <Card className="space-y-3" padding="sm">
-          <p className="text-sm font-semibold text-[var(--color-text-primary)]">Previous answers</p>
-          {priorAnswers.map((item) => {
-            const evalRow = item.evaluation;
-            const score = evalRow?.overall_score as number | undefined;
-            return (
-              <div
-                key={item.question.id as string}
-                className="border-t border-[var(--color-border)] pt-2 first:border-0 first:pt-0"
-              >
-                <p className="text-xs text-[var(--color-muted)]">Q{item.question.sequence as number}</p>
-                <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                  {item.question.question_text as string}
-                </p>
-                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                  {(item.answer.transcript as string) ||
-                    (item.answer.text_answer as string) ||
-                    '—'}
-                </p>
-                {evalRow?.feedback ? (
-                  <p className="mt-2 text-xs text-[var(--color-muted)]">
-                    {isPractice && score != null ? (
-                      <span className="mr-2 font-semibold text-[var(--color-primary)]">
-                        {score / 10}/10 ·{' '}
-                      </span>
-                    ) : null}
-                    {evalRow.feedback as string}
-                  </p>
-                ) : null}
-              </div>
-            );
-          })}
-        </Card>
-      ) : null}
-
-      {!isPaused && turnFeedback ? (
-        <Card className="space-y-4 border-[var(--color-primary-200)]/50 bg-[var(--color-primary-50)]/30">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-            Interviewer
-          </p>
-          {isPractice && turnFeedback.overall_score != null ? (
-            <p className="text-sm font-semibold text-[var(--color-primary)]">
-              Score: {turnFeedback.overall_score}/10
-            </p>
+        </div>
+      ) : feedback ? (
+        <div className="cp-rise flex w-full flex-col items-center gap-8" role="status">
+          <h1>
+            {feedback.score == null ? 'Thank you.' : feedback.score >= 8 ? 'Great answer.' : feedback.score >= 6 ? 'Good answer.' : 'A good try.'}
+            {feedback.score == null ? null : <span>{feedback.score} out of 10.</span>}
+          </h1>
+          <p className="max-w-[62ch] text-center text-[19px]">{feedback.text}</p>
+          {feedback.good.length + feedback.next.length > 0 ? (
+            <div className="prep-notes">
+              {feedback.good.length > 0 ? (
+                <section>
+                  <h2>What worked</h2>
+                  {feedback.good.map((s) => (
+                    <p key={s}>{s}</p>
+                  ))}
+                </section>
+              ) : null}
+              {feedback.next.length > 0 ? (
+                <section>
+                  <h2 style={{ color: '#f5b98a' }}>Try next time</h2>
+                  {feedback.next.map((s) => (
+                    <p key={s}>{s}</p>
+                  ))}
+                </section>
+              ) : null}
+            </div>
           ) : null}
-          <p className="text-sm text-[var(--color-text-primary)]">{turnFeedback.instant_feedback}</p>
-          {!turnComplete ? (
-            <Button variant="primary" onClick={handleContinue}>
-              Continue to next question
-            </Button>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {!isPaused && !turnFeedback && current_question ? (
-        <Card className="space-y-4">
-          <p className="text-xs capitalize text-[var(--color-muted)]">
-            {current_question.question_type as string}
-          </p>
-          <p className="text-lg font-medium text-[var(--color-text-primary)]">
-            {current_question.question_text as string}
-          </p>
-
-          <InterviewAnswerArea
-            key={current_question.id as string}
+          {alert}
+          {feedback.over ? (
+            <button type="button" className="cp-btn" data-kind="white" onClick={() => void finish()}>
+              See my report
+            </button>
+          ) : (
+            <button type="button" className="cp-btn" data-kind="white" disabled={loadingNext} onClick={() => void nextQuestion()}>
+              Next question
+            </button>
+          )}
+        </div>
+      ) : question ? (
+        <div key={question.id as string} className="cp-rise flex w-full flex-col items-center gap-10">
+          <h1>{question.question_text as string}</h1>
+          <AnswerBox
             sessionId={sessionId}
-            draft={(session.draft_answer as string) ?? ''}
-            onDraftChange={saveDraft}
-            onSubmit={(p) => void handleSubmit(p)}
-            loading={submit.isPending}
-            mode={session.mode as string}
+            draft={unsent ?? (session!.draft_answer as string) ?? ''}
+            onDraft={saveDraft}
+            onSend={(a) => void send(a)}
           />
-        </Card>
-      ) : null}
-
-      {!isPaused && !turnFeedback && !current_question ? (
-        <Card className="py-8 text-center">
-          <p className="text-[var(--color-muted)]">Interview complete or loading next question…</p>
-          <Button variant="primary" className="mt-4" onClick={() => void handleFinishEarly()}>
-            View report
-          </Button>
-        </Card>
-      ) : null}
-
-      {!isPaused ? (
-        <Button variant="ghost" size="sm" onClick={() => void handleFinishEarly()}>
-          End interview early
-        </Button>
-      ) : null}
-    </div>
+          {alert}
+        </div>
+      ) : (
+        <div className="cp-rise flex flex-col items-center gap-9">
+          <h1>
+            That was the last question.
+            <span>Let’s see how you did.</span>
+          </h1>
+          {alert}
+          <button type="button" className="cp-btn" data-kind="white" onClick={() => void finish()}>
+            See my report
+          </button>
+        </div>
+      )}
+    </FullScreen>
   );
 }

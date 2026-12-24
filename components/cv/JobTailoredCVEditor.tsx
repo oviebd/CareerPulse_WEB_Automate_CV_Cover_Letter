@@ -14,12 +14,17 @@ import { useCvTemplates } from '@/hooks/useTemplates';
 import { Button } from '@/components/ui/button';
 import { CVEditorPanel } from '@/components/cv/CVEditorPanel';
 import { CVEditorTopBar } from '@/components/cv/premium/CVEditorTopBar';
-import type { CVEditorFocusMode } from '@/components/cv/premium/CVEditorTopBar';
+import { cvCompletionPercent } from '@/lib/cv-sidebar-content';
 import { CVEditorShell } from '@/components/cv/premium/CVEditorShell';
 import { CVEditorMobileBar } from '@/components/cv/premium/CVEditorMobileBar';
+import { CVPageEditor, PHONE_EDITOR } from '@/components/cv/on-page/CVPageEditor';
 import { ATSDrawer } from '@/components/cv/premium/ATSDrawer';
 import { KeywordPopover } from '@/components/cv/premium/KeywordPopover';
 import { useCVEditorPreviewState } from '@/hooks/useCVEditorPreviewState';
+import { useCVEditorFocusMode } from '@/hooks/useCVEditorFocusMode';
+import { useOnPageEditing } from '@/hooks/useOnPageEditing';
+import { useCVPreview } from '@/hooks/useCVPreview';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { DEFAULT_CV_ACCENT } from '@/lib/cv-accent';
 import { UnsavedLeaveModal } from '@/components/shared/UnsavedLeaveModal';
 import type { CVFormTab } from '@/components/cv/CVFormFields';
@@ -29,7 +34,6 @@ import { useCoreCVVersions } from '@/hooks/useCV';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useRequirePremium } from '@/hooks/useRequirePremium';
 import { cn } from '@/lib/utils';
-import { applyPreviewHtmlResponse, revokePreviewBlob } from '@/lib/preview-html-client';
 import type { CVData } from '@/types';
 import type { CVTemplate, SubscriptionTier } from '@/types';
 import { canUseTemplate, canAccessFeature } from '@/lib/subscription';
@@ -146,7 +150,6 @@ export function JobTailoredCVEditor() {
   const { data: coreVersions = [] } = useCoreCVVersions();
   const [keywordsPopoverOpen, setKeywordsPopoverOpen] = useState(false);
   const [atsDrawerOpen, setAtsDrawerOpen] = useState(false);
-  const [focusMode, setFocusMode] = useState<CVEditorFocusMode>('default');
   const previewControl = useCVEditorPreviewState();
 
   const { tier } = useSubscription();
@@ -159,16 +162,10 @@ export function JobTailoredCVEditor() {
 
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('classic');
   const [accent, setAccent] = useState<string>(DEFAULT_CV_ACCENT);
-  const [previewSrc, setPreviewSrc] = useState<string>('');
-  const [previewBusy, setPreviewBusy] = useState(false);
-  const previewUrlRef = useRef<string | null>(null);
-  const previewHtmlRef = useRef<string | null>(null);
-  const previewAbortRef = useRef<AbortController | null>(null);
-  const previewRequestSeqRef = useRef(0);
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
-  const [editorTab, setEditorTab] = useState<CVFormTab>('photo');
+  const [editorTab, setEditorTab] = useState<CVFormTab>('header');
   const [zoom, setZoom] = useState(100);
-  const [page, setPage] = useState(1);
+  const [previewPage, setPreviewPage] = useState(1);
   const [fontFamily, setFontFamily] = useState('Inter');
   const [saveError, setSaveError] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
@@ -208,7 +205,6 @@ export function JobTailoredCVEditor() {
   const [undoFuture, setUndoFuture] = useState<CVData[]>([]);
   const burstStartRef = useRef<CVData | null>(null);
   const historyDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const skipHistoryRef = useRef(false);
   const allowUndoHistoryRef = useRef(false);
 
   const { data: templates = [], isLoading: templatesLoading } = useCvTemplates();
@@ -393,7 +389,7 @@ export function JobTailoredCVEditor() {
   const handleChange = useCallback(
     (data: CVData) => {
       setDraft((prev) => {
-        if (prev && !skipHistoryRef.current && allowUndoHistoryRef.current) {
+        if (prev && allowUndoHistoryRef.current) {
           if (burstStartRef.current === null) {
             burstStartRef.current = cloneCvData(prev);
           }
@@ -407,42 +403,45 @@ export function JobTailoredCVEditor() {
             }
           }, 550);
         }
-        skipHistoryRef.current = false;
         return data;
       });
     },
     []
   );
 
+  const page = useOnPageEditing({
+    cvData: draft,
+    templateId: selectedTemplateId,
+    onChange: handleChange,
+    onTab: setEditorTab,
+  });
+
   const undo = useCallback(() => {
-    setUndoPast((p) => {
-      if (!p.length) return p;
-      const snapshot = p[p.length - 1];
-      skipHistoryRef.current = true;
-      if (historyDebounceRef.current) clearTimeout(historyDebounceRef.current);
-      burstStartRef.current = null;
-      const cur = draftRef.current;
-      if (cur) setUndoFuture((f) => [cloneCvData(cur), ...f].slice(0, 50));
-      const next = cloneCvData(snapshot);
-      setDraft(next);
-      return p.slice(0, -1);
-    });
-  }, []);
+    // Something was changed a moment ago and isn't in the history yet: undo just that.
+    const pending = burstStartRef.current;
+    const snapshot = pending ?? undoPast[undoPast.length - 1];
+    if (!snapshot) return;
+    page.actions.soon();
+    if (historyDebounceRef.current) clearTimeout(historyDebounceRef.current);
+    burstStartRef.current = null;
+    // Read before the state changes: inside an updater the ref can already hold the undone CV.
+    const cur = draftRef.current;
+    if (!pending) setUndoPast((p) => p.slice(0, -1));
+    if (cur) setUndoFuture((f) => [cloneCvData(cur), ...f].slice(0, 50));
+    setDraft(cloneCvData(snapshot));
+  }, [undoPast, page.actions]);
 
   const redo = useCallback(() => {
-    setUndoFuture((f) => {
-      if (!f.length) return f;
-      const nextSnap = f[0];
-      skipHistoryRef.current = true;
-      if (historyDebounceRef.current) clearTimeout(historyDebounceRef.current);
-      burstStartRef.current = null;
-      const cur = draftRef.current;
-      if (cur) setUndoPast((p) => [...p.slice(-49), cloneCvData(cur)]);
-      const next = cloneCvData(nextSnap);
-      setDraft(next);
-      return f.slice(1);
-    });
-  }, []);
+    const next = undoFuture[0];
+    if (!next) return;
+    page.actions.soon();
+    if (historyDebounceRef.current) clearTimeout(historyDebounceRef.current);
+    burstStartRef.current = null;
+    const cur = draftRef.current;
+    setUndoFuture((f) => f.slice(1));
+    if (cur) setUndoPast((p) => [...p.slice(-49), cloneCvData(cur)]);
+    setDraft(cloneCvData(next));
+  }, [undoFuture, page.actions]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -456,72 +455,22 @@ export function JobTailoredCVEditor() {
     return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo]);
 
-  const refreshPreview = useCallback(
-    async (opts?: { showBusy?: boolean }) => {
-      if (!draft || !selectedTemplateId) return;
-      const showBusy = opts?.showBusy !== false;
-      // Abort any in-flight preview request and stamp this one with the
-      // next sequence number, so a slow earlier response can never
-      // overwrite what a faster, more recent request already rendered.
-      previewAbortRef.current?.abort();
-      const controller = new AbortController();
-      previewAbortRef.current = controller;
-      const seq = ++previewRequestSeqRef.current;
-      if (showBusy) setPreviewBusy(true);
-      try {
-        const snapshot = previewPayloadFromCVData(draft);
-        const res = await fetch('/api/cv/preview-html', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            template_id: selectedTemplateId,
-            accent_color: accent,
-            cv: {
-              ...snapshot,
-              font_family: fontFamily,
-              preferred_template_id: selectedTemplateId,
-              accent_color: accent,
-            },
-          }),
-        });
-        const text = await res.text();
-        if (seq !== previewRequestSeqRef.current) return;
-        if (!res.ok) {
-          setPreviewSrc('');
-          previewHtmlRef.current = null;
-          return;
-        }
-        const { url } = await applyPreviewHtmlResponse(text, {
-          urlRef: previewUrlRef,
-          htmlRef: previewHtmlRef,
-        });
-        if (seq !== previewRequestSeqRef.current) return;
-        if (url) setPreviewSrc(url);
-      } catch (e) {
-        if (e instanceof Error && e.name === 'AbortError') return;
-        throw e;
-      } finally {
-        if (seq === previewRequestSeqRef.current && showBusy) setPreviewBusy(false);
-      }
-    },
-    [draft, selectedTemplateId, accent, fontFamily]
-  );
+  const { focusMode, setFocusMode } = useCVEditorFocusMode(draft !== null);
+  const editingCvBody = !(genType === 'both' && documentTab === 'coverLetter');
+  const onPage = focusMode === 'page' && editingCvBody;
+  const isPhone = useMediaQuery(PHONE_EDITOR);
+  const { previewSrc, pageSrc, previewBusy, retry } = useCVPreview({
+    cvData: draft,
+    templateId: selectedTemplateId,
+    accent,
+    fontFamily,
+    ready: !templatesLoading,
+    delay: 700,
+    editing: onPage,
+    phone: isPhone,
+    page,
+  });
 
-  useEffect(() => {
-    if (!draft || templatesLoading) return;
-    const t = window.setTimeout(() => {
-      void refreshPreview();
-    }, 700);
-    return () => window.clearTimeout(t);
-  }, [draft, refreshPreview, templatesLoading]);
-
-  useEffect(() => {
-    return () => {
-      previewAbortRef.current?.abort();
-      revokePreviewBlob({ urlRef: previewUrlRef, htmlRef: previewHtmlRef });
-    };
-  }, []);
 
   const performExport = useCallback(
     async (format: ExportFormat = 'pdf', singleColumn = false) => {
@@ -1125,13 +1074,13 @@ export function JobTailoredCVEditor() {
 
   const trackButtonLabel =
     !trackStatus || trackStatus === 'none'
-      ? 'Track Job'
+      ? 'Track this job'
       : jobStatusShortLabel(trackStatus);
 
   const trackRingClass =
     trackStatus && trackStatus !== 'none'
       ? JOB_STATUS_CONFIG[trackStatus].borderClass
-      : 'border-slate-400 text-slate-700 dark:border-slate-500 dark:text-slate-300';
+      : 'border-[var(--cp-line)] text-[var(--cp-ink-2)]';
 
   const isUnsavedDraft =
     isDraftMode && !sessionSavedCvId && !(draftMeta?.savedCvId ?? null);
@@ -1147,7 +1096,139 @@ export function JobTailoredCVEditor() {
             ? 'Unsaved changes'
             : '';
 
-  const editingCvBody = !(genType === 'both' && documentTab === 'coverLetter');
+  const formPanel = (
+    <CVEditorPanel
+      value={draft}
+      onChange={handleChange}
+      activeTab={editorTab}
+      onActiveTabChange={setEditorTab}
+      highlightedKeywords={keywords}
+      aiJobContext={aiJobContext}
+      hideAtsBanner
+      hideFormTabBar
+      hideVisibilityPanel
+      fieldsOnly={onPage}
+      hideKeywordsBanner
+      templates={templates}
+      selectedTemplateId={selectedTemplateId}
+      onTemplateChange={(nextId: string) => {
+        setSelectedTemplateId(nextId);
+      }}
+      accent={accent}
+      onAccentChange={(c: string) => {
+        setAccent(c);
+      }}
+      fontFamily={fontFamily}
+      onFontFamilyChange={(next) => {
+        setFontFamily(next);
+      }}
+      userTier={tier}
+    />
+  );
+
+  const exportMenu = (look?: { label: string; triggerClassName: string }) => (
+    <ExportMenu
+      label="Export"
+      {...look}
+      busyFormat={exportingFormat}
+      disabled={!draft || !selectedTemplateId}
+      canExport={canAccessFeature(tier, 'pdfExport')}
+      canDocx={canAccessFeature(tier, 'docxExport')}
+      highAtsRiskTemplate={highAtsRiskTemplate}
+      onExport={(format, opts) => {
+        void exportPdf(format, opts);
+      }}
+    />
+  );
+
+  const lockedNotice =
+    !templatesLoading && !allowed && templateMeta ? (
+      <p className="rounded-xl border border-[var(--color-accent-gold)]/35 bg-[var(--color-accent-gold)]/10 px-3 py-2 text-sm text-[var(--color-accent-gold)]">
+        You can preview this layout with your data here. Upgrade to export with this
+        template.
+      </p>
+    ) : undefined;
+
+  const documentTabs =
+    genType === 'both' ? (
+      <Tabs
+        className="max-w-md"
+        tabs={[
+          { id: 'cv', label: 'CV' },
+          { id: 'coverLetter', label: 'Cover Letter' },
+        ]}
+        value={documentTab}
+        onChange={(tid) => setDocumentTab(tid as 'cv' | 'coverLetter')}
+      />
+    ) : undefined;
+
+  const analysisBox =
+    draftMeta?.analysis ? (
+      <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm"
+          onClick={() => setAnalysisOpen((v) => !v)}
+        >
+          <span className="text-[var(--color-muted)]">
+            <span className="mr-1">📍</span>
+            {draftMeta.analysis.region ?? '—'} · {draftMeta.analysis.workType ?? '—'} · Match:{' '}
+            {draftMeta.analysis.matchPercentage}%
+          </span>
+          <ChevronDown
+            className={cn('h-4 w-4 shrink-0 transition', analysisOpen && 'rotate-180')}
+          />
+        </button>
+        {analysisOpen ? (
+          <div className="space-y-4 border-t border-[var(--color-border)] px-4 py-4 text-sm">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <Building2 className="mt-0.5 h-5 w-5 text-[var(--color-muted)]" />
+                <div>
+                  <p className="font-display font-semibold">
+                    {[draftMeta.analysis.jobTitle, draftMeta.analysis.company]
+                      .filter(Boolean)
+                      .join(' at ') || 'Role analysis'}
+                  </p>
+                </div>
+              </div>
+              {draftMeta.analysis.workType ? (
+                <Badge variant="default" className="capitalize">
+                  {draftMeta.analysis.workType}
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <p className="text-sm font-semibold">What they want</p>
+              <ul className="mt-2 list-inside list-disc space-y-1">
+                {draftMeta.analysis.keyRequirements.slice(0, 8).map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="cp-good text-sm font-semibold">Why you&apos;re a good fit</p>
+              <ul className="mt-2 list-inside list-disc space-y-1">
+                {draftMeta.analysis.whyGoodFit.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="cp-bad flex items-center gap-1 text-sm font-semibold">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                What to work on
+              </p>
+              <ul className="mt-2 list-inside list-disc space-y-1">
+                {draftMeta.analysis.whyNotGoodFit.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    ) : null;
 
   return (
     <div className="cv-editor-text-tune mx-auto max-w-[1800px] space-y-4 pb-24 md:pb-8">
@@ -1159,130 +1240,6 @@ export function JobTailoredCVEditor() {
         saving={leaveSaving}
         entityLabel="CV"
       />
-      <CVEditorTopBar
-        backHref={backHref}
-        backLabel={isDraftMode ? 'Back to tailor' : 'Back to job CVs'}
-        onBackClick={handleBackClick}
-        title="Job-tailored CV"
-        subtitle={`${displayCompany} · ${displayJobTitle}`}
-        caption="Tailored for this job — not your master CV"
-        badge={
-          isUnsavedDraft ? (
-            <span className="rounded-full border border-amber-400/80 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900">
-              Unsaved draft
-            </span>
-          ) : null
-        }
-        atsScore={editingCvBody ? ats.score : null}
-        onOpenAts={() => setAtsDrawerOpen(true)}
-        keywords={
-          editingCvBody
-            ? {
-                show: true,
-                count: keywords.length,
-                open: keywordsPopoverOpen,
-                onToggle: () => setKeywordsPopoverOpen((v) => !v),
-              }
-            : undefined
-        }
-        undoRedo={{
-          canUndo: undoPast.length > 0,
-          canRedo: undoFuture.length > 0,
-          onUndo: undo,
-          onRedo: redo,
-        }}
-        previewToggle={{
-          visible: previewControl.isPreviewActive,
-          onToggle: previewControl.togglePreview,
-        }}
-        primaryAction={{
-          label:
-            pageSaveState === 'saving'
-              ? 'Saving…'
-              : pageSaveState === 'saved'
-                ? 'Saved ✓'
-                : 'Save',
-          loading: pageSaveState === 'saving',
-          disabled: pageSaveState === 'saving',
-          highlight: isDirty || isUnsavedDraft,
-          onClick: () => void flushJobAutosave(),
-        }}
-        statusLine={saveLabel || undefined}
-        onRetrySave={saveError ? () => void flushJobAutosave() : undefined}
-        focusMode={editingCvBody ? focusMode : 'default'}
-        onFocusModeChange={setFocusMode}
-        trailingControls={
-          <ExportMenu
-            label="Export"
-            busyFormat={exportingFormat}
-            disabled={!draft || !selectedTemplateId}
-            canExport={canAccessFeature(tier, 'pdfExport')}
-            canDocx={canAccessFeature(tier, 'docxExport')}
-            highAtsRiskTemplate={highAtsRiskTemplate}
-            onExport={(format, opts) => {
-              void exportPdf(format, opts);
-            }}
-          />
-        }
-        moreMenuItems={(close) => (
-          <>
-            <button
-              type="button"
-              role="menuitem"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--color-text-primary)] transition hover:bg-[var(--color-hover-surface)]"
-              onClick={() => {
-                openTrackPopup();
-                close();
-              }}
-            >
-              <Briefcase className="h-4 w-4 shrink-0" />
-              {trackButtonLabel}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={diffLoading}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--color-text-primary)] transition hover:bg-[var(--color-hover-surface)] disabled:cursor-not-allowed disabled:opacity-40"
-              onClick={() => {
-                void openDiffViewer();
-                close();
-              }}
-            >
-              <GitCompareArrows className="h-4 w-4 shrink-0" />
-              Compare with master
-            </button>
-            {!isDraftMode ? (
-              <button
-                type="button"
-                role="menuitem"
-                disabled={archive.isPending}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--color-accent-coral)] transition hover:bg-[var(--color-hover-surface)] disabled:cursor-not-allowed disabled:opacity-40"
-                onClick={() => {
-                  void deleteJobCv();
-                  close();
-                }}
-              >
-                <Trash2 className="h-4 w-4 shrink-0" />
-                Delete
-              </button>
-            ) : null}
-          </>
-        )}
-        bottomRow={
-          genType === 'both' ? (
-            <Tabs
-              className="max-w-md"
-              tabs={[
-                { id: 'cv', label: 'CV' },
-                { id: 'coverLetter', label: 'Cover Letter' },
-              ]}
-              value={documentTab}
-              onChange={(tid) => setDocumentTab(tid as 'cv' | 'coverLetter')}
-            />
-          ) : undefined
-        }
-      />
-
       {editingCvBody ? (
         <>
           <ATSDrawer open={atsDrawerOpen} onOpenChange={setAtsDrawerOpen} report={ats} />
@@ -1296,175 +1253,259 @@ export function JobTailoredCVEditor() {
         </>
       ) : null}
 
-      {draftMeta?.analysis ? (
-        <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
-          <button
-            type="button"
-            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm"
-            onClick={() => setAnalysisOpen((v) => !v)}
-          >
-            <span className="text-[var(--color-muted)]">
-              <span className="mr-1">📍</span>
-              {draftMeta.analysis.region ?? '—'} · {draftMeta.analysis.workType ?? '—'} · Match:{' '}
-              {draftMeta.analysis.matchPercentage}%
-            </span>
-            <ChevronDown
-              className={cn('h-4 w-4 shrink-0 transition', analysisOpen && 'rotate-180')}
-            />
-          </button>
-          {analysisOpen ? (
-            <div className="space-y-4 border-t border-[var(--color-border)] px-4 py-4 text-sm">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="flex items-start gap-2">
-                  <Building2 className="mt-0.5 h-5 w-5 text-[var(--color-muted)]" />
-                  <div>
-                    <p className="font-display font-semibold">
-                      {[draftMeta.analysis.jobTitle, draftMeta.analysis.company]
-                        .filter(Boolean)
-                        .join(' at ') || 'Role analysis'}
-                    </p>
-                  </div>
-                </div>
-                {draftMeta.analysis.workType ? (
-                  <Badge variant="default" className="capitalize">
-                    {draftMeta.analysis.workType}
-                  </Badge>
-                ) : null}
+      {onPage ? (
+        <CVPageEditor
+          name={`${displayJobTitle} · ${displayCompany}`}
+          status={saveLabel === 'Saved to account' || !saveLabel ? 'Saved' : saveLabel}
+          onRetrySave={saveError ? () => void flushJobAutosave() : undefined}
+          onSave={() => void flushJobAutosave()}
+          backLabel={isDraftMode ? 'Back' : 'Documents'}
+          onBack={handleBackClick}
+          report={ats}
+          history={{ canUndo: undoPast.length > 0, canRedo: undoFuture.length > 0, undo, redo }}
+          download={exportMenu({ label: 'Download', triggerClassName: 'pe-primary' })}
+          menuItems={[
+            { label: trackButtonLabel, icon: Briefcase, onClick: openTrackPopup },
+            {
+              label: 'Compare with my main CV',
+              icon: GitCompareArrows,
+              onClick: () => void openDiffViewer(),
+              disabled: diffLoading,
+            },
+            ...(isDraftMode
+              ? []
+              : [
+                  {
+                    label: 'Delete this CV',
+                    icon: Trash2,
+                    onClick: () => void deleteJobCv(),
+                    disabled: archive.isPending,
+                  },
+                ]),
+          ]}
+          keywords={{
+            count: keywords.length,
+            open: keywordsPopoverOpen,
+            onToggle: () => setKeywordsPopoverOpen((v) => !v),
+          }}
+          tabs={
+            documentTabs || analysisBox ? (
+              <div className="pe-above">
+                {documentTabs}
+                {analysisBox}
               </div>
-              <div>
-                <p className="text-xs font-semibold uppercase text-[var(--color-muted)]">Key requirements</p>
-                <ul className="mt-2 list-inside list-disc space-y-1">
-                  {draftMeta.analysis.keyRequirements.slice(0, 8).map((r) => (
-                    <li key={r}>{r}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase text-emerald-800">Why you&apos;re a good fit</p>
-                <ul className="mt-2 list-inside list-disc space-y-1">
-                  {draftMeta.analysis.whyGoodFit.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <p className="flex items-center gap-1 text-xs font-semibold uppercase text-amber-800">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  Gaps to address
-                </p>
-                <ul className="mt-2 list-inside list-disc space-y-1">
-                  {draftMeta.analysis.whyNotGoodFit.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="relative mt-1 px-1 sm:px-0">
-        {pageSaveState === 'saving' ? (
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-[var(--color-preview-overlay)]">
-            <Loader2 className="h-10 w-10 animate-spin text-[var(--color-primary)]" />
-          </div>
-        ) : null}
-
-        {genType === 'both' && documentTab === 'coverLetter' ? (
-          <div className="mt-2 grid max-w-4xl gap-4">
-            <div className={CV_EDITOR_CANVAS}>
-              <p className="mb-2 text-sm font-semibold">Cover letter</p>
-              <Textarea
-                value={coverLetterText}
-                onChange={(e) => setCoverLetterText(e.target.value)}
-                className="min-h-[420px] text-sm leading-relaxed"
-              />
-            </div>
-            <p className="text-sm text-[var(--color-muted)]">
-              Export cover letter to PDF from the cover letter page after you save.
-            </p>
-            <CVEditorMobileBar
-              primaryLabel={pageSaveState === 'saving' ? 'Saving…' : 'Save'}
-              primaryLoading={pageSaveState === 'saving'}
-              onPrimaryClick={() => void flushJobAutosave()}
-            />
-          </div>
-        ) : (
-          <CVEditorShell
-            focusMode={focusMode}
-            editorTab={editorTab}
-            onEditorTabChange={setEditorTab}
-            cvData={draft}
-            previewControl={previewControl}
-            onSectionVisibilityChange={(next: CVSectionVisibility) =>
-              handleChange({ ...draft, sectionVisibility: next })
+            ) : undefined
+          }
+          notice={lockedNotice}
+          onFormView={() => setFocusMode('default')}
+          cv={draft}
+          page={page}
+          src={pageSrc}
+          onRetryPage={retry}
+          phone={isPhone}
+          style={{
+            templateId: catalogTid,
+            onTemplate: (tid) => {
+              page.actions.soon();
+              setSelectedTemplateId(tid);
+            },
+            templates,
+            tier,
+            onLockedTemplate: () => openGoPremium('template'),
+            accent,
+            onAccent: (color) => {
+              page.actions.soon();
+              setAccent(color);
+            },
+            fontFamily,
+            onFontFamily: (font) => {
+              page.actions.soon();
+              setFontFamily(font);
+            },
+          }}
+          form={formPanel}
+          activeTab={editorTab}
+          onTab={setEditorTab}
+          aiJobContext={aiJobContext}
+        />
+      ) : (
+        <>
+          <CVEditorTopBar
+            backHref={backHref}
+            backLabel={isDraftMode ? 'Back' : 'Documents'}
+            onBackClick={handleBackClick}
+            title="CV for this job"
+            subtitle={`${displayCompany} · ${displayJobTitle}`}
+            caption="Your main CV stays as it is"
+            badge={
+              isUnsavedDraft ? (
+                <span className="cp-tag" data-tone="warn">
+                  Unsaved draft
+                </span>
+              ) : null
             }
-            editorCanvas={
-              <div className={CV_EDITOR_CANVAS}>
-                <CVEditorPanel
-                  value={draft}
-                  onChange={handleChange}
-                  activeTab={editorTab}
-                  onActiveTabChange={setEditorTab}
-                  highlightedKeywords={keywords}
-                  aiJobContext={aiJobContext}
-                  hideAtsBanner
-                  hideFormTabBar
-                  hideVisibilityPanel
-                  hideKeywordsBanner
-                  templates={templates}
-                  selectedTemplateId={selectedTemplateId}
-                  onTemplateChange={(nextId: string) => {
-                    setSelectedTemplateId(nextId);
-                  }}
-                  accent={accent}
-                  onAccentChange={(c: string) => {
-                    setAccent(c);
-                  }}
-                  fontFamily={fontFamily}
-                  onFontFamilyChange={(next) => {
-                    setFontFamily(next);
-                  }}
-                  userTier={tier}
-                />
-              </div>
+            atsScore={editingCvBody ? ats.score : null}
+            onOpenAts={() => setAtsDrawerOpen(true)}
+            keywords={
+              editingCvBody
+                ? {
+                    show: true,
+                    count: keywords.length,
+                    open: keywordsPopoverOpen,
+                    onToggle: () => setKeywordsPopoverOpen((v) => !v),
+                  }
+                : undefined
             }
-            preview={{
-              previewSrc,
-              previewBusy,
-              zoom,
-              onZoomChange: setZoom,
-              currentPage: page,
-              onPageChange: setPage,
-              footerSlot:
-                !templatesLoading && !allowed && templateMeta ? (
-                  <p className="rounded-xl border border-[var(--color-accent-gold)]/35 bg-[var(--color-accent-gold)]/10 px-3 py-2 text-sm text-[var(--color-accent-gold)]">
-                    You can preview this layout with your data here. Upgrade to export with this
-                    template.
-                  </p>
-                ) : undefined,
+            undoRedo={{
+              canUndo: undoPast.length > 0,
+              canRedo: undoFuture.length > 0,
+              onUndo: undo,
+              onRedo: redo,
             }}
-            mobileBar={{
-              primaryLabel: pageSaveState === 'saving' ? 'Saving…' : 'Save',
-              primaryLoading: pageSaveState === 'saving',
-              onPrimaryClick: () => void flushJobAutosave(),
-              leftSlot: (
+            previewToggle={{
+              visible: previewControl.isPreviewActive,
+              onToggle: previewControl.togglePreview,
+            }}
+            primaryAction={{
+              label:
+                pageSaveState === 'saving'
+                  ? 'Saving…'
+                  : pageSaveState === 'saved'
+                    ? 'Saved ✓'
+                    : 'Save',
+              loading: pageSaveState === 'saving',
+              disabled: pageSaveState === 'saving',
+              highlight: isDirty || isUnsavedDraft,
+              onClick: () => void flushJobAutosave(),
+            }}
+            statusLine={saveLabel || undefined}
+            onRetrySave={saveError ? () => void flushJobAutosave() : undefined}
+            focusMode={editingCvBody ? focusMode : 'default'}
+            onFocusModeChange={setFocusMode}
+            trailingControls={exportMenu()}
+            moreMenuItems={(close) => (
+              <>
                 <button
                   type="button"
-                  onClick={openTrackPopup}
-                  className={cn(
-                    'rounded-full border-2 px-3 py-2 text-xs font-semibold',
-                    trackRingClass
-                  )}
+                  role="menuitem"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--color-text-primary)] transition hover:bg-[var(--color-hover-surface)]"
+                  onClick={() => {
+                    openTrackPopup();
+                    close();
+                  }}
                 >
+                  <Briefcase className="h-4 w-4 shrink-0" />
                   {trackButtonLabel}
                 </button>
-              ),
-            }}
-            className="mt-2"
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={diffLoading}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--color-text-primary)] transition hover:bg-[var(--color-hover-surface)] disabled:cursor-not-allowed disabled:opacity-40"
+                  onClick={() => {
+                    void openDiffViewer();
+                    close();
+                  }}
+                >
+                  <GitCompareArrows className="h-4 w-4 shrink-0" />
+                  Compare with master
+                </button>
+                {!isDraftMode ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={archive.isPending}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--color-accent-coral)] transition hover:bg-[var(--color-hover-surface)] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      void deleteJobCv();
+                      close();
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4 shrink-0" />
+                    Delete
+                  </button>
+                ) : null}
+              </>
+            )}
+            bottomRow={documentTabs}
           />
-        )}
-      </div>
+
+          {analysisBox}
+
+          <div className="relative mt-1 px-1 sm:px-0">
+            {pageSaveState === 'saving' ? (
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-[var(--color-preview-overlay)]">
+                <Loader2 className="h-10 w-10 animate-spin text-[var(--color-primary)]" />
+              </div>
+            ) : null}
+
+            {genType === 'both' && documentTab === 'coverLetter' ? (
+              <div className="mt-2 grid max-w-4xl gap-4">
+                <div className={CV_EDITOR_CANVAS}>
+                  <p className="mb-2 text-sm font-semibold">Cover letter</p>
+                  <Textarea
+                    value={coverLetterText}
+                    onChange={(e) => setCoverLetterText(e.target.value)}
+                    className="min-h-[420px] text-sm leading-relaxed"
+                  />
+                </div>
+                <p className="text-sm text-[var(--color-muted)]">
+                  Export cover letter to PDF from the cover letter page after you save.
+                </p>
+                <CVEditorMobileBar
+                  primaryLabel={pageSaveState === 'saving' ? 'Saving…' : 'Save'}
+                  primaryLoading={pageSaveState === 'saving'}
+                  onPrimaryClick={() => void flushJobAutosave()}
+                />
+              </div>
+            ) : (
+              <CVEditorShell
+                focusMode={focusMode}
+                onFocusModeChange={setFocusMode}
+                editorTab={editorTab}
+                onEditorTabChange={setEditorTab}
+                cvData={draft}
+                previewControl={previewControl}
+                onSectionVisibilityChange={(next: CVSectionVisibility) =>
+                  handleChange({ ...draft, sectionVisibility: next })
+                }
+                editorCanvas={
+                  <div className={CV_EDITOR_CANVAS}>
+                    {formPanel}
+                  </div>
+                }
+                preview={{
+                  previewSrc,
+                  previewBusy,
+                  zoom,
+                  onZoomChange: setZoom,
+                  currentPage: previewPage,
+                  onPageChange: setPreviewPage,
+                  footerSlot: lockedNotice,
+                }}
+                mobileBar={{
+                  primaryLabel: pageSaveState === 'saving' ? 'Saving…' : 'Save',
+                  primaryLoading: pageSaveState === 'saving',
+                  onPrimaryClick: () => void flushJobAutosave(),
+                  leftSlot: (
+                    <button
+                      type="button"
+                      onClick={openTrackPopup}
+                      className={cn(
+                        'rounded-full border-2 px-3 py-2 text-xs font-semibold',
+                        trackRingClass
+                      )}
+                    >
+                      {trackButtonLabel}
+                    </button>
+                  ),
+                }}
+                className="mt-2"
+              />
+            )}
+          </div>
+        </>
+      )}
 
       <Modal
         isOpen={trackPopupOpen}
@@ -1516,7 +1557,7 @@ export function JobTailoredCVEditor() {
         className="max-h-[min(92vh,900px)] max-w-4xl overflow-hidden"
       >
         <p className="mb-4 text-sm text-[var(--color-muted)]">
-          Comparing: Your Core CV → Tailored CV
+          Your main CV, and the CV for this job
           {(() => {
             const st = summarizeDiff(diffSections);
             return (

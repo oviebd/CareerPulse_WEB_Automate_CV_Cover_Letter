@@ -2,265 +2,177 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { apiFetch } from '@/lib/api-fetch';
-import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { AdminDataTable } from '@/components/admin/AdminDataTable';
-import { BoolBadge, StatusBadge } from '@/components/admin/StatusBadge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DataTable, Field, TickRow } from '@/components/admin/parts';
 import { Modal } from '@/components/ui/modal';
-import { Select } from '@/components/ui/select';
+import { useToast } from '@/components/ui/toast';
+import { useDeleteWithUndo } from '@/hooks/useDeleteWithUndo';
+import { apiFetch } from '@/lib/api-fetch';
+import { longDate, plainCredits } from '@/lib/plain-usage';
 import type { PromoCode } from '@/types';
 
-type PromoForm = {
-  code: string;
-  grantPro: 'yes' | 'no';
-  bonus_credits: string;
-  max_redemptions: string;
-  expires_at: string;
-  is_active: boolean;
-};
-
-const EMPTY_FORM: PromoForm = {
-  code: '',
-  grantPro: 'yes',
-  bonus_credits: '0',
-  max_redemptions: '',
-  expires_at: '',
-  is_active: true,
-};
-
-function toPayload(form: PromoForm) {
-  return {
-    code: form.code.trim(),
-    grants_plan: form.grantPro === 'yes' ? 'pro' : null,
-    bonus_credits: Number(form.bonus_credits) || 0,
-    max_redemptions: form.max_redemptions.trim() ? Number(form.max_redemptions) : null,
-    expires_at: form.expires_at.trim() ? new Date(form.expires_at).toISOString() : null,
-    is_active: form.is_active,
-  };
+/** An ISO time as the day it falls on here, for a date field. */
+function dayOf(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export default function AdminPromoCodesPage() {
-  const qc = useQueryClient();
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<PromoCode | null>(null);
-  const [form, setForm] = useState<PromoForm>(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+/** Makes a new code, or changes `promo`. */
+function PromoForm({ promo, onDone }: { promo?: PromoCode; onDone?: () => void }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [code, setCode] = useState('');
+  const [credits, setCredits] = useState(String(promo?.bonus_credits ?? 50));
+  const [uses, setUses] = useState(promo?.max_redemptions != null ? String(promo.max_redemptions) : '');
+  const [expires, setExpires] = useState(dayOf(promo?.expires_at ?? null));
+  const [premium, setPremium] = useState(Boolean(promo?.grants_plan));
+  const [on, setOn] = useState(promo?.is_active ?? true);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
 
-  const { data, isLoading } = useQuery({
+  function check(): string {
+    const max = Number(uses);
+    if (!promo && !code.trim()) return 'Give the code a name.';
+    if (!premium && !(Number(credits) > 0)) return 'A code has to give credits, Premium, or both.';
+    if (uses.trim() && (!Number.isInteger(max) || max < 1)) return 'Most uses must be 1 or more. Leave it empty for no limit.';
+    if (promo && uses.trim() && max < promo.redemption_count) return `It has already been used ${promo.redemption_count} times.`;
+    return '';
+  }
+
+  async function save() {
+    const wrong = check();
+    setProblem(wrong);
+    if (wrong) return;
+    setBusy(true);
+    const body = {
+      grants_plan: premium ? 'pro' : null,
+      bonus_credits: Number(credits) || 0,
+      max_redemptions: uses.trim() ? Number(uses) : null,
+      // The code works until the end of that day. An unchanged day keeps its exact time.
+      expires_at: !expires
+        ? null
+        : promo?.expires_at && expires === dayOf(promo.expires_at)
+          ? promo.expires_at
+          : new Date(`${expires}T23:59:59`).toISOString(),
+      is_active: on,
+    };
+    try {
+      if (promo) {
+        await apiFetch(`/api/admin/promo-codes/${promo.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      } else {
+        await apiFetch('/api/admin/promo-codes', { method: 'POST', body: JSON.stringify({ code: code.trim(), ...body }) });
+      }
+      await queryClient.invalidateQueries({ queryKey: ['admin-promo-codes'] });
+      toast(promo ? 'Saved.' : `${code.trim()} is ready.`, 'success');
+      setCode('');
+      onDone?.();
+    } catch {
+      setProblem(promo ? 'We couldn’t save that. Please try again.' : 'We couldn’t make that code. It may already exist.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <div className="grid items-end gap-3.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))]">
+        {promo ? null : (
+          <Field
+            label="Code"
+            placeholder="WELCOME50"
+            autoComplete="off"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+          />
+        )}
+        <Field label="Bonus credits" type="number" min={0} value={credits} onChange={(e) => setCredits(e.target.value)} />
+        <Field label="Most uses" optional type="number" min={1} placeholder="No limit" value={uses} onChange={(e) => setUses(e.target.value)} />
+        <Field label="Last day" optional type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
+      </div>
+      <div className="mt-3 max-w-[320px]">
+        <TickRow label="Also gives Premium" checked={premium} onChange={setPremium} />
+        {promo ? <TickRow label="People can use it" checked={on} onChange={setOn} /> : null}
+      </div>
+      {problem ? (
+        <p role="alert" className="cp-problem mt-3">
+          {problem}
+        </p>
+      ) : null}
+      <button type="submit" className="cp-btn mt-4" data-kind="blue" disabled={busy}>
+        {busy ? 'Saving…' : promo ? 'Save' : 'Create code'}
+      </button>
+    </form>
+  );
+}
+
+function stateOf(p: PromoCode): string {
+  if (!p.is_active) return 'Off';
+  if (p.expires_at && new Date(p.expires_at) < new Date()) return 'Expired';
+  if (p.max_redemptions != null && p.redemption_count >= p.max_redemptions) return 'Used up';
+  return 'On';
+}
+
+const urlOf = (p: PromoCode) => `/api/admin/promo-codes/${p.id}`;
+
+export default function AdminPromoCodesPage() {
+  const [editing, setEditing] = useState<PromoCode | null>(null);
+  const { remove, isLeaving } = useDeleteWithUndo(['admin-promo-codes']);
+  const { data, isError } = useQuery({
     queryKey: ['admin-promo-codes'],
     queryFn: () => apiFetch<PromoCode[]>('/api/admin/promo-codes'),
   });
 
-  function openCreate() {
-    setEditing(null);
-    setForm(EMPTY_FORM);
-    setError(null);
-    setModalOpen(true);
-  }
-
-  function openEdit(promo: PromoCode) {
-    setEditing(promo);
-    setForm({
-      code: promo.code,
-      grantPro: promo.grants_plan ? 'yes' : 'no',
-      bonus_credits: String(promo.bonus_credits),
-      max_redemptions: promo.max_redemptions != null ? String(promo.max_redemptions) : '',
-      expires_at: promo.expires_at ? promo.expires_at.slice(0, 16) : '',
-      is_active: promo.is_active,
-    });
-    setError(null);
-    setModalOpen(true);
-  }
-
-  async function savePromo() {
-    setSaving(true);
-    setError(null);
-    try {
-      const payload = toPayload(form);
-      if (!payload.code) {
-        setError('Code is required.');
-        return;
-      }
-      if (form.max_redemptions.trim()) {
-        const maxUses = Number(form.max_redemptions);
-        if (!Number.isInteger(maxUses) || maxUses < 1) {
-          setError('Maximum uses must be a whole number of at least 1, or left blank for unlimited.');
-          return;
-        }
-        if (editing && maxUses < editing.redemption_count) {
-          setError(`Maximum uses cannot be less than current usage (${editing.redemption_count}).`);
-          return;
-        }
-      }
-      if (editing) {
-        const { code: _code, ...patch } = payload;
-        await apiFetch(`/api/admin/promo-codes/${editing.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(patch),
-        });
-      } else {
-        await apiFetch('/api/admin/promo-codes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      }
-      await qc.invalidateQueries({ queryKey: ['admin-promo-codes'] });
-      setModalOpen(false);
-    } catch {
-      setError('Failed to save promo code.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function deletePromo(promo: PromoCode) {
-    if (!confirm(`Delete promo code "${promo.code}"? This cannot be undone.`)) return;
-    await apiFetch(`/api/admin/promo-codes/${promo.id}`, { method: 'DELETE' });
-    await qc.invalidateQueries({ queryKey: ['admin-promo-codes'] });
-  }
-
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title="Promo codes"
-        description="Create codes that grant bonus credits, Premium access, or both."
-        actions={
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            New promo code
-          </Button>
-        }
-      />
-
-      <AdminDataTable
-        isLoading={isLoading}
-        rows={data ?? []}
-        emptyMessage="No promo codes yet. Create one to get started."
+    <>
+      <section className="cp-panel mb-9">
+        <h2 className="cp-h2 mb-5">New promo code</h2>
+        <PromoForm />
+      </section>
+      <DataTable
+        label="Promo codes"
+        rows={data?.filter((p) => !isLeaving(urlOf(p)))}
+        failed={isError}
+        empty="No codes yet."
+        minWidth={820}
         columns={[
+          { name: 'Code', show: (p) => p.code },
+          { name: 'Premium', show: (p) => (p.grants_plan ? 'Yes' : 'No') },
+          { name: 'Credits', show: (p) => plainCredits(p.bonus_credits) },
           {
-            key: 'code',
-            header: 'Code',
-            render: (p) => <span className="font-mono font-medium">{p.code}</span>,
+            name: 'Used',
+            show: (p) => (p.max_redemptions == null ? p.redemption_count : `${p.redemption_count} of ${p.max_redemptions}`),
           },
+          { name: 'Last day', show: (p) => longDate(p.expires_at) || 'No date' },
+          { name: 'Status', show: stateOf },
           {
-            key: 'plan',
-            header: 'Grants Pro',
-            render: (p) => <BoolBadge value={Boolean(p.grants_plan)} trueLabel="Yes" falseLabel="No" />,
-          },
-          {
-            key: 'bonus',
-            header: 'Bonus credits',
-            render: (p) => p.bonus_credits.toLocaleString(),
-          },
-          {
-            key: 'redemptions',
-            header: 'Redemptions',
-            render: (p) =>
-              `${p.redemption_count}${p.max_redemptions != null ? ` / ${p.max_redemptions}` : ''}`,
-          },
-          {
-            key: 'expires',
-            header: 'Expires',
-            render: (p) => (p.expires_at ? new Date(p.expires_at).toLocaleDateString() : '—'),
-          },
-          {
-            key: 'active',
-            header: 'Status',
-            render: (p) => <StatusBadge status={p.is_active ? 'active' : 'inactive'} />,
-          },
-          {
-            key: 'actions',
-            header: '',
-            className: 'w-28',
-            render: (p) => (
-              <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                <Button variant="ghost" size="sm" onClick={() => openEdit(p)} aria-label="Edit">
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => deletePromo(p)} aria-label="Delete">
-                  <Trash2 className="h-4 w-4 text-[var(--color-danger)]" />
-                </Button>
-              </div>
+            name: '',
+            show: (p) => (
+              <span className="flex justify-end gap-1.5">
+                <button type="button" className="cp-btn" data-size="small" aria-label={`Edit ${p.code}`} onClick={() => setEditing(p)}>
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="cp-btn !text-[var(--cp-error)]"
+                  data-size="small"
+                  aria-label={`Delete ${p.code}`}
+                  onClick={() => remove(urlOf(p), `${p.code} deleted.`)}
+                >
+                  Delete
+                </button>
+              </span>
             ),
           },
         ]}
       />
-
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? 'Edit promo code' : 'Create promo code'}
-        className="max-w-lg"
-      >
-        <div className="space-y-4">
-          <Input
-            label="Code"
-            value={form.code}
-            disabled={Boolean(editing)}
-            onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
-            placeholder="SUMMER2026"
-          />
-          <Select
-            label="Grant Premium (Pro)"
-            value={form.grantPro}
-            onChange={(e) => setForm({ ...form, grantPro: e.target.value as 'yes' | 'no' })}
-            options={[
-              { value: 'yes', label: 'Yes — upgrade to Premium' },
-              { value: 'no', label: 'No — credits only' },
-            ]}
-          />
-          <Input
-            label="Bonus credits"
-            type="number"
-            min={0}
-            value={form.bonus_credits}
-            onChange={(e) => setForm({ ...form, bonus_credits: e.target.value })}
-          />
-          <Input
-            label="Maximum uses (optional)"
-            type="number"
-            min={1}
-            value={form.max_redemptions}
-            onChange={(e) => setForm({ ...form, max_redemptions: e.target.value })}
-            placeholder="Unlimited"
-          />
-          {editing && editing.redemption_count > 0 ? (
-            <p className="text-xs text-[var(--color-muted)]">
-              Used: {editing.redemption_count.toLocaleString()}
-            </p>
-          ) : null}
-          <Input
-            label="Expires at (optional)"
-            type="datetime-local"
-            value={form.expires_at}
-            onChange={(e) => setForm({ ...form, expires_at: e.target.value })}
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.is_active}
-              onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-              className="h-4 w-4 accent-[var(--color-primary)]"
-            />
-            Active
-          </label>
-          {error ? <p className="text-sm text-[var(--color-danger)]">{error}</p> : null}
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={savePromo} disabled={saving}>
-              {editing ? 'Save changes' : 'Create'}
-            </Button>
-          </div>
-        </div>
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing?.code} className="max-w-xl">
+        {editing ? <PromoForm promo={editing} onDone={() => setEditing(null)} /> : null}
       </Modal>
-    </div>
+    </>
   );
 }

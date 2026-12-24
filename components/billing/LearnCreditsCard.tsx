@@ -1,44 +1,27 @@
-'use client';
+import { CREDIT_OPERATION_ESTIMATES, JOB_SPECIFIC_CV_RESERVATION_NOTE_CREDITS } from '@/lib/credits/operation-estimates';
+import { plainCredits } from '@/lib/plain-usage';
 
-import { Card } from '@/components/ui/card';
-import { formatCredits } from '@/lib/credits/calculator';
-import {
-  CREDIT_OPERATION_ESTIMATES,
-  JOB_SPECIFIC_CV_RESERVATION_NOTE_CREDITS,
-} from '@/lib/credits/operation-estimates';
-
+/** Roughly what each thing uses. */
 export function LearnCreditsCard() {
   return (
-    <Card>
-      <h2 className="font-display text-lg font-semibold text-[var(--color-text-primary)]">
-        Learn credits
-      </h2>
-      <p className="mt-1 text-sm text-[var(--color-muted)]">
-        Actual usage varies by document length and AI output. These are typical amounts per action.
-      </p>
-      <ul className="mt-4 space-y-3">
+    <section className="px-2 pt-5">
+      <h2 className="cp-h2">What things use</h2>
+      <p className="cp-soft mb-4 mt-1">About this much. A longer CV or job description uses a little more.</p>
+      <ul className="cp-list">
         {CREDIT_OPERATION_ESTIMATES.map((op) => (
-          <li
-            key={op.id}
-            className="flex flex-col gap-1 rounded-lg border border-[var(--color-border)] p-3 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div>
-              <div className="font-medium text-[var(--color-text-primary)]">{op.label}</div>
-              {op.detail ? (
-                <div className="text-xs text-[var(--color-muted)]">{op.detail}</div>
-              ) : null}
-            </div>
-            <div className="shrink-0 text-sm font-semibold text-[var(--color-text-primary)] sm:text-right">
-              ~{formatCredits(op.typicalCredits)} credits
-            </div>
+          <li key={op.id} className="cp-row">
+            <span className="cp-grow">
+              <b>{op.label}</b>
+              {op.detail ? <span className="cp-small block">{op.detail}</span> : null}
+            </span>
+            <b className="flex-none">{plainCredits(op.typicalCredits)}</b>
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-xs text-[var(--color-muted)]">
-        Starting a job-specific CV may temporarily require about{' '}
-        {formatCredits(JOB_SPECIFIC_CV_RESERVATION_NOTE_CREDITS)} credits in your wallet (reservation).
-        You are only charged for actual usage; any unused hold is released.
+      <p className="cp-small mt-3 px-1">
+        You need about {plainCredits(JOB_SPECIFIC_CV_RESERVATION_NOTE_CREDITS)} credits to start a CV for a job. You only pay for what it
+        uses.
       </p>
-    </Card>
+    </section>
   );
 }

@@ -96,7 +96,7 @@ export function buildInitialAvatar(
     alignment: AlignmentType.CENTER,
     spacing: { after: 120 },
     children: [
-      run(theme, initial, {
+      ...run(theme, initial, {
         bold: true,
         size: 56,
         color: theme.accent,

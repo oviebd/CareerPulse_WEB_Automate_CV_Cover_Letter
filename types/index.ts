@@ -475,6 +475,8 @@ export type {
   Language,
   Reference,
   CustomSection,
+  CVPageLayout,
+  CVTextMark,
 } from '../src/types/cv.types';
 
 export { SKILL_RATING_LABEL, SKILL_RATING_PCT } from '../src/types/cv.types';

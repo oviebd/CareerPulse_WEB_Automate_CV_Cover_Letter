@@ -1,11 +1,9 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Coins, Sparkles, Users } from 'lucide-react';
+import { StatTile } from '@/components/admin/parts';
 import { apiFetch } from '@/lib/api-fetch';
-import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { AdminStatCard } from '@/components/admin/AdminShell';
-import { formatCredits } from '@/lib/credits/calculator';
+import { plainCredits } from '@/lib/plain-usage';
 
 type DashboardStats = {
   total_users: number;
@@ -16,34 +14,20 @@ type DashboardStats = {
 };
 
 export default function AdminOverviewPage() {
-  const { data, isLoading } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: () => apiFetch<DashboardStats>('/api/admin/dashboard'),
   });
 
-  const stats = [
-    { label: 'Total users', value: data?.total_users ?? 0, icon: Users },
-    { label: 'Free users', value: data?.free_users ?? 0, icon: Users },
-    { label: 'Premium users', value: data?.premium_users ?? 0, icon: Users },
-    { label: 'AI requests', value: data?.total_ai_requests ?? 0, icon: Sparkles },
-    { label: 'Credits consumed', value: formatCredits(data?.total_credits_consumed ?? 0), icon: Coins },
-  ];
-
+  if (isError) return <p className="cp-problem">We couldn’t load the figures. Reload the page to try again.</p>;
+  if (!data) return <div className="cp-wait h-40" role="status" aria-label="Loading" />;
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title="Overview"
-        description="System-wide monetization and AI usage metrics."
-      />
-      {isLoading ? (
-        <p className="text-sm text-[var(--color-text-muted)]">Loading dashboard…</p>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {stats.map((s) => (
-            <AdminStatCard key={s.label} label={s.label} value={s.value} icon={s.icon} />
-          ))}
-        </div>
-      )}
+    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))]">
+      <StatTile label="Total users" value={plainCredits(data.total_users)} tone="dark" />
+      <StatTile label="Free" value={plainCredits(data.free_users)} />
+      <StatTile label="Premium" value={plainCredits(data.premium_users)} tone="azure" />
+      <StatTile label="AI requests" value={plainCredits(data.total_ai_requests)} />
+      <StatTile label="Credits used" value={plainCredits(data.total_credits_consumed)} />
     </div>
   );
 }

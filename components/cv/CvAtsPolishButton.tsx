@@ -38,7 +38,7 @@ export function CvAtsPolishButton({ onClick, onAuthRequired, disabled, className
         }}
       >
         <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--color-accent-mint)]" />
-        Rewrite With AI
+        Rewrite with AI
       </Button>
     </Tooltip>
   );

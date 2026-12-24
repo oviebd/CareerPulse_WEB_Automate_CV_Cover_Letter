@@ -2,9 +2,8 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import type { ComponentType } from 'react';
 import type { CVFormTab } from '@/components/cv/CVFormFields';
-import type { CVData, CVSectionVisibility, CVSectionVisibilityKey } from '@/types';
+import type { CVData, CVSectionVisibility } from '@/types';
 import { isCvSectionVisible, toggleCvSectionVisibility } from '@/lib/cv-section-visibility';
 import {
   cvCompletionPercent,
@@ -12,87 +11,22 @@ import {
   cvFormTabHasFilledContent,
   cvSectionHasFilledContent,
 } from '@/lib/cv-sidebar-content';
+import {
+  CORE_SECTION_IDS,
+  OPTIONAL_SECTION_IDS,
+  SECTION_BY_ID,
+  SECTION_ITEMS,
+  type SectionItem,
+} from '@/components/cv/premium/section-items';
 import { sectionHint } from '@/lib/cv-editor-flow';
 import { Tooltip } from '@/components/ui/tooltip';
 import {
-  Award,
-  BookOpen,
-  BriefcaseBusiness,
-  Camera,
   Check,
   ChevronDown,
   ChevronRight,
-  FileBadge2,
-  FlaskConical,
-  GraduationCap,
-  HeartHandshake,
-  IdCard,
-  Languages,
-  Layers,
-  Lightbulb,
-  MapPin,
   Palette,
   Search,
-  Tag,
-  UserRound,
-  Users,
-  Wrench,
 } from 'lucide-react';
-
-const ITEMS: Array<{
-  id: CVFormTab;
-  label: string;
-  icon: ComponentType<{ className?: string }>;
-  visibilityKey?: CVSectionVisibilityKey;
-}> = [
-  { id: 'photo', label: 'Photo', icon: Camera, visibilityKey: 'photo' },
-  { id: 'header', label: 'Header', icon: IdCard },
-  { id: 'address', label: 'Address', icon: MapPin, visibilityKey: 'address' },
-  { id: 'summary', label: 'Summary', icon: UserRound, visibilityKey: 'summary' },
-  { id: 'experience', label: 'Experience', icon: BriefcaseBusiness, visibilityKey: 'experience' },
-  { id: 'education', label: 'Education', icon: GraduationCap, visibilityKey: 'education' },
-  { id: 'skills', label: 'Skills', icon: Wrench, visibilityKey: 'skills' },
-  { id: 'projects', label: 'Projects', icon: Lightbulb, visibilityKey: 'projects' },
-  { id: 'publications', label: 'Publications', icon: BookOpen, visibilityKey: 'publications' },
-  { id: 'research', label: 'Research', icon: FlaskConical, visibilityKey: 'research' },
-  { id: 'languages', label: 'Languages', icon: Languages, visibilityKey: 'languages' },
-  {
-    id: 'certifications',
-    label: 'Certifications',
-    icon: FileBadge2,
-    visibilityKey: 'certifications',
-  },
-  { id: 'references', label: 'References', icon: Users, visibilityKey: 'referrals' },
-  { id: 'awards', label: 'Awards', icon: Award, visibilityKey: 'awards' },
-  { id: 'volunteer', label: 'Volunteering', icon: HeartHandshake, visibilityKey: 'volunteer' },
-  { id: 'interests', label: 'Interests', icon: Tag, visibilityKey: 'interests' },
-  { id: 'custom', label: 'Custom sections', icon: Layers, visibilityKey: 'custom' },
-];
-
-const CORE_SECTION_IDS: CVFormTab[] = [
-  'photo',
-  'header',
-  'address',
-  'summary',
-  'experience',
-  'education',
-  'skills',
-  'projects',
-];
-
-const OPTIONAL_SECTION_IDS: CVFormTab[] = [
-  'publications',
-  'research',
-  'languages',
-  'certifications',
-  'references',
-  'awards',
-  'volunteer',
-  'interests',
-  'custom',
-];
-
-const ITEM_BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 
 function CompletionDot({ complete }: { complete: boolean }) {
   const label = complete ? 'Has content' : 'Still empty';
@@ -197,7 +131,7 @@ export function Sidebar({
 
   const filteredIds = useMemo(() => {
     if (!isSearching) return null;
-    return ITEMS.filter((item) => item.label.toLowerCase().includes(query)).map((i) => i.id);
+    return SECTION_ITEMS.filter((item) => item.label.toLowerCase().includes(query)).map((i) => i.id);
   }, [isSearching, query]);
 
   const visibleCoreIds = useMemo(() => {
@@ -215,7 +149,7 @@ export function Sidebar({
     onMobileClose?.();
   };
 
-  const renderRow = (item: (typeof ITEMS)[number]) => {
+  const renderRow = (item: SectionItem) => {
     const Icon = item.icon;
     const active = item.id === activeSection;
     const vKey = item.visibilityKey;
@@ -346,7 +280,7 @@ export function Sidebar({
           ) : null}
         </div>
         {visibleCoreIds.map((id) => {
-          const item = ITEM_BY_ID.get(id);
+          const item = SECTION_BY_ID.get(id);
           return item ? renderRow(item) : null;
         })}
       </div>
@@ -355,7 +289,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => setShowOptional(true)}
-          className="mt-2 flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-xs font-semibold text-[var(--color-primary-500)] transition hover:bg-[var(--color-hover-surface)]"
+          className="mt-2 flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-xs font-semibold text-[var(--cp-link)] transition hover:bg-[var(--color-hover-surface)]"
         >
           <span>Show more sections</span>
           <ChevronDown className="h-3.5 w-3.5" />
@@ -375,7 +309,7 @@ export function Sidebar({
             ) : null}
           </div>
           {visibleOptionalIds.map((id) => {
-            const item = ITEM_BY_ID.get(id);
+            const item = SECTION_BY_ID.get(id);
             return item ? renderRow(item) : null;
           })}
           {!isSearching && showOptional ? (

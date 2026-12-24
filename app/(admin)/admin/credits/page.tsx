@@ -2,151 +2,107 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Field } from '@/components/admin/parts';
+import { useToast } from '@/components/ui/toast';
 import { apiFetch } from '@/lib/api-fetch';
-import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
 
-type CreditSettings = {
-  initial_free_credits: number;
-  active_rule: {
-    input_token_unit: number;
-    input_token_credits: number;
-    output_token_unit: number;
-    output_token_credits: number;
-  };
+type Rule = {
+  input_token_unit: number;
+  input_token_credits: number;
+  output_token_unit: number;
+  output_token_credits: number;
 };
+type CreditSettings = { initial_free_credits: number; active_rule: Rule };
+
+const FIELDS: readonly (readonly [keyof Rule, string])[] = [
+  ['input_token_unit', 'Tokens read, per unit'],
+  ['input_token_credits', 'Credits per unit read'],
+  ['output_token_unit', 'Tokens written, per unit'],
+  ['output_token_credits', 'Credits per unit written'],
+];
 
 export default function AdminCreditsPage() {
-  const qc = useQueryClient();
-  const { data, isLoading } = useQuery({
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data, isError } = useQuery({
     queryKey: ['admin-credit-settings'],
     queryFn: () => apiFetch<CreditSettings>('/api/admin/settings/credits'),
   });
-
-  const [form, setForm] = useState<CreditSettings | null>(null);
+  // Text, so a field can be empty while someone types.
+  const [form, setForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [problem, setProblem] = useState('');
 
-  const current = form ?? data;
+  if (isError) return <p className="cp-problem">We couldn’t load the settings. Reload the page to try again.</p>;
+  if (!data) return <div className="cp-wait h-80 max-w-[720px]" role="status" aria-label="Loading" />;
+
+  const saved: Record<string, number> = { initial_free_credits: data.initial_free_credits, ...pick(data.active_rule) };
+  const value = (key: string) => form[key] ?? String(saved[key]);
+  const edit = (key: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setProblem('');
+    setForm((f) => ({ ...f, [key]: e.target.value }));
+  };
 
   async function save() {
-    if (!current) return;
+    const body = Object.fromEntries(Object.keys(saved).map((key) => [key, Number(value(key))]));
+    const wrong = Object.keys(saved).some(
+      (key) => !value(key).trim() || !Number.isFinite(body[key]) || body[key] < (key.endsWith('_unit') ? 1 : 0)
+    );
+    if (wrong) {
+      setProblem('Fill in every number. Units must be 1 or more.');
+      return;
+    }
     setSaving(true);
-    setMessage(null);
     try {
-      await apiFetch('/api/admin/settings/credits', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          initial_free_credits: current.initial_free_credits,
-          ...current.active_rule,
-        }),
-      });
-      await qc.invalidateQueries({ queryKey: ['admin-credit-settings'] });
-      setMessage('Credit configuration saved.');
+      await apiFetch('/api/admin/settings/credits', { method: 'PUT', body: JSON.stringify(body) });
+      await queryClient.invalidateQueries({ queryKey: ['admin-credit-settings'] });
+      setForm({});
+      toast('Saved.', 'success');
     } catch {
-      setMessage('Failed to save configuration.');
+      setProblem('We couldn’t save that. Please try again.');
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title="Credit configuration"
-        description="Token-to-credit rules apply to future AI requests. Historical usage keeps its snapshot."
-      />
-
-      {isLoading || !current ? (
-        <Card className="max-w-xl space-y-4 p-5">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-10 w-full" />
-          ))}
-        </Card>
-      ) : (
-        <Card className="max-w-xl space-y-4 p-5">
-          <Input
-            label="Initial free credits (new registrations)"
+    <form
+      className="cp-panel max-w-[720px]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <h2 className="cp-h2 mb-5">How credits are counted</h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2 sm:max-w-[calc(50%-8px)]">
+          <Field
+            label="Free credits for new users"
             type="number"
             step="any"
-            value={current.initial_free_credits}
-            onChange={(e) =>
-              setForm({
-                ...current,
-                initial_free_credits: Number(e.target.value),
-              })
-            }
+            min={0}
+            value={value('initial_free_credits')}
+            onChange={edit('initial_free_credits')}
           />
-          <Input
-            label="Input token unit"
-            type="number"
-            value={current.active_rule.input_token_unit}
-            onChange={(e) =>
-              setForm({
-                ...current,
-                active_rule: {
-                  ...current.active_rule,
-                  input_token_unit: Number(e.target.value),
-                },
-              })
-            }
-          />
-          <Input
-            label="Input token credits"
-            type="number"
-            step="any"
-            value={current.active_rule.input_token_credits}
-            onChange={(e) =>
-              setForm({
-                ...current,
-                active_rule: {
-                  ...current.active_rule,
-                  input_token_credits: Number(e.target.value),
-                },
-              })
-            }
-          />
-          <Input
-            label="Output token unit"
-            type="number"
-            value={current.active_rule.output_token_unit}
-            onChange={(e) =>
-              setForm({
-                ...current,
-                active_rule: {
-                  ...current.active_rule,
-                  output_token_unit: Number(e.target.value),
-                },
-              })
-            }
-          />
-          <Input
-            label="Output token credits"
-            type="number"
-            step="any"
-            value={current.active_rule.output_token_credits}
-            onChange={(e) =>
-              setForm({
-                ...current,
-                active_rule: {
-                  ...current.active_rule,
-                  output_token_credits: Number(e.target.value),
-                },
-              })
-            }
-          />
-          {message ? (
-            <p className="text-sm text-[var(--color-text-secondary)]">{message}</p>
-          ) : null}
-          <Button onClick={save} disabled={saving}>
-            Save configuration
-          </Button>
-        </Card>
-      )}
-    </div>
+        </div>
+        {FIELDS.map(([key, label]) => (
+          <Field key={key} label={label} type="number" step="any" min={0} value={value(key)} onChange={edit(key)} />
+        ))}
+      </div>
+      <p className="cp-small mb-5 mt-4">Changes count from the next request. Past use stays the same.</p>
+      {problem ? (
+        <p role="alert" className="cp-problem mb-5">
+          {problem}
+        </p>
+      ) : null}
+      <button type="submit" className="cp-btn" data-kind="blue" disabled={saving}>
+        {saving ? 'Saving…' : 'Save'}
+      </button>
+    </form>
   );
+}
+
+function pick(rule: Rule): Rule {
+  const { input_token_unit, input_token_credits, output_token_unit, output_token_credits } = rule;
+  return { input_token_unit, input_token_credits, output_token_unit, output_token_credits };
 }

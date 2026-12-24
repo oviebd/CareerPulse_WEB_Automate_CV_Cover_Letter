@@ -3,7 +3,7 @@ import { getVisibleSections } from '@/src/utils/cvDefaults';
 import type { CVData } from '@/src/types/cv.types';
 import type { DocxBlock, DocxTheme } from '../types';
 import { labeledLine, run, sectionHeading, subline } from '../primitives';
-import { buildSection, contactLine, linksRuns } from '../sections/builders';
+import { buildSection, contactLines, linksRuns } from '../sections/builders';
 import {
   buildAmberMainHeader,
   buildMainColumnHeader,
@@ -11,6 +11,7 @@ import {
 } from '../sections/header';
 import { buildPhotoParagraph } from '../photo';
 import { isPremiumTemplate } from '../utils';
+import { headingText, labelText } from '@/lib/cv-labels';
 
 /**
  * Single-column DOCX layout optimized for Google Docs import.
@@ -43,10 +44,7 @@ async function buildGoogleDocsHeader(
 ): Promise<DocxBlock[]> {
   if (theme.templateId === 'amber-strike') {
     const out = buildAmberMainHeader(cvData, theme);
-    const contact = contactLine(cvData);
-    if (contact) out.push(subline(theme, contact));
-    const linkChildren = linksRuns(theme, cvData, { color: theme.linkColor });
-    if (linkChildren.length) out.push(subline(theme, linkChildren));
+    for (const line of contactLines(theme, cvData)) out.push(subline(theme, line));
     return out;
   }
 
@@ -73,21 +71,22 @@ function buildEuropassGoogleDocsHeader(
     new Paragraph({
       spacing: { after: 120 },
       children: [
-        run(theme, name, { bold: true, size: 36, color: '003399' }),
+        ...run(theme, name, { bold: true, size: 36, color: '003399' }),
       ],
     })
   );
 
-  out.push(sectionHeading(theme, 'Personal information'));
+  out.push(sectionHeading(theme, headingText(cvData, 'info', 'Personal information')));
   const p = cvData.personal;
-  if (p.email) out.push(labeledLine(theme, 'Email', p.email));
-  if (p.phone) out.push(labeledLine(theme, 'Phone', p.phone));
-  if (p.location) out.push(labeledLine(theme, 'Location', p.location));
+  const label = (key: string, fallback: string) => labelText(cvData, `info-${key}`, fallback);
+  if (p.email) out.push(labeledLine(theme, label('email', 'Email'), p.email));
+  if (p.phone) out.push(labeledLine(theme, label('phone', 'Phone'), p.phone));
+  if (p.location) out.push(labeledLine(theme, label('location', 'Location'), p.location));
   if (cvData.postalAddress) {
-    out.push(labeledLine(theme, 'Address', cvData.postalAddress));
+    out.push(labeledLine(theme, label('address', 'Address'), cvData.postalAddress));
   }
-  if (p.dateOfBirth) out.push(labeledLine(theme, 'Date of birth', p.dateOfBirth));
-  if (p.nationality) out.push(labeledLine(theme, 'Nationality', p.nationality));
+  if (p.dateOfBirth) out.push(labeledLine(theme, label('birth', 'Date of birth'), p.dateOfBirth));
+  if (p.nationality) out.push(labeledLine(theme, label('nationality', 'Nationality'), p.nationality));
 
   const linkChildren = linksRuns(theme, cvData);
   if (linkChildren.length) out.push(subline(theme, linkChildren));

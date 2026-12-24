@@ -7,17 +7,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCvTemplates } from '@/hooks/useTemplates';
 import { usePreviewBlobUrl } from '@/hooks/usePreviewBlobUrl';
 import { DocumentPrintPreviewFrame } from '@/components/shared/DocumentPrintPreviewFrame';
-import { apiFetch } from '@/lib/api-fetch';
-import { Button } from '@/components/ui/button';
+import { PageLoading } from '@/components/app/PageLoading';
+import { BackLink, PageTitle } from '@/components/app/parts';
+import { ColourDots } from '@/components/shared/TemplateGallery';
 import { Card } from '@/components/ui/card';
-import { cn, formatDate } from '@/lib/utils';
 import { useRequirePremium } from '@/hooks/useRequirePremium';
 import { Modal } from '@/components/ui/modal';
 import { CVFormFields, type CVFormTab } from '@/components/cv/CVFormFields';
 import { Sidebar } from '@/components/cv/premium/Sidebar';
 import type { CVSectionVisibility } from '@/types';
 import { profileToUniversalCV } from '@/lib/cv-universal-bridge';
-import { Select } from '@/components/ui/select';
 import { useCVProfile, useCoreCVVersions } from '@/hooks/useCV';
 import { useJobSpecificCV } from '@/hooks/useJobSpecificCVs';
 import { useSubscription } from '@/hooks/useSubscription';
@@ -105,8 +104,6 @@ function draftFromJobSpecificCV(j: JobSpecificCV): CVProfile {
   } as CVProfile;
 }
 
-const SWATCHES = ['#2563EB', '#0d9488', '#7c3aed', '#dc2626', '#0f172a'];
-
 export default function CVTemplatePreviewPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -137,7 +134,6 @@ export default function CVTemplatePreviewPage() {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [exporting, setExporting] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
-  const [settingDefault, setSettingDefault] = useState(false);
   const [showUpdateCoreModal, setShowUpdateCoreModal] = useState(false);
   const [draftActive, setDraftActive] = useState(false);
 
@@ -249,10 +245,10 @@ export default function CVTemplatePreviewPage() {
         setSaveState('saved');
         await refetchJobCv();
         setTimeout(() => setSaveState('idle'), 2000);
-        toast('Saved to Job CV.', 'success');
+        toast('Saved.', 'success');
       } else {
         setSaveState('idle');
-        toast('Could not save job CV changes.', 'error');
+        toast('We couldn’t save that. Please try again.', 'error');
       }
       return;
     }
@@ -312,7 +308,7 @@ export default function CVTemplatePreviewPage() {
       setTimeout(() => setSaveState('idle'), 2000);
     } else {
       setSaveState('idle');
-      toast('Could not save changes.', 'error');
+      toast('We couldn’t save that. Please try again.', 'error');
     }
   }
 
@@ -379,30 +375,11 @@ export default function CVTemplatePreviewPage() {
       setSaveState('saved');
       void refetch();
       setTimeout(() => setSaveState('idle'), 2000);
-      toast('Core CV updated.', 'success');
+      toast('Your main CV is updated.', 'success');
     } else {
       setSaveState('idle');
-      toast('Could not update core CV.', 'error');
+      toast('We couldn’t update your main CV. Please try again.', 'error');
     }
-  }
-
-  async function setPreferredTemplate() {
-    if (!cv || !templateId) return;
-    if (!allowed) {
-      openGoPremium('template');
-      return;
-    }
-    if (draftActive) {
-      toast('Press Save first to persist your core CV.', 'error');
-      return;
-    }
-    setSettingDefault(true);
-    await apiFetch(`/api/cvs/${cv.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ preferred_template_id: templateId }),
-    });
-    setSettingDefault(false);
-    toast('Default template updated.', 'success');
   }
 
   async function performExport(format: ExportFormat = 'pdf') {
@@ -429,7 +406,7 @@ export default function CVTemplatePreviewPage() {
       if (result === 'upgrade_required') {
         openGoPremium(format === 'docx' ? 'docx' : 'export');
       } else if (result === 'error') {
-        toast('Export failed.', 'error');
+        toast('The download didn’t work. Please try again.', 'error');
       }
     } finally {
       setExporting(false);
@@ -458,180 +435,95 @@ export default function CVTemplatePreviewPage() {
 
   const isLoading = isJobMode ? jobCvLoading : cvLoading;
 
-  if (isLoading || templatesLoading) {
-    return (
-      <p className="text-sm text-[var(--color-muted)]">Loading…</p>
-    );
-  }
+  if (isLoading || templatesLoading) return <PageLoading />;
 
-  if (!isJobMode && !cv) {
+  if (isJobMode ? !jobCv : !cv) {
     return (
-      <div className="mx-auto max-w-lg space-y-4">
-        <h1 className="font-display text-2xl font-bold">CV preview</h1>
-        <p className="text-sm text-[var(--color-muted)]">
-          Create your CV profile first, then you can pick a template and edit here before exporting.
+      <div className="cp-empty">
+        <p className="cp-h2">{isJobMode ? 'We couldn’t find this CV.' : 'First, make a CV.'}</p>
+        <p className="cp-soft">
+          {isJobMode ? 'It may have been deleted.' : 'Then you can see it in any template.'}
         </p>
-        <Link
-          href="/cv/edit"
-          className={cn(
-            'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition',
-            'bg-[var(--color-primary)] px-4 py-2.5 text-sm text-white shadow-sm hover:bg-[var(--color-primary-hover)]'
-          )}
-        >
-          Create CV
-        </Link>
-        <div>
-          <Link
-            href="/cv/templates"
-            className="text-sm font-semibold text-[var(--color-secondary)] hover:bg-slate-100 rounded-lg px-3 py-1.5"
-          >
-            Back to templates
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (isJobMode && !jobCv) {
-    return (
-      <div className="mx-auto max-w-lg space-y-4">
-        <h1 className="font-display text-2xl font-bold">CV preview</h1>
-        <p className="text-sm text-[var(--color-muted)]">
-          Could not load the job-specific CV. It may have been archived or does not
-          belong to your account.
-        </p>
-        <Link
-          href="/cv/job-specific"
-          className="rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--color-primary-hover)]"
-        >
-          Back to Job CVs
+        <Link href={isJobMode ? '/documents' : '/cv/edit'} className="cp-btn" data-kind="blue">
+          {isJobMode ? 'Your documents' : 'Make a CV'}
         </Link>
       </div>
     );
   }
 
-  if (!draft) {
-    return <p className="text-sm text-[var(--color-muted)]">Loading profile…</p>;
-  }
+  if (!draft) return <PageLoading />;
 
   const ex = readCvExtra(draft);
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/cv/templates"
-              className="inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--color-secondary)] hover:bg-slate-100"
-            >
-              ← Templates
-            </Link>
-          </div>
-          <h1 className="font-display mt-2 text-2xl font-bold">
-            {templateMeta?.name ?? 'Template'} preview
-          </h1>
-          <p className="mt-1 text-sm text-[var(--color-muted)]">
-            Edit your details on the left; the preview updates as you type. Save when you are happy, then export PDF.
-          </p>
-          {!isJobMode ? (
-            <div className="mt-4 max-w-sm">
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-[var(--color-muted)]">
-                Core CV version
-              </p>
-              <Select
-                label={coreVersionsLoading ? 'Loading…' : 'Select saved core CV'}
-                value={selectedCoreCvId ?? ''}
-                disabled={
-                  draftActive || coreVersionsLoading || coreVersions.length === 0
-                }
-                options={coreVersions.map((v) => ({
-                  value: v.id,
-                  label: `${v.full_name ?? 'Core CV'} · ${formatDate(
-                    v.created_at
-                  )}`,
-                }))}
-                onChange={(e) => setSelectedCoreCvId(e.target.value)}
-              />
-              {draftActive ? (
-                <p className="mt-2 text-sm text-[var(--color-muted)]">
-                  You have an upload draft. Press <strong>Save</strong> to create a new version.
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!isJobMode ? (
-            <Button
-              variant="primary"
-              size="sm"
-              loading={saveState === 'saving'}
-              onClick={() => void save()}
-            >
-              Save
-            </Button>
-          ) : (
+    <div className="space-y-7">
+      <div>
+        <BackLink href={isJobMode ? `/cv/templates?job_cv_id=${encodeURIComponent(jobCvId ?? '')}` : '/cv/templates'}>
+          Templates
+        </BackLink>
+        <PageTitle
+          size="small"
+          soft="Your CV in this template."
+          actions={
             <>
-              <Button
-                variant="primary"
-                size="sm"
-                loading={saveState === 'saving'}
+              <button
+                type="button"
+                className="cp-btn"
+                data-kind="blue"
+                disabled={saveState === 'saving'}
                 onClick={() => void save()}
               >
-                Save as Job CV
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={saveState === 'saving'}
-                onClick={() => setShowUpdateCoreModal(true)}
-              >
-                Update Core Profile
-              </Button>
+                {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : 'Save'}
+              </button>
+              <ExportMenu
+                busyFormat={exportingFormat}
+                disabled={exporting}
+                canExport={canAccessFeature(tier, 'pdfExport')}
+                canDocx={canAccessFeature(tier, 'docxExport')}
+                onExport={(format) => exportPdf(format)}
+              />
+              {isJobMode ? (
+                <button type="button" className="cp-btn" data-kind="plain" onClick={() => setShowUpdateCoreModal(true)}>
+                  Use for my main CV too
+                </button>
+              ) : null}
             </>
-          )}
-
-          <span className="text-xs text-[var(--color-muted)]">
-            {saveState === 'saved' ? '✓ Saved' : ''}
-          </span>
-          <ExportMenu
-            busyFormat={exportingFormat}
-            disabled={!draft || !templateId}
-            canExport={canAccessFeature(tier, 'pdfExport')}
-            canDocx={canAccessFeature(tier, 'docxExport')}
-            onExport={(format) => exportPdf(format)}
-          />
-          <Button
-            variant="primary"
-            size="sm"
-            loading={exporting}
-            disabled={!draft || !templateId}
-            onClick={() => exportPdf('pdf')}
-          >
-            Export PDF
-          </Button>
-        </div>
+          }
+        >
+          {templateMeta?.name ?? 'Template'}.
+        </PageTitle>
       </div>
 
       {!allowed ? (
-        <p className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-faint)] px-3 py-2 text-sm text-[var(--color-muted)]">
-          You can preview this premium layout here. Export and set as default require Premium.
+        <p className="cp-panel !rounded-3xl !px-6 !py-4" data-tone="azure">
+          You can look at this template for free. Downloading it needs Premium.
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <span className="text-sm text-[var(--color-muted)]">Accent:</span>
-        {SWATCHES.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className="h-8 w-8 rounded-full border-2 border-white shadow ring-2 ring-transparent ring-offset-2"
-            style={{ background: c }}
-            onClick={() => setAccent(c)}
-          />
-        ))}
+      <div className="flex flex-wrap items-end gap-x-9 gap-y-5">
+        {!isJobMode && coreVersions.length > 1 ? (
+          <label className="w-full max-w-[320px]">
+            <span className="cp-label">CV</span>
+            <select
+              className="cp-field"
+              value={selectedCoreCvId ?? ''}
+              disabled={draftActive}
+              onChange={(e) => setSelectedCoreCvId(e.target.value)}
+            >
+              {coreVersions.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name || v.full_name || 'My CV'}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <div>
+          <span className="cp-label">Colour</span>
+          <ColourDots value={accent} onChange={setAccent} />
+        </div>
       </div>
+      {draftActive && !isJobMode ? <p className="cp-soft">Your uploaded CV isn’t saved yet. Press Save to keep it.</p> : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,480px)]">
         <div className="grid min-w-0 gap-4 xl:grid-cols-[260px_1fr]">
@@ -745,16 +637,13 @@ export default function CVTemplatePreviewPage() {
           </Card>
         </div>
 
-        <div className="lg:sticky lg:top-4 lg:self-start">
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-[var(--color-muted)]">
-            Live preview (A4)
-          </p>
-          <div className="max-h-[80vh] overflow-y-auto overflow-x-hidden rounded-lg border border-[var(--color-border)] bg-slate-100 shadow-inner">
+        <div className="lg:sticky lg:top-20 lg:self-start">
+          <div className="max-h-[80vh] overflow-y-auto overflow-x-hidden rounded-3xl bg-[var(--cp-ground)] p-3">
             {previewUrl || previewBusy ? (
               <DocumentPrintPreviewFrame src={previewUrl} title="CV preview" isLoading={previewBusy} />
             ) : (
               <div className="flex min-h-[320px] items-center justify-center p-4 text-center text-sm text-[var(--color-muted)]">
-                Could not render preview.
+                We couldn’t draw the page. Change something to try again.
               </div>
             )}
           </div>
@@ -764,36 +653,26 @@ export default function CVTemplatePreviewPage() {
         <Modal
           isOpen={showUpdateCoreModal}
           onClose={() => setShowUpdateCoreModal(false)}
-          title="Update your core CV?"
+          title="Replace your main CV?"
         >
-          <p className="text-sm text-[var(--color-secondary)]">
-            This will overwrite your main CV profile with the tailored version.
-            Your original information will be replaced.
+          <p className="cp-soft">
+            Your main CV will get the text of this one. What’s in your main CV now is lost.
           </p>
-          <p className="mt-2 text-sm text-[var(--color-muted)]">
-            Consider saving as a Job CV instead to keep your original CV intact.
-          </p>
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setShowUpdateCoreModal(false);
-                void save();
-              }}
-              loading={saveState === 'saving'}
-            >
-              Save as Job CV instead
-            </Button>
-            <Button
-              variant="danger"
+          <div className="mt-6 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="cp-btn"
+              data-kind="danger"
               onClick={() => {
                 setShowUpdateCoreModal(false);
                 void updateCoreFromDraft();
               }}
-              loading={saveState === 'saving'}
             >
-              Yes, Update Core Profile
-            </Button>
+              Replace it
+            </button>
+            <button type="button" className="cp-btn" onClick={() => setShowUpdateCoreModal(false)}>
+              Keep both
+            </button>
           </div>
         </Modal>
       ) : null}

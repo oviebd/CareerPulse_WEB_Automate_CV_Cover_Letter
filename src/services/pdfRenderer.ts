@@ -2,9 +2,12 @@ import { existsSync, readFileSync } from 'fs';
 import path from 'path';
 import puppeteer, { type Browser, type LaunchOptions } from 'puppeteer';
 import type { CVData } from '@/src/types/cv.types';
-import { withCleanBullets } from '@/lib/cv-bullets';
+import { withBulletSources, withCleanBullets } from '@/lib/cv-bullets';
+import { withHints } from '@/lib/cv-new-entry';
+import { pageLayoutCss, resolvePageLayout, withoutHiddenContacts } from '@/lib/cv-page-layout';
 import { applyCvSectionVisibility } from '@/lib/cv-section-visibility';
-import { TEMPLATE_CONFIGS } from '@/src/config/templateConfig';
+import { fontsInText, withStyledText } from '@/lib/cv-text-format';
+import { CV_TEXT_FONTS, TEMPLATE_CONFIGS } from '@/src/config/templateConfig';
 import { normalizeTemplateId } from '@/src/utils/cvDefaults';
 import type { TemplateId } from '@/src/types/cv.types';
 import { TIGHTEN_STEPS, withPreviewPages } from '@/src/services/previewPages';
@@ -79,12 +82,41 @@ function readUtf8(p: string): string {
   return readFileSync(p, 'utf-8');
 }
 
+export interface RenderHtmlOptions {
+  /** Marks the text that can be edited in the live preview. Never use it for a PDF. */
+  editable?: boolean;
+  /** Entry that was just added on the page; its blank fields say what to type. */
+  draft?: string;
+  /** One long page that fits a phone, for editing there. The PDF keeps its own layout. */
+  phone?: boolean;
+}
+
+/** Everything below each other, in reading order, at the width of the phone. */
+const PHONE_CSS = `
+html, body { background: #fff; }
+body { max-width: none; }
+.cv-page .cv-two-col { display: flex; flex-direction: column; margin-top: 0; }
+.cv-page.cv-page .cv-two-col > :is(.cv-main, .cv-sidebar),
+.cv-page :is(.cv-flow, .cv-main, .cv-sidebar) { padding: 20px; margin-top: 0; }
+.cv-page :is(.violet-banner, .eu-header) { padding: 24px 20px; }
+.tpl-creative .cv-header { padding: 24px 20px; }
+.cv-page :is(.ref-grid, .skill-list) { grid-template-columns: minmax(0, 1fr); }
+.cv-page .eu-timeline-row { display: block; }
+.cv-page .eu-info-table .eu-info-label { width: 30%; }
+.cv-page .eu-cefr-table { table-layout: fixed; font-size: 7.5pt; }
+.cv-page .eu-cefr-table :is(th, td) { padding: 3pt 2pt; }`;
+
 /**
  * Build printable HTML: inject CV JSON, template config, shared renderer, and CSS.
  */
-export function renderUnifiedHtml(cvData: CVData): string {
-  const data = withCleanBullets(applyCvSectionVisibility(cvData, cvData.sectionVisibility));
-  const tid = normalizeTemplateId(data.meta.templateId) as TemplateId;
+export function renderUnifiedHtml(cvData: CVData, options: RenderHtmlOptions = {}): string {
+  const editable = Boolean(options.editable);
+  let visible = withoutHiddenContacts(applyCvSectionVisibility(cvData, cvData.sectionVisibility));
+  if (editable) visible = withHints(visible, options.draft);
+  const styled = withStyledText(visible);
+  const clean = withCleanBullets(styled);
+  const tid = normalizeTemplateId(clean.meta.templateId) as TemplateId;
+  const data = editable ? withBulletSources(clean, styled) : clean;
   const dir = templateDir(tid);
   const indexPath = path.join(dir, 'index.html');
   const stylePath = path.join(dir, 'style.css');
@@ -108,7 +140,10 @@ export function renderUnifiedHtml(cvData: CVData): string {
   const baseCss = existsSync(sharedBase) ? readUtf8(sharedBase) : '';
   const sectionsJs = readUtf8(sharedJs);
 
-  const cfg = { ...TEMPLATE_CONFIGS[tid] };
+  const cfg = {
+    ...TEMPLATE_CONFIGS[tid],
+    page: visible.pageLayout ? resolvePageLayout(visible, tid) : undefined,
+  };
   cfg.showSkillBars =
     Boolean(data.showSkillProficiency) &&
     (cfg.showSkillBars || cfg.showsSkillRatingInCv);
@@ -117,7 +152,9 @@ export function renderUnifiedHtml(cvData: CVData): string {
   const picked = (data.meta.fontFamily || '').trim();
   const userFont =
     picked !== DEFAULT_FONT_FAMILY && hasTemplateFont(picked) ? picked : null;
-  html = linkTemplateFonts(html, userFont ? [userFont] : []);
+  // While editing, any font can be picked without loading the page again.
+  const textFonts = editable ? CV_TEXT_FONTS : fontsInText(visible);
+  html = linkTemplateFonts(html, [...(userFont ? [userFont] : []), ...textFonts]);
 
   const pageSize = data.meta.pageSize === 'Letter' ? 'Letter' : 'A4';
   // Zero margin: the templates supply it as padding — see "Page model" in base.css.
@@ -125,12 +162,16 @@ export function renderUnifiedHtml(cvData: CVData): string {
   const fontRule = userFont
     ? `:root { --cv-font: '${userFont}', system-ui, sans-serif; }`
     : '';
-  const inlineCss = `<style>\n${pageRule}\n${fontRule}\n${baseCss}\n${styleCss}\n</style>`;
+  const inlineCss = `<style>\n${pageRule}\n${fontRule}\n${baseCss}\n${styleCss}\n${pageLayoutCss(visible, tid)}${options.phone ? PHONE_CSS : ''}\n</style>`;
   html = html.replace('</head>', () => `${inlineCss}\n</head>`);
 
   const boot = `
 <script>window.__CV_DATA__=${safeScriptJson(data)};</script>
-<script>window.__TEMPLATE_CONFIG__=${safeScriptJson(cfg)};</script>
+<script>window.__TEMPLATE_CONFIG__=${safeScriptJson(cfg)};</script>${
+    editable
+      ? `\n<script>window.__CV_EDIT__=true;window.__CV_DRAFT__=${safeScriptJson(options.draft ?? '')};</script>`
+      : ''
+  }
 <script>\n${sectionsJs}\n</script>
 `;
   html = html.replace('</body>', () => `${boot}\n</body>`);
@@ -207,8 +248,8 @@ function pageFooterName(cvData: CVData): string | undefined {
 }
 
 /** On-screen preview split into the same pages as `generateCVPdf`. */
-export function renderPagedPreviewHtml(cvData: CVData): string {
-  return withPreviewPages(renderUnifiedHtml(cvData), {
+export function renderPagedPreviewHtml(cvData: CVData, options: RenderHtmlOptions = {}): string {
+  return withPreviewPages(renderUnifiedHtml(cvData, options), {
     pageSize: cvData.meta.pageSize,
     footerName: pageFooterName(cvData),
     fitPages: cvData.meta.fitPages,

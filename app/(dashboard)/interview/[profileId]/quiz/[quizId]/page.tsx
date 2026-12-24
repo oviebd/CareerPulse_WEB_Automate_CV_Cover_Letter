@@ -1,212 +1,194 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Trophy } from 'lucide-react';
-import { PageHeader } from '@/components/shared/PageHeader';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { Skeleton } from '@/components/ui/skeleton';
-import { QuizQuestionField } from '@/components/interview/QuizQuestionField';
-import { apiFetch } from '@/lib/api-fetch';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useGenerateQuiz, useQuizAttempt, useSaveQuizDraft } from '@/hooks/useInterview';
-import { parsePrepTopicParam, prepDashboardHref, quizHref, quizReviewHref, topicIdForApi } from '@/lib/interview/prep-topic-query';
+import { Tick } from '@/components/app/parts';
+import { FullScreen } from '@/components/interview/FullScreen';
+import { useQuizAttempt, useSaveQuizDraft } from '@/hooks/useInterview';
+import { apiFetch } from '@/lib/api-fetch';
+import { parsePrepTopicParam, prepDashboardHref, quizReviewHref } from '@/lib/interview/prep-topic-query';
 
-type SubmitResult = {
-  score?: number;
-  attempt?: { id?: string };
-};
+interface Question {
+  id: string;
+  question_type: string;
+  question_text: string;
+  options_json?: string[] | null;
+}
+
+const MANY = '|||';
+
+function optionsOf(q: Question): [string, string][] {
+  if (q.question_type === 'true_false') {
+    return [
+      ['true', 'True'],
+      ['false', 'False'],
+    ];
+  }
+  return (Array.isArray(q.options_json) ? q.options_json : []).map((o) => [o, o]);
+}
 
 export default function InterviewQuizPage() {
-  const params = useParams();
+  const { profileId, quizId } = useParams<{ profileId: string; quizId: string }>();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const profileId = typeof params.profileId === 'string' ? params.profileId : '';
-  const quizId = typeof params.quizId === 'string' ? params.quizId : '';
-  const topicFilter = parsePrepTopicParam(searchParams.get('topic'));
+  const topic = parsePrepTopicParam(useSearchParams().get('topic'));
+  const back = prepDashboardHref(profileId, 'test', topic);
 
-  const { data, isLoading } = useQuery({
+  const quiz = useQuery({
     queryKey: ['interview-quiz', quizId],
-    queryFn: () =>
-      apiFetch<{
-        quiz: { title?: string };
-        questions: Array<{
-          id: string;
-          question_type: string;
-          question_text: string;
-          options_json?: string[] | null;
-        }>;
-      }>(`/api/interview/quizzes/${quizId}`),
-    enabled: Boolean(quizId),
+    queryFn: () => apiFetch<{ quiz: { title?: string }; questions: Question[] }>(`/api/interview/quizzes/${quizId}`),
   });
-
-  const { data: attemptData } = useQuizAttempt(quizId);
-  const saveDraft = useSaveQuizDraft(quizId);
-  const generateQuiz = useGenerateQuiz();
+  const attempt = useQuizAttempt(quizId);
+  const { mutate: saveDraft } = useSaveQuizDraft(quizId);
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [step, setStep] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<SubmitResult | null>(null);
-  const hydrated = useRef(false);
+  const [phase, setPhase] = useState<'open' | 'marking' | 'failed'>('open');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loaded = useRef(false);
 
+  // Carry on where they left off.
+  const saved = attempt.data?.attempt?.answers_json;
   useEffect(() => {
-    if (hydrated.current || !attemptData?.attempt?.answers_json) return;
-    const payload = attemptData.attempt.answers_json as {
-      answers?: Record<string, string>;
-      current_step?: number;
-    };
-    if (payload.answers) setAnswers(payload.answers);
-    if (typeof payload.current_step === 'number') setStep(payload.current_step);
-    hydrated.current = true;
-  }, [attemptData]);
+    if (loaded.current || !attempt.data) return;
+    loaded.current = true;
+    if (saved?.answers) setAnswers(saved.answers);
+    if (typeof saved?.current_step === 'number') setStep(saved.current_step);
+  }, [attempt.data, saved]);
 
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    []
+  );
 
-  function persistDraft(nextAnswers: Record<string, string>, nextStep: number) {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      void saveDraft.mutateAsync({ answers: nextAnswers, current_step: nextStep }).catch(() => undefined);
-    }, 600);
-  }
-
-  function updateAnswer(questionId: string, value: string) {
-    setAnswers((prev) => {
-      const next = { ...prev, [questionId]: value };
-      persistDraft(next, step);
-      return next;
-    });
-  }
-
-  function goToStep(next: number) {
-    setStep(next);
-    persistDraft(answers, next);
-  }
-
-  async function handleSubmitAll() {
-    setSubmitting(true);
-    try {
-      const payload = (data?.questions ?? []).map((q) => ({
-        question_id: q.id,
-        answer: answers[q.id] ?? '',
-      }));
-      const res = await apiFetch<SubmitResult>(`/api/interview/quizzes/${quizId}/submit`, {
-        method: 'POST',
-        body: JSON.stringify({ answers: payload }),
-      });
-      setResult(res);
-      void queryClient.invalidateQueries({ queryKey: ['interview-profile', profileId] });
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleNewQuiz() {
-    const next = await generateQuiz.mutateAsync({
-      profile_id: profileId,
-      topic_id: topicIdForApi(topicFilter),
-    });
-    router.push(quizHref(profileId, next.quiz.id, topicFilter));
-  }
-
-  if (isLoading || !data) {
-    return <Skeleton className="mx-auto h-64 max-w-2xl rounded-xl" />;
-  }
-
-  const questions = data.questions;
-  const current = questions[step];
-  const progressPct = questions.length > 0 ? Math.round(((step + 1) / questions.length) * 100) : 0;
-
-  if (result) {
-    const attemptId = result.attempt?.id;
-    const score = result.score ?? 0;
+  if (quiz.isError || (quiz.data && quiz.data.questions.length === 0)) {
     return (
-      <div className="mx-auto max-w-2xl space-y-6">
-        <Card className="space-y-4 py-8 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-accent-gold)]/15 text-[var(--color-accent-gold)]">
-            <Trophy className="h-7 w-7" />
-          </div>
-          <div>
-            <p className="text-sm text-[var(--color-muted)]">Quiz complete</p>
-            <p className="font-display text-5xl font-bold text-[var(--color-primary)]">
-              {score}%
-            </p>
-          </div>
-          <Progress value={score} className="mx-auto max-w-xs" />
-          <div className="flex flex-wrap justify-center gap-2 pt-2">
-            {attemptId ? (
-              <Link href={quizReviewHref(profileId, quizId, attemptId, topicFilter)}>
-                <Button variant="secondary">View result</Button>
-              </Link>
-            ) : null}
-            <Button variant="primary" loading={generateQuiz.isPending} onClick={() => void handleNewQuiz()}>
-              Take another quiz
-            </Button>
-            <Link href={prepDashboardHref(profileId, 'quiz', topicFilter)}>
-              <Button variant="ghost">Back to dashboard</Button>
-            </Link>
-          </div>
-        </Card>
+      <div className="cp-empty">
+        <p className="cp-h2">We couldn’t load this quiz.</p>
+        <Link href={back} className="cp-btn" data-kind="blue">
+          Back to practice
+        </Link>
       </div>
     );
   }
+  if (!quiz.data || attempt.isLoading) {
+    return <div className="cp-wait h-96" role="status" aria-label="Loading" />;
+  }
+
+  const { questions } = quiz.data;
+  const at = Math.min(step, questions.length - 1);
+  const question = questions[at];
+  const options = optionsOf(question);
+  const many = question.question_type === 'multiple_select';
+  const answer = answers[question.id] ?? '';
+  const picked = many ? answer.split(MANY).filter(Boolean) : [answer];
+  const last = at === questions.length - 1;
+
+  function keep(nextAnswers: Record<string, string>, nextStep: number) {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => saveDraft({ answers: nextAnswers, current_step: nextStep }), 600);
+  }
+
+  function pick(value: string) {
+    const nextValue = many
+      ? (picked.includes(value) ? picked.filter((p) => p !== value) : [...picked, value]).join(MANY)
+      : value;
+    const next = { ...answers, [question.id]: nextValue };
+    setAnswers(next);
+    keep(next, at);
+  }
+
+  function goTo(next: number) {
+    setStep(next);
+    keep(answers, next);
+    heading.current?.focus();
+  }
+
+  async function finish() {
+    if (timer.current) clearTimeout(timer.current);
+    setPhase('marking');
+    try {
+      const { attempt: made } = await apiFetch<{ attempt?: { id?: string } }>(`/api/interview/quizzes/${quizId}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({ answers: questions.map((q) => ({ question_id: q.id, answer: answers[q.id] ?? '' })) }),
+      });
+      void queryClient.invalidateQueries({ queryKey: ['interview-profile', profileId] });
+      void queryClient.invalidateQueries({ queryKey: ['interview-profiles'] });
+      queryClient.removeQueries({ queryKey: ['interview-quiz-attempt', quizId] });
+      router.replace(made?.id ? quizReviewHref(profileId, quizId, made.id, topic) : back);
+    } catch {
+      setPhase('failed');
+    }
+  }
+
+  function leave() {
+    // Don't lose the answer from the last half second.
+    if (timer.current) clearTimeout(timer.current);
+    saveDraft(
+      { answers, current_step: at },
+      { onSettled: () => queryClient.removeQueries({ queryKey: ['interview-quiz-attempt', quizId] }) }
+    );
+    void queryClient.invalidateQueries({ queryKey: ['interview-profile', profileId] });
+    router.push(back);
+  }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <Link
-        href={prepDashboardHref(profileId, 'quiz', topicFilter)}
-        className="inline-flex items-center gap-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-primary)]"
-      >
-        <ArrowLeft className="h-4 w-4" /> Quiz
-      </Link>
-
-      <PageHeader
-        title={data.quiz.title ?? 'Quiz'}
-        subtitle={`Question ${step + 1} of ${questions.length}`}
-      />
-
-      <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs text-[var(--color-muted)]">
-          <span>Progress</span>
-          <span>{progressPct}%</span>
-        </div>
-        <Progress value={progressPct} className="h-2" />
+    <FullScreen
+      closeLabel="Close the quiz"
+      onClose={leave}
+      progress={((at + (answer ? 1 : 0)) / questions.length) * 100}
+      aside={
+        <p>
+          {at + 1} of {questions.length}
+        </p>
+      }
+    >
+      <h1 ref={heading} tabIndex={-1} id="quiz-question">
+        {question.question_text}
+      </h1>
+      {many ? <p className="cp-soft mt-3">Pick all that apply.</p> : null}
+      <div className="prep-options" role={many ? 'group' : 'radiogroup'} aria-labelledby="quiz-question">
+        {options.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role={many ? 'checkbox' : 'radio'}
+            aria-checked={picked.includes(value)}
+            disabled={phase === 'marking'}
+            onClick={() => pick(value)}
+          >
+            {label}
+            {picked.includes(value) ? <Tick /> : null}
+          </button>
+        ))}
+        {options.length === 0 ? <p className="cp-soft text-center">This question can’t be shown. You can skip it.</p> : null}
       </div>
-
-      {current ? (
-        <Card className="space-y-4">
-          <Badge variant="info" className="capitalize">
-            {current.question_type.replace(/_/g, ' ')}
-          </Badge>
-          <p className="text-base font-medium leading-relaxed text-[var(--color-text-primary)]">
-            {current.question_text}
-          </p>
-          <QuizQuestionField
-            question={current}
-            value={answers[current.id] ?? ''}
-            onChange={(v) => updateAnswer(current.id, v)}
-          />
-          <div className="flex justify-between border-t border-[var(--color-border)] pt-4">
-            <Button variant="ghost" size="sm" disabled={step === 0} onClick={() => goToStep(step - 1)}>
-              Previous
-            </Button>
-            {step < questions.length - 1 ? (
-              <Button variant="primary" size="sm" onClick={() => goToStep(step + 1)}>
-                Next
-              </Button>
-            ) : (
-              <Button variant="primary" size="sm" loading={submitting} onClick={() => void handleSubmitAll()}>
-                Submit quiz
-              </Button>
-            )}
-          </div>
-        </Card>
+      {phase === 'failed' ? (
+        <p role="alert" className="cp-problem mt-6">
+          We couldn’t mark your quiz. Your answers are saved, so please try again.
+        </p>
       ) : null}
-    </div>
+      <div className="app-actions mt-8 justify-center">
+        {at > 0 ? (
+          <button type="button" className="cp-btn" disabled={phase === 'marking'} onClick={() => goTo(at - 1)}>
+            Back
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="cp-btn"
+          data-kind={answer || last ? 'blue' : undefined}
+          disabled={phase === 'marking'}
+          onClick={() => (last ? void finish() : goTo(at + 1))}
+        >
+          {phase === 'marking' ? 'Marking your quiz…' : last ? 'See my score' : answer ? 'Next' : 'Skip'}
+        </button>
+      </div>
+    </FullScreen>
   );
 }

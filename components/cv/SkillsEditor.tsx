@@ -202,7 +202,7 @@ export function SkillsEditor({
             ref={(el) => {
               blockRefs.current[cat.id] = el;
             }}
-            className="relative mb-4 rounded-lg border border-gray-200 bg-white p-4"
+            className="relative mb-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
           >
             <div className="mb-2 flex items-start justify-between gap-2">
               <input
@@ -214,8 +214,8 @@ export function SkillsEditor({
                 aria-label="Skill category name"
                 placeholder="Category name (e.g. Tools, Languages, Frameworks)"
                 className={cn(
-                  'w-full border-0 border-b border-transparent bg-transparent font-semibold text-base text-gray-900',
-                  'focus:border-gray-400 focus:outline-none',
+                  'w-full border-0 border-b border-transparent bg-transparent px-2 font-semibold text-base text-[var(--color-text-primary)]',
+                  'focus:border-[var(--color-primary-400)] focus:outline-none',
                   charCount >= 60 && 'border-red-400'
                 )}
                 value={displayCategory}
@@ -236,7 +236,7 @@ export function SkillsEditor({
                   <span
                     className={cn(
                       'text-xs',
-                      charCount >= 60 ? 'font-medium text-red-600' : 'text-[var(--color-muted)]'
+                      charCount >= 60 ? 'font-medium text-[var(--color-danger)]' : 'text-[var(--color-muted)]'
                     )}
                   >
                     {charCount}/60
@@ -245,7 +245,7 @@ export function SkillsEditor({
                 {cat.items.length > 0 ? (
                   <button
                     type="button"
-                    className="rounded px-1.5 py-1 text-xs font-medium text-gray-600 hover:bg-black/[0.04] hover:text-red-600"
+                    className="rounded px-1.5 py-1 text-xs font-medium text-[var(--color-muted)] hover:bg-[var(--color-hover-surface)] hover:text-[var(--color-danger)]"
                     aria-label={`Clear all skills in ${catLabel}`}
                     onClick={() => tryClearCategory(cat)}
                   >
@@ -254,7 +254,7 @@ export function SkillsEditor({
                 ) : null}
                 <button
                   type="button"
-                  className="rounded p-1 text-[var(--color-muted)] hover:bg-black/[0.04] hover:text-red-600"
+                  className="rounded p-1 text-[var(--color-muted)] hover:bg-[var(--color-hover-surface)] hover:text-[var(--color-danger)]"
                   aria-label={`Remove category ${catLabel}`}
                   onClick={() => tryDeleteCategory(cat)}
                 >
@@ -264,7 +264,7 @@ export function SkillsEditor({
             </div>
 
             {confirmClearId === cat.id ? (
-              <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <div className="cp-problem mb-3">
                 Clear all {cat.items.length} skill
                 {cat.items.length === 1 ? '' : 's'} in &apos;{catLabel}&apos;?{' '}
                 <button
@@ -276,7 +276,7 @@ export function SkillsEditor({
                 </button>{' '}
                 <button
                   type="button"
-                  className="font-semibold text-red-700 underline"
+                  className="font-semibold underline"
                   onClick={() => clearCategoryItems(cat.id)}
                 >
                   Clear
@@ -285,7 +285,7 @@ export function SkillsEditor({
             ) : null}
 
             {confirmDeleteId === cat.id ? (
-              <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <div className="cp-problem mb-3">
                 Remove &apos;{catLabel}&apos; and its {cat.items.length} skill
                 {cat.items.length === 1 ? '' : 's'}?{' '}
                 <button
@@ -297,7 +297,7 @@ export function SkillsEditor({
                 </button>{' '}
                 <button
                   type="button"
-                  className="font-semibold text-red-700 underline"
+                  className="font-semibold underline"
                   onClick={() => removeCategory(cat.id)}
                 >
                   Remove
@@ -305,30 +305,30 @@ export function SkillsEditor({
               </div>
             ) : null}
 
-            <div className="mb-3 flex min-h-[24px] flex-wrap gap-x-1 gap-y-1 text-sm text-gray-700">
+            <div className="mb-3 flex min-h-[24px] flex-wrap gap-1.5 text-sm text-[var(--color-text-primary)]">
               {cat.items.length === 0 ? (
-                <span className="italic text-gray-400">No skills added yet</span>
+                <span className="italic text-[var(--color-muted)]">No skills added yet</span>
               ) : showRatingControls ? (
                 <ul className="w-full space-y-2">
                   {cat.items.map((it) => (
                     <li
                       key={it.id}
-                      className="flex flex-wrap items-center gap-2 rounded-md border border-gray-100 bg-gray-50 px-2 py-1.5"
+                      className="flex flex-wrap items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-1.5"
                     >
                       <span
-                        className="min-w-0 flex-1 truncate font-medium text-gray-900"
+                        className="min-w-0 flex-1 truncate font-medium text-[var(--color-text-primary)]"
                         title={it.name}
                       >
                         {it.name}
                       </span>
-                      <span className="shrink-0 text-xs font-semibold text-gray-600">
+                      <span className="shrink-0 text-xs font-semibold text-[var(--color-muted)]">
                         {it.rating} · {SKILL_RATING_LABEL[it.rating]}
                       </span>
                       <button
                         type="button"
                         disabled={it.rating <= 1}
                         aria-label={`Decrease rating for ${it.name}`}
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gray-300 text-xs font-bold text-gray-900 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-primary)] hover:bg-[var(--color-hover-surface)] disabled:cursor-not-allowed disabled:opacity-40"
                         onClick={() =>
                           updateSkillRating(
                             cat.id,
@@ -343,7 +343,7 @@ export function SkillsEditor({
                         type="button"
                         disabled={it.rating >= 5}
                         aria-label={`Increase rating for ${it.name}`}
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gray-300 text-xs font-bold text-gray-900 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] text-xs font-bold text-[var(--color-text-primary)] hover:bg-[var(--color-hover-surface)] disabled:cursor-not-allowed disabled:opacity-40"
                         onClick={() =>
                           updateSkillRating(
                             cat.id,
@@ -356,7 +356,7 @@ export function SkillsEditor({
                       </button>
                       <button
                         type="button"
-                        className="shrink-0 cursor-pointer text-[14px] leading-none text-gray-400 hover:text-red-500"
+                        className="shrink-0 cursor-pointer text-[14px] leading-none text-[var(--color-muted)] hover:text-[var(--color-danger)]"
                         aria-label={`Remove ${it.name} from ${catLabel}`}
                         onClick={() =>
                           updateCategory(cat.id, {
@@ -370,15 +370,14 @@ export function SkillsEditor({
                   ))}
                 </ul>
               ) : (
-                cat.items.map((it, ii) => (
-                  <span key={it.id} className="inline-flex max-w-full min-w-0 items-center gap-0.5">
-                    {ii > 0 ? <span className="text-gray-500">,</span> : null}
+                cat.items.map((it) => (
+                  <span key={it.id} className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-[var(--color-input-bg)] pl-3">
                     <span className="max-w-[min(100%,280px)] truncate" title={it.name}>
                       {it.name}
                     </span>
                     <button
                       type="button"
-                      className="shrink-0 cursor-pointer text-[14px] leading-none text-gray-400 hover:text-red-500"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base leading-none text-[var(--color-muted)] hover:text-[var(--color-danger)]"
                       aria-label={`Remove ${it.name} from ${catLabel}`}
                       onClick={() =>
                         updateCategory(cat.id, {
@@ -394,7 +393,7 @@ export function SkillsEditor({
             </div>
 
             {dup ? (
-              <p className="mb-2 text-sm text-red-600" role="alert">
+              <p className="mb-2 text-sm text-[var(--color-danger)]" role="alert">
                 {dup}
               </p>
             ) : null}
@@ -406,7 +405,7 @@ export function SkillsEditor({
                     type="button"
                     disabled={st.rating <= 1}
                     aria-label="Decrease rating"
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gray-300 text-sm font-bold text-gray-900 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] text-sm font-bold text-[var(--color-text-primary)] hover:bg-[var(--color-hover-surface)] disabled:cursor-not-allowed disabled:opacity-40"
                     onClick={() =>
                       setInputSlice(cat.id, {
                         rating: Math.max(1, st.rating - 1) as SkillRating,
@@ -416,7 +415,7 @@ export function SkillsEditor({
                     −
                   </button>
                   <div
-                    className="min-w-[80px] text-center text-xs font-semibold text-gray-600"
+                    className="min-w-[80px] text-center text-xs font-semibold text-[var(--color-muted)]"
                     aria-live="polite"
                   >
                     {st.rating} · {SKILL_RATING_LABEL[st.rating]}
@@ -430,7 +429,7 @@ export function SkillsEditor({
                 type="text"
                 maxLength={80}
                 placeholder="Add skill..."
-                className="min-w-[120px] flex-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-400)]"
+                className="min-w-[120px] flex-1 rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-muted)] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-400)]"
                 value={st.inputValue}
                 onChange={(e) => {
                   setDupError((d) => ({ ...d, [cat.id]: undefined }));
@@ -448,7 +447,7 @@ export function SkillsEditor({
                   type="button"
                   disabled={st.rating >= 5}
                   aria-label="Increase rating"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gray-300 text-sm font-bold text-gray-900 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] text-sm font-bold text-[var(--color-text-primary)] hover:bg-[var(--color-hover-surface)] disabled:cursor-not-allowed disabled:opacity-40"
                   onClick={() =>
                     setInputSlice(cat.id, {
                       rating: Math.min(5, st.rating + 1) as SkillRating,

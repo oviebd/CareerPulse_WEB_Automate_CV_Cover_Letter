@@ -53,6 +53,12 @@ type PostBody = {
   template_id?: string;
   accent_color?: string;
   cv?: Record<string, unknown>;
+  /** Mark the text so the editor can make it clickable. */
+  editable?: boolean;
+  /** Path of an entry that was just added on the page, e.g. "experience.2". */
+  draft?: string;
+  /** One long page that fits a phone, instead of A4 pages. */
+  phone?: boolean;
 };
 
 export async function POST(request: Request) {
@@ -83,7 +89,12 @@ export async function POST(request: Request) {
       watermark: false,
     });
     cvData.meta.templateId = tid;
-    const html = renderPagedPreviewHtml(cvData);
+    const phone = body.phone === true;
+    const html = (phone ? renderUnifiedHtml : renderPagedPreviewHtml)(cvData, {
+      editable: body.editable === true,
+      draft: typeof body.draft === 'string' ? body.draft : undefined,
+      phone,
+    });
     return new NextResponse(html, {
       status: 200,
       headers: {

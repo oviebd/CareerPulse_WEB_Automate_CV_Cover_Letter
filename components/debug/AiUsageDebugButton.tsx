@@ -1,17 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Activity } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAiUsage, type AiUsageRecentRow } from '@/hooks/useAiUsage';
 import { formatCredits } from '@/lib/credits/calculator';
-import { cn } from '@/lib/utils';
-
-type Props = {
-  collapsed?: boolean;
-};
 
 function formatNum(n: number) {
   return n.toLocaleString();
@@ -43,7 +37,7 @@ function recentLabel(row: AiUsageRecentRow) {
   return `${op}: ${inTok}/${outTok} tok · ${inCh}/${outCh} ch · ${credits} cr · ${cost}`;
 }
 
-export function AiUsageDebugButton({ collapsed }: Props) {
+export function AiUsageDebugButton() {
   const [open, setOpen] = useState(false);
   const { data, isLoading, refetch, isFetching } = useAiUsage();
 
@@ -90,17 +84,8 @@ export function AiUsageDebugButton({ collapsed }: Props) {
 
   return (
     <>
-      <button
-        type="button"
-        title={collapsed ? 'AI usage' : undefined}
-        onClick={() => setOpen(true)}
-        className={cn(
-          'flex w-full items-center gap-2 rounded-lg py-2.5 text-sm font-semibold text-[var(--color-text-secondary)] transition-all duration-200 hover:bg-[var(--color-hover-surface)] hover:text-[var(--color-text-primary)]',
-          collapsed ? 'justify-center px-0' : 'pl-3 pr-3'
-        )}
-      >
-        <Activity className="h-4 w-4 shrink-0" />
-        {!collapsed && <span className="truncate">AI usage</span>}
+      <button type="button" onClick={() => setOpen(true)}>
+        AI usage
       </button>
 
       <Modal isOpen={open} onClose={() => setOpen(false)} title="AI usage">
@@ -119,48 +104,48 @@ export function AiUsageDebugButton({ collapsed }: Props) {
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border border-[var(--color-border)] p-3">
-                  <p className="text-xs font-semibold uppercase text-[var(--color-muted)]">Input tokens</p>
+                <div className="rounded-2xl bg-[var(--cp-ground)] p-4">
+                  <p className="text-sm text-[var(--cp-ink-2)]">Input tokens</p>
                   <p className="mt-1 text-lg font-semibold text-[var(--color-text-primary)]">
                     {formatNum(totals?.input_tokens ?? 0)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[var(--color-border)] p-3">
-                  <p className="text-xs font-semibold uppercase text-[var(--color-muted)]">Output tokens</p>
+                <div className="rounded-2xl bg-[var(--cp-ground)] p-4">
+                  <p className="text-sm text-[var(--cp-ink-2)]">Output tokens</p>
                   <p className="mt-1 text-lg font-semibold text-[var(--color-text-primary)]">
                     {formatNum(totals?.output_tokens ?? 0)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[var(--color-border)] p-3">
-                  <p className="text-xs font-semibold uppercase text-[var(--color-muted)]">Input chars</p>
+                <div className="rounded-2xl bg-[var(--cp-ground)] p-4">
+                  <p className="text-sm text-[var(--cp-ink-2)]">Input chars</p>
                   <p className="mt-1 text-lg font-semibold text-[var(--color-text-primary)]">
                     {formatNum(totals?.input_chars ?? 0)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[var(--color-border)] p-3">
-                  <p className="text-xs font-semibold uppercase text-[var(--color-muted)]">Output chars</p>
+                <div className="rounded-2xl bg-[var(--cp-ground)] p-4">
+                  <p className="text-sm text-[var(--cp-ink-2)]">Output chars</p>
                   <p className="mt-1 text-lg font-semibold text-[var(--color-text-primary)]">
                     {formatNum(totals?.output_chars ?? 0)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[var(--color-border)] p-3">
-                  <p className="text-xs font-semibold uppercase text-[var(--color-muted)]">Credits used</p>
+                <div className="rounded-2xl bg-[var(--cp-ground)] p-4">
+                  <p className="text-sm text-[var(--cp-ink-2)]">Credits used</p>
                   <p className="mt-1 text-lg font-semibold text-[var(--color-text-primary)]">
                     {formatCredits(totals?.credits_consumed ?? 0)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[var(--color-border)] p-3">
-                  <p className="text-xs font-semibold uppercase text-[var(--color-muted)]">Est. API cost</p>
+                <div className="rounded-2xl bg-[var(--cp-ground)] p-4">
+                  <p className="text-sm text-[var(--cp-ink-2)]">Est. API cost</p>
                   <p className="mt-1 text-lg font-semibold text-[var(--color-text-primary)]">
                     {formatUsd(totals?.usd_cost ?? 0)}
                   </p>
                 </div>
               </div>
 
-              <div className="max-h-64 overflow-x-auto overflow-y-auto rounded-lg border border-[var(--color-border)]">
+              <div className="max-h-64 overflow-x-auto overflow-y-auto rounded-2xl">
                 <table className="w-full min-w-[640px] text-left text-sm">
                   <thead className="sticky top-0 bg-[var(--color-surface)]">
-                    <tr className="border-b border-[var(--color-border)] text-xs uppercase text-[var(--color-muted)]">
+                    <tr className="border-b border-[var(--color-border)] text-sm text-[var(--cp-ink-2)]">
                       <th className="px-3 py-2">Category</th>
                       <th className="px-3 py-2 text-right">In tok</th>
                       <th className="px-3 py-2 text-right">Out tok</th>
@@ -199,7 +184,7 @@ export function AiUsageDebugButton({ collapsed }: Props) {
               </div>
 
               {byCategory.length > 0 ? (
-                <details className="rounded-lg border border-[var(--color-border)] p-3 text-sm">
+                <details className="rounded-2xl bg-[var(--cp-ground)] p-4 text-sm">
                   <summary className="cursor-pointer font-semibold text-[var(--color-text-primary)]">
                     By operation
                   </summary>
@@ -217,7 +202,7 @@ export function AiUsageDebugButton({ collapsed }: Props) {
               ) : null}
 
               {(data?.recent?.length ?? 0) > 0 ? (
-                <details className="rounded-lg border border-[var(--color-border)] p-3 text-sm" open>
+                <details className="rounded-2xl bg-[var(--cp-ground)] p-4 text-sm" open>
                   <summary className="cursor-pointer font-semibold text-[var(--color-text-primary)]">
                     Recent calls ({data?.recent.length})
                   </summary>

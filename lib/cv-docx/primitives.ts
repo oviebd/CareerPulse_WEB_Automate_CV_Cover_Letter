@@ -12,16 +12,16 @@ import {
   VerticalAlign,
   WidthType,
 } from 'docx';
+import { shortAddress as linkDisplayUrl } from '@/lib/cv-links';
+import { styledSegments } from '@/lib/cv-text-format';
+import { mapTextFont } from './fonts';
 import type { DocxBlock, DocxTheme } from './types';
 
-/** Readable address, e.g. "linkedin.com/in/me". Matches linkDisplayUrl() in sections.js. */
-export function linkDisplayUrl(href: string): string {
-  const s = (href ?? '')
-    .trim()
-    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
-    .replace(/^www\./i, '')
-    .replace(/\/+$/, '');
-  return s.length > 48 ? `${s.slice(0, 47)}…` : s;
+type InlineRun = TextRun | ExternalHyperlink;
+
+/** Space above and below headings, entries and bullets, as chosen under "Layout & style". */
+function space(theme: DocxTheme, twips: number): number {
+  return Math.round(twips * theme.spacing);
 }
 
 /** A clickable hyperlink run with short display text instead of the full URL. */
@@ -34,9 +34,10 @@ export function hyperlinkRun(
   return new ExternalHyperlink({
     link: href,
     children: [
-      run(theme, opts?.displayText ?? linkDisplayUrl(url), {
+      ...run(theme, opts?.displayText ?? linkDisplayUrl(url), {
         size: opts?.size,
         color: opts?.color ?? theme.linkColor,
+        inLink: true,
       }),
     ],
   });
@@ -46,6 +47,7 @@ export function twipPct(pct: number, total = 9360): number {
   return Math.round((total * pct) / 100);
 }
 
+/** Text as Word runs: one, or more when parts of it are bold, linked and so on. */
 export function run(
   theme: DocxTheme,
   text: string,
@@ -56,21 +58,29 @@ export function run(
     color?: string;
     font?: string;
     allCaps?: boolean;
+    upperCase?: boolean;
+    /** Already part of a link: Word can't put one in another. */
+    inLink?: boolean;
   }
-): TextRun {
-  return new TextRun({
-    text,
-    bold: opts?.bold,
-    italics: opts?.italics,
-    size: opts?.size ?? 20,
-    color: opts?.color ?? theme.bodyColor,
-    font: opts?.font ?? theme.bodyFont,
-    allCaps: opts?.allCaps,
+): InlineRun[] {
+  const segments = styledSegments(text);
+  return (segments.length ? segments : [{ text: '', style: {} }]).map(({ text: part, style }) => {
+    const textRun = new TextRun({
+      text: opts?.upperCase ? part.toUpperCase() : part,
+      // Bold inside bold text has to stand out too, as in contrastStyles() in sections.js.
+      bold: style.bold ? !opts?.bold : opts?.bold,
+      italics: style.italic ? !opts?.italics : opts?.italics,
+      underline: style.underline || style.href ? {} : undefined,
+      size: style.size ? style.size * 2 : (opts?.size ?? 20),
+      color: style.color?.slice(1).toUpperCase() ?? opts?.color ?? theme.bodyColor,
+      font: style.font ? mapTextFont(style.font) : (opts?.font ?? theme.bodyFont),
+      allCaps: opts?.allCaps,
+    });
+    return style.href && !opts?.inLink ? new ExternalHyperlink({ link: style.href, children: [textRun] }) : textRun;
   });
 }
 
 export function sectionHeading(theme: DocxTheme, title: string): Paragraph {
-  const display = theme.sectionTitleUppercase ? title.toUpperCase() : title;
   const border = theme.minimalDecor
     ? undefined
     : {
@@ -82,14 +92,15 @@ export function sectionHeading(theme: DocxTheme, title: string): Paragraph {
         },
       };
   return new Paragraph({
-    spacing: { before: 240, after: 100 },
+    spacing: { before: space(theme, 240), after: space(theme, 100) },
     border,
     children: [
-      run(theme, display, {
+      ...run(theme, title, {
         bold: true,
         size: 22,
         color: theme.minimalDecor ? theme.bodyColor : theme.accent,
         font: theme.headingFont,
+        upperCase: theme.sectionTitleUppercase,
       }),
     ],
   });
@@ -99,11 +110,12 @@ export function sidebarHeading(theme: DocxTheme, title: string): Paragraph {
   return new Paragraph({
     spacing: { before: 160, after: 60 },
     children: [
-      run(theme, title.toUpperCase(), {
+      ...run(theme, title, {
         bold: true,
         size: 18,
         color: theme.accent,
         font: theme.headingFont,
+        upperCase: true,
       }),
     ],
   });
@@ -115,19 +127,20 @@ export function entryHeader(
   right: string,
   opts?: { muted?: boolean; inSidebar?: boolean; compact?: boolean }
 ): Paragraph {
-  const bodyColor = opts?.inSidebar ? theme.sidebarText : theme.bodyColor;
-  const mutedColor = opts?.inSidebar ? theme.sidebarText : theme.mutedColor;
+  const inSidebar = opts?.inSidebar || theme.narrow;
+  const bodyColor = inSidebar ? theme.sidebarText : theme.bodyColor;
+  const mutedColor = inSidebar ? theme.sidebarText : theme.mutedColor;
   return new Paragraph({
-    spacing: { before: opts?.compact ? 80 : 120, after: 20 },
-    tabStops: opts?.inSidebar
+    spacing: { before: space(theme, opts?.compact ? 80 : 120), after: 20 },
+    tabStops: inSidebar
       ? undefined
       : [{ type: TabStopType.RIGHT, position: 9360 }],
-    children: opts?.inSidebar
+    children: inSidebar
       ? [
-          run(theme, left, { bold: true, size: 18, color: bodyColor }),
+          ...run(theme, left, { bold: true, size: 18, color: bodyColor }),
           ...(right
             ? [
-                run(theme, ` — ${right}`, {
+                ...run(theme, ` — ${right}`, {
                   size: 16,
                   color: mutedColor,
                 }),
@@ -135,7 +148,7 @@ export function entryHeader(
             : []),
         ]
       : [
-          run(theme, left, { bold: true, size: 22, color: bodyColor }),
+          ...run(theme, left, { bold: true, size: 22, color: bodyColor }),
           new TextRun({
             text: right ? `\t${right}` : '',
             size: 18,
@@ -148,17 +161,18 @@ export function entryHeader(
 
 export function subline(
   theme: DocxTheme,
-  text: string | (TextRun | ExternalHyperlink)[],
+  text: string | InlineRun[],
   color?: string,
-  opts?: { inSidebar?: boolean }
+  opts?: { inSidebar?: boolean; align?: DocxTheme['contactAlign'] }
 ): Paragraph {
   const defaultColor = opts?.inSidebar ? theme.sidebarText : theme.mutedColor;
   return new Paragraph({
+    alignment: opts?.align && ALIGNMENT[opts.align],
     spacing: { after: opts?.inSidebar ? 40 : 20 },
     children:
       typeof text === 'string'
         ? [
-            run(theme, text, {
+            ...run(theme, text, {
               size: opts?.inSidebar ? 16 : 19,
               color: color ?? defaultColor,
             }),
@@ -167,18 +181,33 @@ export function subline(
   });
 }
 
-export function bullet(theme: DocxTheme, text: string): Paragraph {
+/** Name of the 1, 2, 3 list style, set up in index.ts. */
+export const NUMBERED_LIST = 'cv-numbers';
+
+/** `list` is the number of the 1, 2, 3 list it is in; without it, a bullet sign. */
+export function bullet(theme: DocxTheme, text: string, list?: number): Paragraph {
   return new Paragraph({
-    bullet: { level: 0 },
-    spacing: { after: 40 },
-    children: [run(theme, text, { size: 20 })],
+    ...(list === undefined
+      ? { bullet: { level: 0 } }
+      : { numbering: { reference: NUMBERED_LIST, level: 0, instance: list } }),
+    spacing: { after: space(theme, 40) },
+    children: [...run(theme, text, { size: 20 })],
   });
+}
+
+/** The bullets of a job, project or other entry, each list counting from 1. */
+export function bulletList(
+  theme: DocxTheme,
+  owner: { bullets?: string[]; numbered?: boolean }
+): Paragraph[] {
+  const list = owner.numbered ? ++theme.lists.count : undefined;
+  return (owner.bullets ?? []).map((b) => bullet(theme, b, list));
 }
 
 export function bodyParagraph(theme: DocxTheme, text: string): Paragraph {
   return new Paragraph({
     spacing: { after: 80 },
-    children: [run(theme, text, { size: 20 })],
+    children: [...run(theme, text, { size: 20 })],
   });
 }
 
@@ -190,30 +219,38 @@ export function labeledLine(
   return new Paragraph({
     spacing: { after: 40 },
     children: [
-      run(theme, `${label}: `, { bold: true, size: 20 }),
-      run(theme, value, { size: 20 }),
+      ...run(theme, `${label}: `, { bold: true, size: 20 }),
+      ...run(theme, value, { size: 20 }),
     ],
   });
 }
 
+const ALIGNMENT = {
+  left: AlignmentType.LEFT,
+  center: AlignmentType.CENTER,
+  right: AlignmentType.RIGHT,
+} as const;
+
+/** A header line: centered unless `align` says otherwise. */
 export function centeredLine(
   theme: DocxTheme,
-  text: string | (TextRun | ExternalHyperlink)[],
+  text: string | InlineRun[],
   opts?: {
     bold?: boolean;
     size?: number;
     color?: string;
     font?: string;
     after?: number;
+    align?: DocxTheme['contactAlign'];
   }
 ): Paragraph {
   return new Paragraph({
-    alignment: AlignmentType.CENTER,
+    alignment: ALIGNMENT[opts?.align ?? 'center'],
     spacing: { after: opts?.after ?? 20 },
     children:
       typeof text === 'string'
         ? [
-            run(theme, text, {
+            ...run(theme, text, {
               bold: opts?.bold,
               size: opts?.size,
               color: opts?.color,
@@ -230,11 +267,11 @@ export function skillBarBlock(
   theme: DocxTheme,
   name: string,
   rating: number,
-  opts?: { inSidebar?: boolean; showLabel?: boolean }
+  opts?: { inSidebar?: boolean; showLabel?: boolean; label?: string }
 ): DocxBlock[] {
   const pct = Math.min(100, Math.max(8, rating * 20));
   const textColor = opts?.inSidebar ? theme.sidebarText : theme.bodyColor;
-  const label = RATING_LABELS[Math.min(5, Math.max(1, rating))] ?? '';
+  const label = opts?.label ?? RATING_LABELS[Math.min(5, Math.max(1, rating))] ?? '';
   const barTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: noBorders(),
@@ -268,11 +305,11 @@ export function skillBarBlock(
     ],
   });
   const headerChildren = [
-    run(theme, name, { size: 18, color: textColor, bold: true }),
+    ...run(theme, name, { size: 18, color: textColor, bold: true }),
   ];
   if (opts?.showLabel && label) {
     headerChildren.push(
-      run(theme, `  ${label}`, { size: 16, color: theme.mutedColor })
+      ...run(theme, `  ${label}`, { size: 16, color: theme.mutedColor })
     );
   }
   return [
@@ -305,8 +342,8 @@ export function skillDotsParagraph(
   return new Paragraph({
     spacing: { after: 40 },
     children: [
-      run(theme, `${name} `, { size: 18 }),
-      run(theme, dots, { size: 18, color: theme.accent }),
+      ...run(theme, `${name} `, { size: 18 }),
+      ...run(theme, dots, { size: 18, color: theme.accent }),
     ],
   });
 }
@@ -315,7 +352,7 @@ export function chipParagraph(theme: DocxTheme, text: string): Paragraph {
   return new Paragraph({
     spacing: { after: 40 },
     children: [
-      run(theme, text, {
+      ...run(theme, text, {
         size: 18,
         color: theme.accent,
         font: theme.templateId === 'technical' ? 'Courier New' : theme.bodyFont,
@@ -328,7 +365,7 @@ export function interestsTags(theme: DocxTheme, items: string[]): Paragraph {
   return new Paragraph({
     spacing: { after: 60 },
     children: [
-      run(theme, items.join('  ·  '), { size: 18, color: theme.mutedColor }),
+      ...run(theme, items.join('  ·  '), { size: 18, color: theme.mutedColor }),
     ],
   });
 }
@@ -418,7 +455,7 @@ export function europassHeaderBar(theme: DocxTheme, name: string): Table {
               new Paragraph({
                 spacing: { before: 120, after: 120 },
                 children: [
-                  run(theme, name, {
+                  ...run(theme, name, {
                     bold: true,
                     size: 36,
                     color: 'FFFFFF',
@@ -451,12 +488,12 @@ export function competenciesGrid(
               children: [
                 new Paragraph({
                   children: [
-                    run(theme, g.category, { bold: true, size: 18 }),
+                    ...run(theme, g.category, { bold: true, size: 18 }),
                   ],
                 }),
                 new Paragraph({
                   children: [
-                    run(theme, g.items.join(', '), { size: 18 }),
+                    ...run(theme, g.items.join(', '), { size: 18 }),
                   ],
                 }),
               ],
@@ -491,7 +528,7 @@ function shadedCell(
 ): (Paragraph | Table)[] {
   return blocks.length
     ? (blocks as (Paragraph | Table)[])
-    : [new Paragraph({ children: [run(theme, ' ', { size: 8 })] })];
+    : [new Paragraph({ children: [...run(theme, ' ', { size: 8 })] })];
 }
 
 function plainCell(blocks: DocxBlock[]): (Paragraph | Table)[] {
@@ -554,7 +591,7 @@ export function timelineExperienceBlock(
   company: string,
   role: string,
   dates: string,
-  bullets: string[]
+  bullets: Paragraph[]
 ): DocxBlock[] {
   const out: DocxBlock[] = [
     new Paragraph({
@@ -569,12 +606,12 @@ export function timelineExperienceBlock(
       },
       indent: { left: 200 },
       children: [
-        run(theme, company, { bold: true, size: 22 }),
-        run(theme, `  ·  ${dates}`, { size: 18, color: theme.mutedColor }),
+        ...run(theme, company, { bold: true, size: 22 }),
+        ...run(theme, `  ·  ${dates}`, { size: 18, color: theme.mutedColor }),
       ],
     }),
   ];
   if (role) out.push(subline(theme, role));
-  for (const b of bullets) out.push(bullet(theme, b));
+  out.push(...bullets);
   return out;
 }

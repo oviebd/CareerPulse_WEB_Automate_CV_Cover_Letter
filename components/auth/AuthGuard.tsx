@@ -26,27 +26,10 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (!initialized) {
     return (
-      <div className="flex min-h-screen bg-[var(--color-background)]">
-        {/* Sidebar skeleton */}
-        <div className="hidden w-64 shrink-0 flex-col gap-3 border-r border-[var(--color-border)] bg-[var(--color-surface)] p-4 lg:flex">
-          <div className="mb-4 h-8 w-36 animate-pulse rounded-lg bg-[var(--color-surface-2)]" />
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-10 animate-pulse rounded-lg bg-[var(--color-surface-2)]" />
-          ))}
-        </div>
-        {/* Mobile top bar */}
-        <div className="fixed inset-x-0 top-0 flex h-14 items-center border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4 lg:hidden">
-          <div className="h-6 w-28 animate-pulse rounded-md bg-[var(--color-surface-2)]" />
-        </div>
-        {/* Content area */}
-        <div className="flex-1 space-y-6 p-6 pt-20 lg:pt-6">
-          <div className="h-8 w-48 animate-pulse rounded-lg bg-[var(--color-surface-2)]" />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-20 animate-pulse rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]" />
-            ))}
-          </div>
-          <div className="h-64 animate-pulse rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]" />
+      <div className="min-h-screen bg-white [[data-theme=dark]_&]:bg-[#0f1115]" aria-busy>
+        <div className="mx-auto flex h-[60px] max-w-[1160px] items-center justify-between px-5 md:px-8">
+          <div className="h-6 w-32 animate-pulse rounded-lg bg-black/5 [[data-theme=dark]_&]:bg-white/10" />
+          <div className="h-11 w-11 animate-pulse rounded-full bg-black/5 [[data-theme=dark]_&]:bg-white/10" />
         </div>
       </div>
     );

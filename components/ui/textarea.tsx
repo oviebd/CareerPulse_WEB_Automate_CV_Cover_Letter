@@ -17,7 +17,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         {label ? (
           <label
             htmlFor={inputId}
-            className="mb-1 block text-sm font-medium text-[var(--color-text-primary)]"
+            className="cp-label"
           >
             {label}
           </label>
@@ -25,11 +25,11 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         <textarea
           ref={ref}
           id={inputId}
+          aria-invalid={error ? true : undefined}
           maxLength={maxLength}
           value={value}
           className={cn(
-            'min-h-[120px] w-full rounded-btn border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] outline-none transition duration-200 placeholder:text-[var(--color-muted)] focus:border-[var(--color-primary-500)] focus:shadow-[0_0_0_3px_var(--color-focus-ring)]',
-            error && 'border-[var(--color-danger)]',
+            'cp-field min-h-[120px]',
             className
           )}
           onInput={(e) => {
@@ -42,7 +42,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         />
         <div className="mt-1 flex justify-between gap-2">
           {error ? (
-            <p className="text-xs text-[var(--color-danger)]">{error}</p>
+            <p className="cp-bad pl-1 text-sm">{error}</p>
           ) : (
             <span />
           )}

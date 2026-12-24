@@ -5,6 +5,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useCVEditor } from '@/hooks/useCVEditor';
 import { useCVEditorPreviewState } from '@/hooks/useCVEditorPreviewState';
+import { useCVEditorFocusMode } from '@/hooks/useCVEditorFocusMode';
+import { useOnPageEditing } from '@/hooks/useOnPageEditing';
+import { useCVPreview } from '@/hooks/useCVPreview';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAuthGate } from '@/hooks/useAuthGate';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useRequirePremium } from '@/hooks/useRequirePremium';
@@ -12,8 +16,8 @@ import { useCvTemplates } from '@/hooks/useTemplates';
 import { Button } from '@/components/ui/button';
 import { CVEditorPanel } from '@/components/cv/CVEditorPanel';
 import { CVEditorTopBar } from '@/components/cv/premium/CVEditorTopBar';
-import type { CVEditorFocusMode } from '@/components/cv/premium/CVEditorTopBar';
 import { CVEditorShell } from '@/components/cv/premium/CVEditorShell';
+import { CVPageEditor, PHONE_EDITOR } from '@/components/cv/on-page/CVPageEditor';
 import { ATSDrawer } from '@/components/cv/premium/ATSDrawer';
 import { EmptyCVGuide, ExportReadyNudge } from '@/components/cv/EmptyCVGuide';
 import type { CVFormTab } from '@/components/cv/CVFormFields';
@@ -34,7 +38,6 @@ import { ALL_TEMPLATE_IDS, TEMPLATE_CONFIGS } from '@/src/config/templateConfig'
 import { normalizeTemplateId } from '@/src/utils/cvDefaults';
 import { clearCvDraft } from '@/lib/cv-draft-storage';
 import type { TemplateId } from '@/src/types/cv.types';
-import { applyPreviewHtmlResponse, revokePreviewBlob } from '@/lib/preview-html-client';
 
 function previewPayloadFromCVData(d: CVData): Record<string, unknown> {
   return JSON.parse(JSON.stringify(d)) as Record<string, unknown>;
@@ -159,23 +162,15 @@ export function CVEditor() {
     [setEditorState]
   );
 
-  const [previewSrc, setPreviewSrc] = useState<string>('');
-  const [previewBusy, setPreviewBusy] = useState(false);
-  const previewUrlRef = useRef<string | null>(null);
-  const previewHtmlRef = useRef<string | null>(null);
-  const previewAbortRef = useRef<AbortController | null>(null);
-  const previewRequestSeqRef = useRef(0);
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [editorTab, setEditorTab] = useState<CVFormTab>('header');
   const [zoom, setZoom] = useState(100);
-  const [page, setPage] = useState(1);
-  const [focusMode, setFocusMode] = useState<CVEditorFocusMode>('default');
+  const [previewPage, setPreviewPage] = useState(1);
   const [atsDrawerOpen, setAtsDrawerOpen] = useState(false);
   const [undoPast, setUndoPast] = useState<CVData[]>([]);
   const [undoFuture, setUndoFuture] = useState<CVData[]>([]);
   const burstStartRef = useRef<CVData | null>(null);
   const historyDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const skipHistoryRef = useRef(false);
   const allowUndoHistoryRef = useRef(false);
   const cvDataRef = useRef<CVData | null>(null);
   cvDataRef.current = cvData;
@@ -202,7 +197,7 @@ export function CVEditor() {
   const handleChange = useCallback(
     (data: CVData) => {
       setEditorState((prev) => {
-        if (!skipHistoryRef.current && allowUndoHistoryRef.current) {
+        if (allowUndoHistoryRef.current) {
           if (burstStartRef.current === null) {
             burstStartRef.current = cloneCvData(prev.cvData);
           }
@@ -216,40 +211,45 @@ export function CVEditor() {
             }
           }, 550);
         }
-        skipHistoryRef.current = false;
         return { ...prev, cvData: data };
       });
     },
     [setEditorState]
   );
 
+  const page = useOnPageEditing({
+    cvData,
+    templateId: selectedTemplateId,
+    onChange: handleChange,
+    onTab: setEditorTab,
+  });
+
   const undo = useCallback(() => {
-    setUndoPast((p) => {
-      if (!p.length) return p;
-      const snapshot = p[p.length - 1];
-      skipHistoryRef.current = true;
-      if (historyDebounceRef.current) clearTimeout(historyDebounceRef.current);
-      burstStartRef.current = null;
-      const cur = cvDataRef.current;
-      if (cur) setUndoFuture((f) => [cloneCvData(cur), ...f].slice(0, 50));
-      setEditorState((prev) => ({ ...prev, cvData: cloneCvData(snapshot) }));
-      return p.slice(0, -1);
-    });
-  }, [setEditorState]);
+    // Something was changed a moment ago and isn't in the history yet: undo just that.
+    const pending = burstStartRef.current;
+    const snapshot = pending ?? undoPast[undoPast.length - 1];
+    if (!snapshot) return;
+    page.actions.soon();
+    if (historyDebounceRef.current) clearTimeout(historyDebounceRef.current);
+    burstStartRef.current = null;
+    // Read before the state changes: inside an updater the ref can already hold the undone CV.
+    const cur = cvDataRef.current;
+    if (!pending) setUndoPast((p) => p.slice(0, -1));
+    if (cur) setUndoFuture((f) => [cloneCvData(cur), ...f].slice(0, 50));
+    setEditorState((prev) => ({ ...prev, cvData: cloneCvData(snapshot) }));
+  }, [undoPast, setEditorState, page.actions]);
 
   const redo = useCallback(() => {
-    setUndoFuture((f) => {
-      if (!f.length) return f;
-      const next = f[0];
-      skipHistoryRef.current = true;
-      if (historyDebounceRef.current) clearTimeout(historyDebounceRef.current);
-      burstStartRef.current = null;
-      const cur = cvDataRef.current;
-      if (cur) setUndoPast((p) => [...p.slice(-49), cloneCvData(cur)]);
-      setEditorState((prev) => ({ ...prev, cvData: cloneCvData(next) }));
-      return f.slice(1);
-    });
-  }, [setEditorState]);
+    const next = undoFuture[0];
+    if (!next) return;
+    page.actions.soon();
+    if (historyDebounceRef.current) clearTimeout(historyDebounceRef.current);
+    burstStartRef.current = null;
+    const cur = cvDataRef.current;
+    setUndoFuture((f) => f.slice(1));
+    if (cur) setUndoPast((p) => [...p.slice(-49), cloneCvData(cur)]);
+    setEditorState((prev) => ({ ...prev, cvData: cloneCvData(next) }));
+  }, [undoFuture, setEditorState, page.actions]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -270,72 +270,20 @@ export function CVEditor() {
     setSelectedTemplateId(templates[0].id);
   }, [templatesLoading, templates, selectedTemplateId, setSelectedTemplateId]);
 
-  const refreshPreview = useCallback(
-    async (opts?: { showBusy?: boolean }) => {
-      if (!selectedTemplateId || !cvData) return;
-      const showBusy = opts?.showBusy !== false;
-      // Abort any in-flight preview request and stamp this one with the
-      // next sequence number, so a slow earlier response can never
-      // overwrite what a faster, more recent request already rendered.
-      previewAbortRef.current?.abort();
-      const controller = new AbortController();
-      previewAbortRef.current = controller;
-      const seq = ++previewRequestSeqRef.current;
-      if (showBusy) setPreviewBusy(true);
-      try {
-        const snapshot = previewPayloadFromCVData(cvData);
-        const res = await fetch('/api/cv/preview-html', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            template_id: selectedTemplateId,
-            accent_color: accent,
-            cv: {
-              ...snapshot,
-              font_family: fontFamily,
-              preferred_template_id: selectedTemplateId,
-              accent_color: accent,
-            },
-          }),
-        });
-        const text = await res.text();
-        if (seq !== previewRequestSeqRef.current) return;
-        if (!res.ok) {
-          setPreviewSrc('');
-          previewHtmlRef.current = null;
-          return;
-        }
-        const { url } = await applyPreviewHtmlResponse(text, {
-          urlRef: previewUrlRef,
-          htmlRef: previewHtmlRef,
-        });
-        if (seq !== previewRequestSeqRef.current) return;
-        if (url) setPreviewSrc(url);
-      } catch (e) {
-        if (e instanceof Error && e.name === 'AbortError') return;
-        throw e;
-      } finally {
-        if (seq === previewRequestSeqRef.current && showBusy) setPreviewBusy(false);
-      }
-    },
-    [selectedTemplateId, cvData, accent, fontFamily]
-  );
-
-  useEffect(() => {
-    if (!selectedTemplateId || !cvData || templatesLoading) return;
-    const t = window.setTimeout(() => {
-      void refreshPreview();
-    }, 500);
-    return () => window.clearTimeout(t);
-  }, [selectedTemplateId, cvData, templatesLoading, refreshPreview]);
-
-  useEffect(() => {
-    return () => {
-      previewAbortRef.current?.abort();
-      revokePreviewBlob({ urlRef: previewUrlRef, htmlRef: previewHtmlRef });
-    };
-  }, []);
+  const { focusMode, setFocusMode } = useCVEditorFocusMode(!isLoading && !loadError);
+  const isPhone = useMediaQuery(PHONE_EDITOR);
+  const onPage = focusMode === 'page';
+  const { previewSrc, pageSrc, previewBusy, retry } = useCVPreview({
+    cvData,
+    templateId: selectedTemplateId,
+    accent,
+    fontFamily,
+    ready: !templatesLoading,
+    delay: 500,
+    editing: onPage,
+    phone: isPhone,
+    page,
+  });
 
   const handleBackClick = useCallback(() => {
     if (hasUnsavedWork) {
@@ -442,6 +390,50 @@ export function CVEditor() {
     return <p className="text-sm text-[var(--color-muted)]">Loading profile…</p>;
   }
 
+  const save = requireAuth(() => {
+    void flushAutosave().then((ok) => {
+      if (ok) void queryClient.invalidateQueries({ queryKey: ['cv-versions'] });
+    });
+  });
+
+  const formPanel = (
+    <CVEditorPanel
+      value={cvData}
+      onChange={handleChange}
+      activeTab={editorTab}
+      onActiveTabChange={setEditorTab}
+      hideAtsBanner
+      hideFormTabBar
+      hideVisibilityPanel
+      fieldsOnly={onPage}
+      templates={templates}
+      selectedTemplateId={selectedTemplateId}
+      onTemplateChange={setSelectedTemplateId}
+      accent={accent}
+      onAccentChange={setAccent}
+      fontFamily={fontFamily}
+      onFontFamilyChange={setFontFamily}
+      userTier={tier}
+    />
+  );
+
+  const exportMenu = (look?: { label: string; triggerClassName: string }) => (
+    <ExportMenu
+      label="Export"
+      {...look}
+      busyFormat={exportingFormat}
+      disabled={!cvData || !selectedTemplateId}
+      canExport={canAccessFeature(tier, 'pdfExport')}
+      canDocx={canAccessFeature(tier, 'docxExport')}
+      highAtsRiskTemplate={highAtsRiskTemplate}
+      onExport={(format, opts) => {
+        requireAuth(() => {
+          void runExport(format, opts);
+        })();
+      }}
+    />
+  );
+
   return (
     <div className="cv-editor-text-tune mx-auto max-w-[1800px] pb-24 md:pb-8">
       {authModal}
@@ -473,159 +465,175 @@ export function CVEditor() {
         isSubmitting={renameBusy}
         submitLabel="Save name"
       />
-      <CVEditorTopBar
-        backHref="/documents"
-        onBackClick={handleBackClick}
-        title="Core CV"
-        subtitle={editorState.name?.trim() || subtitleName || 'Master CV — reused for every application'}
-        caption={
-          cvId
-            ? 'Library name · click Rename to change'
-            : subtitleName
-              ? 'Master CV — reused for every application'
-              : undefined
-        }
-        bottomRow={
-          cvId ? (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
-              <span className="truncate font-medium text-[var(--color-text-secondary)]">
-                {editorState.name}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs"
-                onClick={() => setRenameModalOpen(true)}
-              >
-                Rename
-              </Button>
-            </div>
-          ) : undefined
-        }
-        badge={
-          hasUnsavedWork ? (
-            <span className="rounded-full border border-amber-400/60 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900">
-              Unsaved
-            </span>
-          ) : null
-        }
-        atsScore={ats.score}
-        onOpenAts={() => setAtsDrawerOpen(true)}
-        undoRedo={{
-          canUndo: undoPast.length > 0,
-          canRedo: undoFuture.length > 0,
-          onUndo: undo,
-          onRedo: redo,
-        }}
-        previewToggle={{
-          visible: previewControl.isPreviewActive,
-          onToggle: previewControl.togglePreview,
-        }}
-        primaryAction={{
-          label: saveButtonLabel,
-          loading: isSaving,
-          disabled: isSaving && !isDirty,
-          highlight: isDirty,
-          onClick: requireAuth(() => {
-            void flushAutosave().then((ok) => {
-              if (ok) void queryClient.invalidateQueries({ queryKey: ['cv-versions'] });
-            });
-          }),
-        }}
-        statusLine={
-          <>
-            {statusLine}
-            {saveError ? <span className="text-[var(--color-danger)]"> · {saveError}</span> : null}
-          </>
-        }
-        onRetrySave={saveError ? () => void flushAutosave() : undefined}
-        focusMode={focusMode}
-        onFocusModeChange={setFocusMode}
-        trailingControls={
-          <ExportMenu
-            label="Export"
-            busyFormat={exportingFormat}
-            disabled={!cvData || !selectedTemplateId}
-            canExport={canAccessFeature(tier, 'pdfExport')}
-            canDocx={canAccessFeature(tier, 'docxExport')}
-            highAtsRiskTemplate={highAtsRiskTemplate}
-            onExport={(format, opts) => {
-              requireAuth(() => {
-                void runExport(format, opts);
-              })();
-            }}
-          />
-        }
-      />
-
       <ATSDrawer open={atsDrawerOpen} onOpenChange={setAtsDrawerOpen} report={ats} />
 
-      <CVEditorShell
-        focusMode={focusMode}
-        editorTab={editorTab}
-        onEditorTabChange={setEditorTab}
-        cvData={cvData}
-        previewControl={previewControl}
-        onSectionVisibilityChange={(next: CVSectionVisibility) =>
-          handleChange({ ...cvData, sectionVisibility: next })
-        }
-        editorCanvas={
-          <div className={CV_EDITOR_CANVAS}>
-            <EmptyCVGuide cvData={cvData} activeTab={editorTab} onGoToSection={setEditorTab} placement="top" />
-            <CVEditorPanel
-              value={cvData}
-              onChange={handleChange}
-              activeTab={editorTab}
-              onActiveTabChange={setEditorTab}
-              hideAtsBanner
-              hideFormTabBar
-              hideVisibilityPanel
-              templates={templates}
-              selectedTemplateId={selectedTemplateId}
-              onTemplateChange={setSelectedTemplateId}
-              accent={accent}
-              onAccentChange={setAccent}
-              fontFamily={fontFamily}
-              onFontFamilyChange={setFontFamily}
-              userTier={tier}
-            />
-            <EmptyCVGuide cvData={cvData} activeTab={editorTab} onGoToSection={setEditorTab} placement="bottom" />
-          </div>
-        }
-        preview={{
-          previewSrc,
-          previewBusy,
-          zoom,
-          onZoomChange: setZoom,
-          currentPage: page,
-          onPageChange: setPage,
-          footerSlot: (
-            <ExportReadyNudge
-              completion={completionPct}
-              busyFormat={exportingFormat}
-              canExport={canAccessFeature(tier, 'pdfExport')}
-              canDocx={canAccessFeature(tier, 'docxExport')}
-              exportDisabled={!cvData || !selectedTemplateId}
-              onExport={(format) => {
-                requireAuth(() => {
-                  void runExport(format);
-                })();
-              }}
-            />
-          ),
-        }}
-        mobileBar={{
-          primaryLabel: saveButtonLabel,
-          primaryLoading: isSaving,
-          primaryDisabled: isSaving,
-          onPrimaryClick: requireAuth(() => {
-            void flushAutosave().then((ok) => {
-              if (ok) void queryClient.invalidateQueries({ queryKey: ['cv-versions'] });
-            });
-          }),
-        }}
-      />
+      {onPage ? (
+        <CVPageEditor
+          name={editorState.name?.trim() || subtitleName || 'My CV'}
+          status={saveError ? "Couldn't save" : statusLine === 'Saved to account' ? 'Saved' : statusLine}
+          onRetrySave={saveError ? () => void flushAutosave() : undefined}
+          onSave={save}
+          onRename={cvId ? () => setRenameModalOpen(true) : undefined}
+          backLabel="Back to Documents"
+          onBack={handleBackClick}
+          report={ats}
+          history={{ canUndo: undoPast.length > 0, canRedo: undoFuture.length > 0, undo, redo }}
+          download={exportMenu({ label: 'Download', triggerClassName: 'pe-primary' })}
+          onFormView={() => setFocusMode('default')}
+          cv={cvData}
+          page={page}
+          src={pageSrc}
+          onRetryPage={retry}
+          phone={isPhone}
+          style={{
+            templateId: catalogTid,
+            onTemplate: (id) => {
+              page.actions.soon();
+              setSelectedTemplateId(id);
+            },
+            templates,
+            tier,
+            onLockedTemplate: () => openGoPremium('template'),
+            accent,
+            onAccent: (color) => {
+              page.actions.soon();
+              setAccent(color);
+            },
+            fontFamily,
+            onFontFamily: (font) => {
+              page.actions.soon();
+              setFontFamily(font);
+            },
+          }}
+          form={formPanel}
+          activeTab={editorTab}
+          onTab={setEditorTab}
+          notice={
+            templatesLoading || allowed ? undefined : (
+              <p className="pe-caption">
+                Your plan doesn’t include this template. You can edit here; downloading needs Pro.
+              </p>
+            )
+          }
+        />
+      ) : (
+        <>
+          <CVEditorTopBar
+            backHref="/documents"
+            onBackClick={handleBackClick}
+            title="Your main CV"
+            subtitle={editorState.name?.trim() || subtitleName || 'Master CV — reused for every application'}
+            caption={
+              cvId
+                ? 'Library name · click Rename to change'
+                : subtitleName
+                  ? 'Master CV — reused for every application'
+                  : undefined
+            }
+            bottomRow={
+              cvId ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
+                  <span className="truncate font-medium text-[var(--color-text-secondary)]">
+                    {editorState.name}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setRenameModalOpen(true)}
+                  >
+                    Rename
+                  </Button>
+                </div>
+              ) : undefined
+            }
+            badge={
+              hasUnsavedWork ? (
+                <span className="cp-tag" data-tone="warn">
+                  Unsaved
+                </span>
+              ) : null
+            }
+            atsScore={ats.score}
+            onOpenAts={() => setAtsDrawerOpen(true)}
+            undoRedo={{
+              canUndo: undoPast.length > 0,
+              canRedo: undoFuture.length > 0,
+              onUndo: undo,
+              onRedo: redo,
+            }}
+            previewToggle={{
+              visible: previewControl.isPreviewActive,
+              onToggle: previewControl.togglePreview,
+            }}
+            primaryAction={{
+              label: saveButtonLabel,
+              loading: isSaving,
+              disabled: isSaving && !isDirty,
+              highlight: isDirty,
+              onClick: save,
+            }}
+            statusLine={
+              <>
+                {statusLine}
+                {saveError ? <span className="text-[var(--color-danger)]"> · {saveError}</span> : null}
+              </>
+            }
+            onRetrySave={saveError ? () => void flushAutosave() : undefined}
+            focusMode={focusMode}
+            onFocusModeChange={setFocusMode}
+            trailingControls={exportMenu()}
+          />
+
+          <CVEditorShell
+            focusMode={focusMode}
+            onFocusModeChange={setFocusMode}
+            editorTab={editorTab}
+            onEditorTabChange={setEditorTab}
+            cvData={cvData}
+            previewControl={previewControl}
+            onSectionVisibilityChange={(next: CVSectionVisibility) =>
+              handleChange({ ...cvData, sectionVisibility: next })
+            }
+            editorCanvas={
+              <div className={CV_EDITOR_CANVAS}>
+                <EmptyCVGuide cvData={cvData} activeTab={editorTab} onGoToSection={setEditorTab} placement="top" />
+                {formPanel}
+                <EmptyCVGuide cvData={cvData} activeTab={editorTab} onGoToSection={setEditorTab} placement="bottom" />
+              </div>
+            }
+            preview={{
+              previewSrc,
+              previewBusy,
+              zoom,
+              onZoomChange: setZoom,
+              currentPage: previewPage,
+              onPageChange: setPreviewPage,
+              footerSlot: (
+                <ExportReadyNudge
+                  completion={completionPct}
+                  busyFormat={exportingFormat}
+                  canExport={canAccessFeature(tier, 'pdfExport')}
+                  canDocx={canAccessFeature(tier, 'docxExport')}
+                  exportDisabled={!cvData || !selectedTemplateId}
+                  onExport={(format) => {
+                    requireAuth(() => {
+                      void runExport(format);
+                    })();
+                  }}
+                />
+              ),
+            }}
+            mobileBar={{
+              primaryLabel: saveButtonLabel,
+              primaryLoading: isSaving,
+              primaryDisabled: isSaving,
+              onPrimaryClick: save,
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

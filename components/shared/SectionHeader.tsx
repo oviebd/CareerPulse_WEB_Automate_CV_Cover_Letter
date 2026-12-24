@@ -1,5 +1,3 @@
-'use client';
-
 import type { ReactNode } from 'react';
 
 export function SectionHeader({
@@ -12,14 +10,10 @@ export function SectionHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 className="font-display text-lg font-semibold tracking-tight text-[var(--color-text-primary)]">
-          {title}
-        </h2>
-        {description ? (
-          <p className="mt-0.5 text-sm text-[var(--color-muted)]">{description}</p>
-        ) : null}
+        <h2 className="cp-h2">{title}</h2>
+        {description ? <p className="cp-soft mt-1">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>

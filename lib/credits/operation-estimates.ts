@@ -9,27 +9,27 @@ export type CreditOperationEstimate = {
 export const CREDIT_OPERATION_ESTIMATES: CreditOperationEstimate[] = [
   {
     id: 'job_specific_cv',
-    label: 'Job-specific CV',
+    label: 'A CV for a job',
     typicalCredits: 24,
-    detail: 'Tailoring your CV to a job description.',
+    detail: 'Your CV, rewritten to match the job.',
   },
   {
     id: 'cover_letter',
-    label: 'Cover letter',
+    label: 'A cover letter',
     typicalCredits: 4,
-    detail: 'Generating a new cover letter.',
+    detail: 'A new letter for a job.',
   },
   {
     id: 'interview_prep_creation',
-    label: 'Interview prep creation',
+    label: 'Interview prep',
     typicalCredits: 35,
-    detail: 'Full interview analysis and prep setup for a role.',
+    detail: 'Topics, questions and answers for one job.',
   },
   {
     id: 'interview',
-    label: 'Interview (mock session)',
+    label: 'A mock interview',
     typicalCredits: 28,
-    detail: 'Mock questions, answers, and session report.',
+    detail: 'Questions, feedback and your report.',
   },
 ];
 

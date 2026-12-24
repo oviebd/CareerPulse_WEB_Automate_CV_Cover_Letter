@@ -1,20 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
+import { BackLink } from '@/components/app/parts';
+import { DataTable, Field, StatTile, TickRow } from '@/components/admin/parts';
+import { usageColumns, type AiUsageRow } from '@/components/admin/usage-columns';
+import { useToast } from '@/components/ui/toast';
 import { apiFetch } from '@/lib/api-fetch';
-import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { AdminDataTable } from '@/components/admin/AdminDataTable';
-import { StatusBadge } from '@/components/admin/StatusBadge';
-import { ToggleRow } from '@/components/admin/ToggleRow';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
-import { formatCredits } from '@/lib/credits/calculator';
+import { longDate, plainCredits } from '@/lib/plain-usage';
+import type { CreditTransaction } from '@/types';
 
 type AdminUserDetail = {
   id: string;
@@ -24,8 +19,6 @@ type AdminUserDetail = {
   is_active: boolean;
   created_at: string;
   subscription_tier: string;
-  subscription_status: string;
-  subscription_expires_at: string | null;
   promo_code_used: string | null;
   can_use_ai: boolean;
   can_create_documents: boolean;
@@ -33,282 +26,204 @@ type AdminUserDetail = {
   balance: number;
 };
 
-type AiUsageRow = {
-  id: string;
-  feature: string | null;
-  category: string;
-  model: string | null;
-  input_tokens: number;
-  output_tokens: number;
-  credits_consumed: number;
-  created_at: string;
+type Settings = {
+  subscription_tier: 'free' | 'pro';
+  role: 'user' | 'super_admin';
+  is_active: boolean;
+  can_use_ai: boolean;
+  can_create_documents: boolean;
+  can_use_interview_prep: boolean;
 };
 
+const settingsOf = (u: AdminUserDetail): Settings => ({
+  subscription_tier: u.subscription_tier === 'pro' ? 'pro' : 'free',
+  role: u.role === 'super_admin' ? 'super_admin' : 'user',
+  is_active: u.is_active !== false,
+  can_use_ai: u.can_use_ai !== false,
+  can_create_documents: u.can_create_documents !== false,
+  can_use_interview_prep: u.can_use_interview_prep !== false,
+});
+
 export default function AdminUserDetailPage() {
-  const params = useParams<{ id: string }>();
-  const qc = useQueryClient();
+  const { id } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [changes, setChanges] = useState<Partial<Settings>>({});
   const [amount, setAmount] = useState('50');
   const [note, setNote] = useState('Admin grant');
-  const [plan, setPlan] = useState<'free' | 'pro'>('free');
-  const [role, setRole] = useState<'user' | 'super_admin'>('user');
-  const [isActive, setIsActive] = useState(true);
-  const [canUseAi, setCanUseAi] = useState(true);
-  const [canCreateDocuments, setCanCreateDocuments] = useState(true);
-  const [canUseInterviewPrep, setCanUseInterviewPrep] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'settings' | 'credits' | null>(null);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['admin-user', params.id],
-    queryFn: () =>
-      apiFetch<{ user: AdminUserDetail; transactions: Array<Record<string, unknown>> }>(
-        `/api/admin/users/${params.id}`
-      ),
+  const { data, isError } = useQuery({
+    queryKey: ['admin-user', id],
+    queryFn: () => apiFetch<{ user: AdminUserDetail; transactions: CreditTransaction[] }>(`/api/admin/users/${id}`),
+  });
+  const usage = useQuery({
+    queryKey: ['admin-user-ai-usage', id],
+    queryFn: () => apiFetch<{ usage: AiUsageRow[] }>(`/api/admin/ai-usage?userId=${id}&limit=30`),
   });
 
-  const { data: usageData, isLoading: usageLoading } = useQuery({
-    queryKey: ['admin-user-ai-usage', params.id],
-    queryFn: () =>
-      apiFetch<{ usage: AiUsageRow[] }>(`/api/admin/ai-usage?userId=${params.id}&limit=30`),
-  });
-
-  useEffect(() => {
-    if (!data?.user) return;
-    const u = data.user;
-    setPlan(u.subscription_tier === 'pro' ? 'pro' : 'free');
-    setRole(u.role === 'super_admin' ? 'super_admin' : 'user');
-    setIsActive(u.is_active !== false);
-    setCanUseAi(u.can_use_ai !== false);
-    setCanCreateDocuments(u.can_create_documents !== false);
-    setCanUseInterviewPrep(u.can_use_interview_prep !== false);
-  }, [data?.user]);
-
-  async function adjustCredits() {
-    setSaving(true);
-    setMessage(null);
-    try {
-      await apiFetch(`/api/admin/users/${params.id}/credits/adjust`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: Number(amount), description: note }),
-      });
-      await qc.invalidateQueries({ queryKey: ['admin-user', params.id] });
-      setMessage('Credits updated.');
-    } catch {
-      setMessage('Failed to adjust credits.');
-    } finally {
-      setSaving(false);
-    }
+  const back = <BackLink href="/admin/users">Users</BackLink>;
+  if (isError) {
+    return (
+      <>
+        {back}
+        <p className="cp-problem">We couldn’t load this user.</p>
+      </>
+    );
   }
+  if (!data) return <div className="cp-wait h-80" role="status" aria-label="Loading" />;
 
-  async function saveProfile() {
-    setSaving(true);
-    setMessage(null);
+  const { user } = data;
+  const settings = { ...settingsOf(user), ...changes };
+  const set = (patch: Partial<Settings>) => setChanges((c) => ({ ...c, ...patch }));
+  const extra = Number(amount);
+
+  async function save() {
+    setBusy('settings');
     try {
-      await apiFetch(`/api/admin/users/${params.id}`, {
+      await apiFetch(`/api/admin/users/${id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          subscription_tier: plan,
-          subscription_status: plan === 'pro' ? 'active' : 'inactive',
-          role,
-          is_active: isActive,
-          can_use_ai: canUseAi,
-          can_create_documents: canCreateDocuments,
-          can_use_interview_prep: canUseInterviewPrep,
+          ...settings,
+          subscription_status: settings.subscription_tier === 'pro' ? 'active' : 'inactive',
         }),
       });
-      await qc.invalidateQueries({ queryKey: ['admin-user', params.id] });
-      setMessage('User settings saved.');
+      await queryClient.invalidateQueries({ queryKey: ['admin-user', id] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      setChanges({});
+      toast('Saved.', 'success');
     } catch {
-      setMessage('Failed to save user settings.');
+      toast('We couldn’t save that. Please try again.', 'error');
     } finally {
-      setSaving(false);
+      setBusy(null);
     }
   }
 
-  if (isLoading || !data?.user) {
-    return <p className="text-sm text-[var(--color-text-muted)]">Loading user…</p>;
+  async function adjust() {
+    setBusy('credits');
+    try {
+      await apiFetch(`/api/admin/users/${id}/credits/adjust`, {
+        method: 'POST',
+        body: JSON.stringify({ amount: extra, description: note }),
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin-user', id] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      toast('Credits changed.', 'success');
+    } catch {
+      toast('We couldn’t change the credits. Please try again.', 'error');
+    } finally {
+      setBusy(null);
+    }
   }
 
-  const user = data.user;
-
   return (
-    <div className="space-y-6">
-      <Link
-        href="/admin/users"
-        className="inline-flex items-center gap-2 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)]"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to users
-      </Link>
+    <>
+      {back}
+      <h2 className="text-[clamp(28px,3.4vw,40px)] font-semibold leading-tight tracking-[-0.035em] [overflow-wrap:anywhere]">
+        {user.full_name || user.email}
+      </h2>
+      {user.full_name ? <p className="cp-soft mt-1">{user.email}</p> : null}
 
-      <AdminPageHeader
-        title={user.full_name || user.email}
-        description={user.full_name ? user.email : undefined}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <StatusBadge status={user.is_active !== false ? 'active' : 'inactive'} />
-            <StatusBadge status={user.subscription_tier} />
-          </div>
-        }
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-4">
-          <p className="text-xs text-[var(--color-text-muted)]">Credits</p>
-          <p className="mt-1 text-xl font-semibold">{formatCredits(user.balance)}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-[var(--color-text-muted)]">Joined</p>
-          <p className="mt-1 text-sm font-medium">{new Date(user.created_at).toLocaleDateString()}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-[var(--color-text-muted)]">Promo used</p>
-          <p className="mt-1 text-sm font-medium">{user.promo_code_used ?? '—'}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-[var(--color-text-muted)]">Role</p>
-          <p className="mt-1 text-sm font-medium capitalize">{user.role.replace('_', ' ')}</p>
-        </Card>
+      <div className="mt-7 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))]">
+        <StatTile label="Credits" value={plainCredits(user.balance)} tone="azure" />
+        <StatTile label="Joined" value={new Date(user.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })} />
+        <StatTile label="Promo code" value={user.promo_code_used ?? 'None'} />
       </div>
 
-      {message ? (
-        <p className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-faint)] px-4 py-2 text-sm text-[var(--color-text-secondary)]">
-          {message}
-        </p>
-      ) : null}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="space-y-4 p-5">
-          <h3 className="font-semibold text-[var(--color-text-primary)]">Account</h3>
-          <ToggleRow
-            label="Account active"
-            description="Inactive users cannot sign in or use the API."
-            checked={isActive}
-            onChange={setIsActive}
-          />
-          <div className="space-y-3 border-t border-[var(--color-border)] pt-4">
-            <h4 className="text-sm font-medium text-[var(--color-text-primary)]">Permissions</h4>
-            <ToggleRow
-              label="AI usage"
-              description="Allow AI generation and billed API calls."
-              checked={canUseAi}
-              onChange={setCanUseAi}
-            />
-            <ToggleRow
-              label="CV & cover letter"
-              description="Allow creating and editing documents."
-              checked={canCreateDocuments}
-              onChange={setCanCreateDocuments}
-            />
-            <ToggleRow
-              label="Interview preparation"
-              description="Allow interview prep features."
-              checked={canUseInterviewPrep}
-              onChange={setCanUseInterviewPrep}
-            />
-          </div>
-        </Card>
-
-        <Card className="space-y-4 p-5">
-          <h3 className="font-semibold text-[var(--color-text-primary)]">Plan & role</h3>
-          <Select
-            label="Subscription plan"
-            value={plan}
-            onChange={(e) => setPlan(e.target.value as 'free' | 'pro')}
-            options={[
-              { value: 'free', label: 'Free' },
-              { value: 'pro', label: 'Premium' },
-            ]}
-          />
-          <Select
-            label="Role"
-            value={role}
-            onChange={(e) => setRole(e.target.value as 'user' | 'super_admin')}
-            options={[
-              { value: 'user', label: 'User' },
-              { value: 'super_admin', label: 'Super Admin' },
-            ]}
-          />
-          <Button onClick={saveProfile} disabled={saving} className="w-full">
-            Save account settings
-          </Button>
-        </Card>
-
-        <Card className="space-y-4 p-5 lg:col-span-2">
-          <h3 className="font-semibold text-[var(--color-text-primary)]">Adjust credits</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Input
-              label="Amount"
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-            <Input label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
-          </div>
-          <Button onClick={adjustCredits} disabled={saving} variant="secondary">
-            Apply adjustment
-          </Button>
-        </Card>
-      </div>
-
-      <div className="space-y-4">
-        <h3 className="font-semibold text-[var(--color-text-primary)]">API usage</h3>
-        <AdminDataTable
-          isLoading={usageLoading}
-          rows={usageData?.usage ?? []}
-          emptyMessage="No API usage recorded for this user."
-          columns={[
-            {
-              key: 'feature',
-              header: 'Feature',
-              render: (r) => r.feature ?? r.category,
-            },
-            {
-              key: 'model',
-              header: 'Model',
-              render: (r) => r.model ?? '—',
-            },
-            {
-              key: 'tokens',
-              header: 'Tokens in/out',
-              render: (r) => `${r.input_tokens}/${r.output_tokens}`,
-            },
-            {
-              key: 'credits',
-              header: 'Credits',
-              render: (r) => formatCredits(Number(r.credits_consumed)),
-            },
-            {
-              key: 'when',
-              header: 'When',
-              render: (r) => new Date(r.created_at).toLocaleString(),
-            },
-          ]}
-        />
-      </div>
-
-      <Card className="p-5">
-        <h3 className="mb-4 font-semibold text-[var(--color-text-primary)]">Recent transactions</h3>
-        <div className="space-y-2 text-sm">
-          {(data.transactions ?? []).length === 0 ? (
-            <p className="text-[var(--color-text-muted)]">No transactions yet.</p>
-          ) : (
-            (data.transactions ?? []).map((t) => (
-              <div
-                key={String(t.id)}
-                className="flex justify-between border-b border-[var(--color-border)] py-2 last:border-0"
+      <div className="mt-5 grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))]">
+        <form
+          className="cp-panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <h3 className="cp-h2 mb-5">Account</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label>
+              <span className="cp-label">Plan</span>
+              <select
+                className="cp-field"
+                value={settings.subscription_tier}
+                onChange={(e) => set({ subscription_tier: e.target.value as Settings['subscription_tier'] })}
               >
-                <span className="text-[var(--color-text-secondary)]">
-                  {String(t.type)} · {String(t.description ?? '')}
-                </span>
-                <span className="font-medium">{formatCredits(Number(t.amount))}</span>
-              </div>
-            ))
-          )}
-        </div>
-      </Card>
-    </div>
+                <option value="free">Free</option>
+                <option value="pro">Premium</option>
+              </select>
+            </label>
+            <label>
+              <span className="cp-label">Role</span>
+              <select className="cp-field" value={settings.role} onChange={(e) => set({ role: e.target.value as Settings['role'] })}>
+                <option value="user">User</option>
+                <option value="super_admin">Admin</option>
+              </select>
+            </label>
+          </div>
+          <div className="mt-4">
+            <TickRow
+              label="Can sign in"
+              hint="Turn off to suspend the account."
+              checked={settings.is_active}
+              onChange={(is_active) => set({ is_active })}
+            />
+            <TickRow label="Can use AI" checked={settings.can_use_ai} onChange={(can_use_ai) => set({ can_use_ai })} />
+            <TickRow
+              label="Can make CVs and letters"
+              checked={settings.can_create_documents}
+              onChange={(can_create_documents) => set({ can_create_documents })}
+            />
+            <TickRow
+              label="Can use interview prep"
+              checked={settings.can_use_interview_prep}
+              onChange={(can_use_interview_prep) => set({ can_use_interview_prep })}
+            />
+          </div>
+          <button type="submit" className="cp-btn mt-4" data-kind="blue" disabled={busy !== null || Object.keys(changes).length === 0}>
+            {busy === 'settings' ? 'Saving…' : 'Save'}
+          </button>
+        </form>
+
+        <form
+          className="cp-panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void adjust();
+          }}
+        >
+          <h3 className="cp-h2">Add or take credits</h3>
+          <p className="cp-soft mb-5 mt-1">A minus takes credits away.</p>
+          <div className="grid gap-4">
+            <Field label="Credits" type="number" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Field label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+          <button type="submit" className="cp-btn mt-5" data-kind="dark" disabled={busy !== null || !extra || !Number.isFinite(extra)}>
+            {busy === 'credits' ? 'Saving…' : extra < 0 ? `Take ${plainCredits(-extra)}` : `Add ${plainCredits(extra || 0)}`}
+          </button>
+        </form>
+      </div>
+
+      <h3 className="cp-h2 mb-5 mt-14">AI use</h3>
+      <DataTable
+        label="AI use"
+        rows={usage.data?.usage}
+        failed={usage.isError}
+        empty="They haven’t used AI yet."
+        minWidth={820}
+        columns={usageColumns}
+      />
+      <h3 className="cp-h2 mb-5 mt-14">Credit changes</h3>
+      <DataTable
+        label="Credit changes"
+        rows={data.transactions ?? []}
+        empty="No changes yet."
+        minWidth={560}
+        columns={[
+          { name: 'What', show: (t) => t.description || t.type.replace(/_/g, ' ') },
+          { name: 'Kind', show: (t) => t.type.replace(/_/g, ' ') },
+          { name: 'Date', show: (t) => longDate(t.created_at) },
+          { name: 'Credits', show: (t) => `${t.amount > 0 ? '+' : '−'}${plainCredits(Math.abs(Number(t.amount)))}` },
+        ]}
+      />
+    </>
   );
 }

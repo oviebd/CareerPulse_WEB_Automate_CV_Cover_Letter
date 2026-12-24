@@ -1,6 +1,8 @@
 import { MarketingSiteHeader } from '@/components/marketing/MarketingSiteHeader';
 import { LandingHashScroll } from '@/components/marketing/LandingHashScroll';
-import { MeshBackground } from '@/components/layout/MeshBackground';
+import { SiteFooter } from '@/components/marketing/SiteFooter';
+import '@/components/app/app.css';
+import '@/components/marketing/site.css';
 
 export const revalidate = 3600;
 
@@ -10,11 +12,11 @@ export default function MarketingLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)]">
-      <MeshBackground />
+    <div className="cp-app site">
       <MarketingSiteHeader />
       <LandingHashScroll />
-      <div className="relative z-10 pt-16">{children}</div>
+      {children}
+      <SiteFooter />
     </div>
   );
 }

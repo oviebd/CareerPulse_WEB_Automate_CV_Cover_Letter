@@ -30,6 +30,8 @@ export function useVoiceCapture(sessionId?: string) {
   const [voiceState, setVoiceState] = useState<VoiceState>('idle');
   const [transcript, setTranscript] = useState('');
   const [audioPath, setAudioPath] = useState<string | null>(null);
+  /** The microphone is missing, or the browser wasn't allowed to use it. */
+  const [blocked, setBlocked] = useState(false);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -59,6 +61,7 @@ export function useVoiceCapture(sessionId?: string) {
   const startListening = useCallback(async () => {
     setTranscript('');
     setAudioPath(null);
+    setBlocked(false);
     skipUploadRef.current = false;
     setVoiceState('listening');
     chunksRef.current = [];
@@ -87,6 +90,7 @@ export function useVoiceCapture(sessionId?: string) {
         recognitionRef.current = rec;
       }
     } catch {
+      setBlocked(true);
       setVoiceState('idle');
     }
   }, []);
@@ -158,6 +162,7 @@ export function useVoiceCapture(sessionId?: string) {
     transcript,
     setTranscript,
     audioPath,
+    blocked,
     startListening,
     stopListening,
     cancel,

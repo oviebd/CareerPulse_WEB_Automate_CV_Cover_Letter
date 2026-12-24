@@ -145,7 +145,7 @@ async function buildVioletEdge(
       new Paragraph({
         spacing: { after: 40 },
         children: [
-          run(theme, cvData.personal.fullName, {
+          ...run(theme, cvData.personal.fullName, {
             bold: true,
             size: 40,
             color: theme.accent,

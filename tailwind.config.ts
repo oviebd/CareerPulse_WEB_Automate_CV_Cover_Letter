@@ -12,13 +12,13 @@ const config: Config = {
   theme: {
     extend: {
       fontSize: {
-        xs: ["11px", "16px"],
-        sm: ["13px", "18px"],
-        base: ["14px", "20px"],
-        md: ["16px", "22px"],
-        lg: ["18px", "24px"],
-        xl: ["22px", "28px"],
-        "2xl": ["28px", "34px"],
+        xs: ["13px", "18px"],
+        sm: ["15px", "21px"],
+        base: ["17px", "25px"],
+        md: ["17px", "25px"],
+        lg: ["20px", "27px"],
+        xl: ["24px", "30px"],
+        "2xl": ["34px", "40px"],
       },
       colors: {
         background: "var(--background)",
@@ -42,8 +42,8 @@ const config: Config = {
         md: "var(--radius-md)",
         lg: "var(--radius-lg)",
         xl: "var(--radius-xl)",
-        card: "12px",
-        btn: "8px",
+        card: "28px",
+        btn: "22px",
         badge: "20px",
       },
       boxShadow: {

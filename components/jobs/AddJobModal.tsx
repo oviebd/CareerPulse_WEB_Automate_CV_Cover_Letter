@@ -1,147 +1,107 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Chips } from '@/components/app/parts';
 import { Modal } from '@/components/ui/modal';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { useUpsertJobApplication } from '@/hooks/useTracker';
 import { useToast } from '@/components/ui/toast';
-import type { KanbanColumn } from '@/lib/job-status-ui';
-import { COLUMN_DB_STATUSES, KANBAN_COLUMN_CONFIG, KANBAN_COLUMNS } from '@/lib/job-status-ui';
+import { useUpsertJobApplication } from '@/hooks/useTracker';
+import { STAGES, type StageId } from '@/lib/home';
 
-interface AddJobModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  /** Pre-select which column (status) the job starts in */
-  initialColumn?: KanbanColumn;
-}
+const OPEN_STAGES = STAGES.filter((s) => s.id !== 'closed').map((s) => [s.id, s.label] as [StageId, string]);
 
-export function AddJobModal({ isOpen, onClose, initialColumn = 'wishlist' }: AddJobModalProps) {
+/** Keeps track of a job applied to elsewhere. */
+export function AddJobModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const router = useRouter();
   const { toast } = useToast();
   const create = useUpsertJobApplication();
+  const [company, setCompany] = useState('');
+  const [title, setTitle] = useState('');
+  const [link, setLink] = useState('');
+  const [stage, setStage] = useState<StageId>('applied');
+  const [problem, setProblem] = useState('');
 
-  const [companyName, setCompanyName] = useState('');
-  const [jobTitle, setJobTitle] = useState('');
-  const [jobUrl, setJobUrl] = useState('');
-  const [notes, setNotes] = useState('');
-  const [column, setColumn] = useState<KanbanColumn>(initialColumn);
-
-  const canSubmit = companyName.trim().length > 0 && jobTitle.trim().length > 0;
-
-  function reset() {
-    setCompanyName('');
-    setJobTitle('');
-    setJobUrl('');
-    setNotes('');
-    setColumn(initialColumn);
-  }
-
-  function handleClose() {
-    reset();
+  function close() {
+    setCompany('');
+    setTitle('');
+    setLink('');
+    setStage('applied');
+    setProblem('');
     onClose();
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function add(e: React.FormEvent) {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (!company.trim() || !title.trim()) {
+      setProblem('Add the company and the job title.');
+      return;
+    }
     try {
-      await create.mutateAsync({
-        company_name: companyName.trim(),
-        job_title: jobTitle.trim(),
-        job_url: jobUrl.trim() || undefined,
-        notes: notes.trim() || undefined,
-        status: COLUMN_DB_STATUSES[column][0],
+      const job = await create.mutateAsync({
+        company_name: company.trim(),
+        job_title: title.trim(),
+        job_url: link.trim() || undefined,
+        status: STAGES.find((s) => s.id === stage)!.status,
       });
-      toast('Job added to tracker.', 'success');
-      handleClose();
+      toast(`${company.trim()} is added.`, 'success', {
+        label: 'Open it',
+        onClick: () => router.push(`/applications/${job.id}`),
+      });
+      close();
     } catch {
-      toast('Failed to add job. Please try again.', 'error');
+      setProblem('We couldn’t add the job. Please try again.');
     }
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Track a Job">
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <Input
-          label="Company Name *"
-          name="company_name"
-          placeholder="e.g. Stripe"
-          value={companyName}
-          onChange={(e) => setCompanyName(e.target.value)}
-          autoFocus
-          required
-        />
-        <Input
-          label="Job Title *"
-          name="job_title"
-          placeholder="e.g. Senior Software Engineer"
-          value={jobTitle}
-          onChange={(e) => setJobTitle(e.target.value)}
-          required
-        />
-        <Input
-          label="Job URL"
-          name="job_url"
-          type="url"
-          placeholder="https://..."
-          value={jobUrl}
-          onChange={(e) => setJobUrl(e.target.value)}
-        />
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-[var(--color-text-primary)]">
-            Status
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {KANBAN_COLUMNS.filter((c) => c !== 'archived').map((col) => {
-              const cfg = KANBAN_COLUMN_CONFIG[col];
-              return (
-                <button
-                  key={col}
-                  type="button"
-                  onClick={() => setColumn(col)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                    column === col
-                      ? `${cfg.borderClass} bg-[var(--color-surface-2)]`
-                      : 'border-[var(--color-border)] text-[var(--color-muted)] hover:border-[var(--color-border-hover)]'
-                  }`}
-                >
-                  {cfg.emoji} {cfg.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div>
-          <label
-            htmlFor="add-job-notes"
-            className="mb-1 block text-sm font-medium text-[var(--color-text-primary)]"
-          >
-            Notes
-          </label>
-          <textarea
-            id="add-job-notes"
-            rows={3}
-            className="w-full rounded-btn border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-primary-500)] focus:outline-none focus:shadow-[0_0_0_3px_var(--color-focus-ring)]"
-            placeholder="Any notes about this role..."
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+    <Modal isOpen={isOpen} onClose={close} title="Add a job">
+      <form onSubmit={(e) => void add(e)} className="flex flex-col gap-[18px]" noValidate>
+        <p className="cp-soft -mt-3">We’ll keep track of it.</p>
+        <label>
+          <span className="cp-label">Company</span>
+          <input
+            className="cp-field"
+            value={company}
+            autoFocus
+            onChange={(e) => {
+              setCompany(e.target.value);
+              setProblem('');
+            }}
           />
+        </label>
+        <label>
+          <span className="cp-label">Job title</span>
+          <input
+            className="cp-field"
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setProblem('');
+            }}
+          />
+        </label>
+        <div>
+          <span className="cp-label">Where are you with it?</span>
+          <Chips label="Stage" options={OPEN_STAGES} value={stage} onChange={setStage} />
         </div>
-
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={handleClose}>
+        <label>
+          <span className="cp-label">
+            Link to the advert <span className="cp-small font-normal">Optional</span>
+          </span>
+          <input className="cp-field" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} />
+        </label>
+        {problem ? (
+          <p role="alert" className="cp-bad">
+            {problem}
+          </p>
+        ) : null}
+        <div className="mt-1 flex flex-wrap gap-2">
+          <button type="submit" className="cp-btn" data-kind="blue" disabled={create.isPending}>
+            {create.isPending ? 'Adding…' : 'Add job'}
+          </button>
+          <button type="button" className="cp-btn" data-kind="plain" onClick={close}>
             Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={!canSubmit}
-            loading={create.isPending}
-          >
-            Add Job
-          </Button>
+          </button>
         </div>
       </form>
     </Modal>

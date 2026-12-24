@@ -25,6 +25,8 @@ export interface CVEditorPanelProps {
   hideFormTabBar?: boolean;
   hideKeywordsBanner?: boolean;
   hideVisibilityPanel?: boolean;
+  /** Only the fields: the title and the score are shown elsewhere. */
+  fieldsOnly?: boolean;
   templates?: any[];
   selectedTemplateId?: string;
   onTemplateChange?: (id: string) => void;
@@ -49,6 +51,7 @@ export function CVEditorPanel({
   hideFormTabBar = false,
   hideKeywordsBanner = false,
   hideVisibilityPanel = false,
+  fieldsOnly = false,
   templates = [],
   selectedTemplateId,
   onTemplateChange,
@@ -195,7 +198,8 @@ export function CVEditorPanel({
         hiddenTabs={mode === 'compact' ? undefined : undefined}
         hideVisibilityPanel={hideVisibilityPanel}
         highlightedKeywords={highlightedKeywords}
-        atsBySection={ats.sections}
+        atsBySection={fieldsOnly ? undefined : ats.sections}
+        hideIntro={fieldsOnly}
         aiJobContext={aiJobContext}
         templates={templates}
         selectedTemplateId={selectedTemplateId}

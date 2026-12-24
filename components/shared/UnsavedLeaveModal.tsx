@@ -16,20 +16,20 @@ export function UnsavedLeaveModal({
   onDiscard: () => void;
   onSaveAndLeave: () => void;
   saving?: boolean;
-  /** e.g. "CV" or "cover letter" for copy */
+  /** What is being edited, such as "CV" or "cover letter". */
   entityLabel?: string;
 }) {
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Unsaved changes">
+    <Modal isOpen={isOpen} onClose={onClose} title="Save your changes?">
       <p className="text-sm text-[var(--color-text-secondary)]">
-        You have unsaved changes. Leave without saving, or save and go back.
+        If you leave now without saving, your latest changes to this {entityLabel} are lost.
       </p>
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-          Cancel
+          Keep editing
         </Button>
         <Button variant="secondary" size="sm" onClick={onDiscard} disabled={saving}>
-          Discard
+          Leave without saving
         </Button>
         <Button
           variant="primary"

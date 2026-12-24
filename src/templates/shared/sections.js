@@ -2,11 +2,70 @@
 (function () {
   function esc(s) {
     if (s == null || s === '') return '';
-    return String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    return styled(
+      String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+    );
+  }
+
+  /** Font, size and colour of a part of the text, as a style attribute's value. */
+  function lookCss(font, size, color) {
+    return (
+      (/^[A-Za-z][A-Za-z0-9 ]*$/.test(font || '') ? "font-family:'" + font + "',sans-serif;" : '') +
+      (/^\d+(\.5)?$/.test(size || '') ? 'font-size:' + size + 'pt;' : '') +
+      (/^#[0-9a-f]{6}$/.test(color || '') ? 'color:' + color + ';' : '')
+    );
+  }
+
+  /** Bold, links, colours and so on, as written into the text by withStyledText (lib/cv-text-format.ts). */
+  function styled(h) {
+    if (!/[\ue000-\ue005]/.test(h)) return h;
+    return h
+      .replace(/\ue000([\ue010-\ue017])([^\ue001]*)\ue001([^\ue002]*)\ue002/g, function (m, f, look, text) {
+        var parts = look.split('\ue005');
+        var href = /^(https?|mailto):/i.test(parts[0]) ? parts[0] : '';
+        var css = lookCss(parts[1], parts[2], parts[3]);
+        var flags = f.charCodeAt(0) - 0xe010;
+        if (flags & 4) text = '<u>' + text + '</u>';
+        if (flags & 2) text = '<i>' + text + '</i>';
+        if (flags & 1) text = '<b>' + text + '</b>';
+        if (css) text = '<cv-s style="' + css + '">' + text + '</cv-s>';
+        return href ? '<a href="' + href + '">' + text + '</a>' : text;
+      })
+      .replace(/\ue000[\ue010-\ue017][^\ue001]*\ue001|[\ue000-\ue005]/g, '');
+  }
+
+  function plain(s) {
+    return styled(str(s)).replace(/<\/?(?:b|i|u|a|cv-s)(?: (?:href|style)="[^"]*")?>/g, '');
+  }
+
+  /** Cuts a text in two after `at` visible characters; both parts keep their styles. */
+  function splitStyled(s, at) {
+    var cut = 0;
+    var open = '';
+    var seen = 0;
+    (s.match(/\ue000[\ue010-\ue017][^\ue001]*\ue001|[\s\S]/g) || []).some(function (t) {
+      if (seen === at) return true;
+      if (t.charAt(0) === '\ue000') open = t;
+      else if (t === '\ue002') open = '';
+      else seen += 1;
+      cut += t.length;
+      return false;
+    });
+    return [s.slice(0, cut) + (open ? '\ue002' : ''), open + s.slice(cut)];
+  }
+
+  /** Bold inside bold text, or italic inside italic, has to stand out as well. */
+  function contrastStyles(root) {
+    root.querySelectorAll('b, i').forEach(function (el) {
+      if (el.className) return;
+      var around = getComputedStyle(el.parentElement);
+      if (el.tagName === 'B') el.style.fontWeight = parseInt(around.fontWeight, 10) >= 600 ? '400' : '700';
+      else el.style.fontStyle = around.fontStyle === 'normal' ? 'italic' : 'normal';
+    });
   }
 
   // Skill category labels are sometimes stored as raw lowercase/kebab keys
@@ -45,6 +104,77 @@
     return nonBlank(parts).map(esc).join(sep);
   }
 
+  /** Set only for the editor's live preview, never for the PDF (see renderUnifiedHtml). */
+  var EDIT = window.__CV_EDIT__ === true;
+  /** Path of an entry that was just added; it also shows where its dates go. */
+  var DRAFT = window.__CV_DRAFT__ || '';
+
+  /** An attribute that tells the live preview what was clicked. Nothing outside it. */
+  function mark(name, value) {
+    return EDIT && value ? ' data-' + name + '="' + esc(value) + '"' : '';
+  }
+
+  /**
+   * Escaped text that people can click and edit in the live preview. `path` is
+   * where it lives in the CV data ("experience.0.company"). Use it only for text
+   * shown exactly as typed. Outside the live preview this is just esc(value).
+   */
+  function ed(path, value, multiline) {
+    var h = esc(value);
+    if (!EDIT || !path || str(value) === '') return h;
+    // A blank field with a hint for what to type (see lib/cv-new-entry.ts).
+    if (String(value).charAt(0) === '\ue003') {
+      return '<cv-e data-p="' + esc(path) + '"' + (multiline ? ' data-multiline' : '') + ' data-hint="' + h + '"></cv-e>';
+    }
+    return '<cv-e data-p="' + esc(path) + '"' + (multiline ? ' data-multiline' : '') + '>' + h + '</cv-e>';
+  }
+
+  /** The user's own wording for headings, small labels and links, by key (lib/cv-labels.ts). */
+  var LABELS = {};
+
+  function own(key) {
+    return Object.prototype.hasOwnProperty.call(LABELS, key) ? LABELS[key] : undefined;
+  }
+
+  /** Plain word such as "Present" or "Advanced"; it is changed in the box of what it belongs to. */
+  function word(key, fallback) {
+    var o = own(key);
+    return o === undefined ? fallback : o;
+  }
+
+  /** A small label such as "GPA:". Left out when people emptied it. */
+  function lab(key, fallback) {
+    return ed('labels.' + key, word(key, fallback));
+  }
+
+  function labelled(key, fallback, valueHtml) {
+    return [lab(key, fallback), valueHtml].filter(Boolean).join(' ');
+  }
+
+  /** A heading. The template's own comes back when people empty it. */
+  function heading(key, fallback) {
+    return ed('labels.' + key, str(own(key)) || fallback);
+  }
+
+  /** joinEsc for editable parts: [[path, value], ...]. */
+  function joinEd(parts, sep) {
+    return parts
+      .filter(function (x) {
+        return str(x[1]) !== '';
+      })
+      .map(function (x) {
+        return ed(x[0], x[1]);
+      })
+      .join(sep);
+  }
+
+  /** A list of strings as joinEd parts, keeping each one's place in the CV data. */
+  function listParts(path, list) {
+    return (list || []).map(function (v, i) {
+      return [path + '.' + i, v];
+    });
+  }
+
   /** "2021-03" / "2021-03-15" -> "Mar 2021". Anything else ("2019", "Spring 2020", "2019-20") is kept as typed. */
   function formatYm(ym) {
     var s = str(ym);
@@ -66,7 +196,7 @@
   }
 
   function range(start, end, cur) {
-    return joinEsc([formatYm(start), cur ? 'Present' : formatYm(end)], ' – ');
+    return joinEsc([formatYm(start), cur ? word('present', 'Present') : formatYm(end)], ' – ');
   }
 
   function isEmpty(key, d) {
@@ -175,16 +305,8 @@
   /** Templates that list tags/technologies as plain comma-separated text instead of pills. */
   var PLAIN_LIST_IDS = { 'ats-plain': true, academic: true, executive: true, researcher: true };
 
-  function splitFullName(name) {
-    var n = str(name);
-    if (!n) return { first: '', last: '' };
-    var p = n.split(/\s+/);
-    if (p.length === 1) return { first: p[0], last: '' };
-    return { first: p.slice(0, -1).join(' '), last: p[p.length - 1] };
-  }
-
   function nameInitial(name) {
-    var n = str(name);
+    var n = plain(name);
     return n ? n.charAt(0).toUpperCase() : '?';
   }
 
@@ -231,10 +353,25 @@
     return s.length > 48 ? s.slice(0, 47) + '…' : s;
   }
 
-  function linkHtml(url, text) {
+  /** Part of a link's label key. Same as cleanId() in lib/cv-links.ts. */
+  function linkId(id, i) {
+    return String(id || 'n' + i).replace(/[^\w-]/g, '_');
+  }
+
+  /**
+   * A link with the short address or the user's own words. `key` names those words and
+   * `at` is where the link is saved (see lib/cv-links.ts); `before` goes in front of it.
+   */
+  function linkHtml(url, key, at, before) {
     var href = linkHref(url);
-    var label = esc(str(text) || linkDisplayUrl(url));
-    return href ? '<a href="' + esc(href) + '">' + label + '</a>' : label;
+    var text = ed('labels.link-' + key, str(own('link-' + key)) || linkDisplayUrl(url));
+    var h = (before || '') + (href ? '<a href="' + esc(href) + '">' + text + '</a>' : text);
+    return EDIT ? '<cv-l data-link="' + esc(at) + '">' + h + '</cv-l>' : h;
+  }
+
+  /** "Link" says nothing next to words of the user's own. */
+  function isBareLinkName(label, key) {
+    return !str(label) || (/^link$/i.test(plain(label)) && !!str(own('link-' + key)));
   }
 
   function langProfLabel(p) {
@@ -247,7 +384,8 @@
       professional: 'Proficient',
       native: 'Native',
     };
-    return m[str(p).toLowerCase()] || str(p);
+    var level = str(p).toLowerCase();
+    return word('level-' + level, m[level] || str(p));
   }
 
   function labelToNamedPersonalLinkKey(label) {
@@ -265,7 +403,7 @@
     return null;
   }
 
-  /** Every profile link the user entered, in one list: [{ label, url, named }]. */
+  /** Every profile link the user entered, in one list: [{ key, label, url, named, at, id }]. */
   function profileLinks(lk) {
     lk = lk || {};
     var out = [];
@@ -280,37 +418,82 @@
       ['googleScholar', 'Scholar'],
       ['researchGate', 'ResearchGate'],
     ].forEach(function (pr) {
-      if (str(lk[pr[0]])) out.push({ label: pr[1], url: str(lk[pr[0]]), named: true });
+      if (str(lk[pr[0]])) {
+        out.push({
+          key: pr[0], label: pr[1], url: str(lk[pr[0]]), named: true,
+          at: 'personal.links.' + pr[0], id: pr[0],
+        });
+      }
     });
-    (lk.other || []).forEach(function (item) {
+    (lk.other || []).forEach(function (item, i) {
       if (!item || !str(item.url)) return;
       var key = labelToNamedPersonalLinkKey(item.label);
       // Already listed above — unless this is a second link of the same kind.
       if (key && str(lk[key]) === str(item.url)) return;
-      out.push({ label: str(item.label), url: str(item.url), named: false });
+      out.push({
+        key: item.id ? 'other.' + item.id : '',
+        label: str(item.label),
+        url: str(item.url),
+        named: false,
+        at: 'personal.links.other.' + i,
+        id: 'other-' + linkId(item.id, i),
+      });
     });
     return out;
   }
 
   function linkWithLabel(l) {
-    return (l.named || !l.label ? '' : esc(l.label) + ': ') + linkHtml(l.url);
+    var before = l.named || isBareLinkName(l.label, l.id) ? '' : ed(l.at + '.label', l.label) + ': ';
+    return linkHtml(l.url, l.id, l.at, before);
+  }
+
+  /** Email, phone, location and address: [{ key, icon, html }]. */
+  function contactBasics(d, cfg) {
+    var p = d.personal || {};
+    return [
+      ['email', 'mail', 'personal.email', p.email],
+      ['phone', 'phone', 'personal.phone', p.phone],
+      ['location', 'pin', 'personal.location', p.location],
+      ['address', 'home', 'postalAddress', shouldSkip('address', d, cfg) ? '' : d.postalAddress],
+    ]
+      .filter(function (c) {
+        return str(c[3]) !== '';
+      })
+      .map(function (c) {
+        return { key: c[0], icon: c[1], html: ed(c[2], c[3]) };
+      });
+  }
+
+  function contactLinks(d) {
+    return profileLinks((d.personal || {}).links).map(function (l) {
+      return { key: l.key, icon: 'link', html: linkWithLabel(l) };
+    });
+  }
+
+  /** The order people chose for their contact details, or null for the template's own. */
+  function contactOrder(d) {
+    var order = (d.pageLayout || {}).contactOrder;
+    return order && order.length ? order : null;
+  }
+
+  function sortContacts(items, order) {
+    if (!order) return items;
+    function rank(it) {
+      var i = order.indexOf(it.key);
+      return i === -1 ? order.length : i;
+    }
+    return items.slice().sort(function (a, b) {
+      return rank(a) - rank(b);
+    });
   }
 
   /** Contact rows for sidebars: icon + text, one per line. */
   function sidebarContact(d, cfg) {
-    var p = d.personal || {};
-    function row(ic, inner) {
-      return '<div class="cv-ct">' + icon(ic) + '<span>' + inner + '</span></div>';
-    }
-    var h = '';
-    if (str(p.email)) h += row('mail', esc(p.email));
-    if (str(p.phone)) h += row('phone', esc(p.phone));
-    if (str(p.location)) h += row('pin', esc(p.location));
-    if (str(d.postalAddress) && !shouldSkip('address', d, cfg)) h += row('home', esc(d.postalAddress));
-    profileLinks(p.links).forEach(function (l) {
-      h += row('link', linkWithLabel(l));
-    });
-    return h;
+    return sortContacts(contactBasics(d, cfg).concat(contactLinks(d)), contactOrder(d))
+      .map(function (c) {
+        return '<div class="cv-ct"' + mark('contact', c.key) + '>' + icon(c.icon) + '<span>' + c.html + '</span></div>';
+      })
+      .join('');
   }
 
   /** Separator travels with the item before it, so a wrapped line never starts with "·". */
@@ -321,7 +504,8 @@
       items
         .map(function (it, i) {
           return (
-            '<span class="cv-contact-item">' + it + (i < items.length - 1 ? ' ·' : '') + '</span>'
+            '<span class="cv-contact-item"' + mark('contact', it.key) + '>' +
+            it.html + (i < items.length - 1 ? ' ·' : '') + '</span>'
           );
         })
         .join(' ') +
@@ -357,51 +541,66 @@
   };
 
   /** One heading style per template — every section goes through here. */
-  function section(cfg, key, fallback, inner, extraClass) {
+  function section(cfg, key, fallback, inner, extraClass, labelPath) {
     var label = (cfg.labelOverrides || {})[key] || fallback;
     return (
-      '<section class="cv-section cv-sec-' + key + (extraClass ? ' ' + extraClass : '') + '">' +
+      '<section class="cv-section cv-sec-' + key + (extraClass ? ' ' + extraClass : '') + '"' + mark('sec', key) + '>' +
       '<h2 class="' + (HEADING_CLASS[cfg.id] || 'cv-section-title') + '">' +
-      esc(label) +
+      (labelPath ? ed(labelPath, label) : heading(key, label)) +
       '</h2>' +
       inner +
       '</section>'
     );
   }
 
-  function bulletsHtml(bullets) {
-    var list = nonBlank(bullets);
+  /**
+   * `owner` holds `bullets` and, in the live preview, `bulletSources`: where each
+   * one sits in the saved list, or null when it is only part of a saved bullet.
+   */
+  function bulletsHtml(owner, path) {
+    var sources = owner.bulletSources || [];
+    var list = (owner.bullets || [])
+      .map(function (b, i) {
+        return { text: b, i: i, path: sources[i] == null ? '' : path + '.bullets.' + sources[i] };
+      })
+      .filter(function (b) {
+        return str(b.text) !== '';
+      });
     if (!list.length) return '';
+    var tag = owner.numbered ? 'ol' : 'ul';
     return (
-      '<ul class="cv-bullets">' +
+      '<' + tag + ' class="cv-bullets' + (owner.numbered ? ' cv-numbers' : '') + '">' +
       list
         .map(function (b) {
-          return '<li>' + esc(b) + '</li>';
+          var part = b.path ? '' : mark('split', path + '.bullets') + mark('nth', String(b.i));
+          return '<li' + part + '>' + ed(b.path, b.text) + '</li>';
         })
         .join('') +
-      '</ul>'
+      '</' + tag + '>'
     );
   }
 
-  function textHtml(s) {
-    return str(s) ? '<p class="cv-text">' + esc(str(s)) + '</p>' : '';
+  function textHtml(s, path) {
+    return str(s) ? '<p class="cv-text">' + ed(path, str(s), true) + '</p>' : '';
   }
 
   function mutedHtml(s) {
     return s ? '<div class="cv-muted">' + s + '</div>' : '';
   }
 
-  function technologiesRow(tech, cfg) {
-    var list = nonBlank(tech);
+  function technologiesRow(tech, cfg, path) {
+    var list = listParts(path, tech).filter(function (t) {
+      return str(t[1]) !== '';
+    });
     if (!list.length) return '';
     if (PLAIN_LIST_IDS[cfg.id]) {
-      return '<div class="cv-muted cv-tech-plain">Technologies: ' + joinEsc(list, ', ') + '</div>';
+      return '<div class="cv-muted cv-tech-plain">' + labelled('technologies', 'Technologies:', joinEd(list, ', ')) + '</div>';
     }
     return (
       '<div class="cv-tech-row">' +
       list
         .map(function (t) {
-          return '<span class="cv-tech-chip">' + esc(t) + '</span>';
+          return '<span class="cv-tech-chip">' + ed(t[0], t[1]) + '</span>';
         })
         .join('') +
       '</div>'
@@ -409,13 +608,19 @@
   }
 
   /** "Title ........ dates" line; collapses cleanly when either side is empty. */
-  function lineHtml(titleHtml, datesHtml) {
+  function lineHtml(titleHtml, datesHtml, path) {
+    if (EDIT && !datesHtml && path === DRAFT) datesHtml = 'Add dates';
     if (!titleHtml && !datesHtml) return '';
     return (
       '<div class="cv-line"><span class="cv-strong">' + titleHtml + '</span>' +
-      (datesHtml ? '<span class="cv-dates">' + datesHtml + '</span>' : '') +
+      (datesHtml ? '<span class="cv-dates"' + mark('dates', path) + '>' + datesHtml + '</span>' : '') +
       '</div>'
     );
+  }
+
+  /** A date in the middle of other text, which opens the box with dates when clicked. */
+  function datesHtml(path, h) {
+    return EDIT ? '<cv-l data-dates="' + esc(path) + '">' + h + '</cv-l>' : h;
   }
 
   function roleHtml(s) {
@@ -426,23 +631,26 @@
     return '<div class="cv-card' + (cls ? ' ' + cls : '') + '">' + inner + '</div>';
   }
 
-  function placeOf(e) {
+  function placeOf(e, path) {
     var loc = str(e.location);
-    return e.remote && !/remote/i.test(loc) ? joinEsc([loc, 'Remote'], ' · ') : esc(loc);
+    var place = ed(path + '.location', loc);
+    return e.remote && !/remote/i.test(loc) ? [place, lab('remote', 'Remote')].filter(Boolean).join(' · ') : place;
   }
 
-  function degreeOf(e) {
-    return joinEsc([e.degree, e.field], ' — ');
+  function degreeOf(e, path) {
+    return joinEd([[path + '.degree', e.degree], [path + '.field', e.field]], ' — ');
   }
 
-  function educationDetails(e, cfg) {
+  function educationDetails(e, cfg, path) {
     var h = '';
-    if (str(e.gpa)) h += mutedHtml('GPA: ' + esc(e.gpa));
+    if (str(e.gpa)) h += mutedHtml(labelled('gpa', 'GPA:', ed(path + '.gpa', e.gpa)));
     if (cfg.educationDetail !== 'academic') return h;
-    if (str(e.thesis)) h += mutedHtml('Thesis: ' + esc(e.thesis));
-    if (str(e.advisor)) h += mutedHtml('Advisor: ' + esc(e.advisor));
-    if (nonBlank(e.coursework).length) h += mutedHtml('Coursework: ' + joinEsc(e.coursework, ', '));
-    if (nonBlank(e.honors).length) h += mutedHtml('Honors: ' + joinEsc(e.honors, ', '));
+    if (str(e.thesis)) h += mutedHtml(labelled('thesis', 'Thesis:', ed(path + '.thesis', e.thesis)));
+    if (str(e.advisor)) h += mutedHtml(labelled('advisor', 'Advisor:', ed(path + '.advisor', e.advisor)));
+    if (nonBlank(e.coursework).length)
+      h += mutedHtml(labelled('coursework', 'Coursework:', joinEd(listParts(path + '.coursework', e.coursework), ', ')));
+    if (nonBlank(e.honors).length)
+      h += mutedHtml(labelled('honors', 'Honors:', joinEd(listParts(path + '.honors', e.honors), ', ')));
     return h;
   }
 
@@ -461,16 +669,20 @@
     europass: true,
   };
 
-  function ratingVisual(cfg, r) {
+  function ratingWord(r) {
+    return esc(word('rating-' + r, RATING_LABEL[r]));
+  }
+
+  function ratingVisual(cfg, r, path) {
     if (cfg.id !== 'violet-edge') {
       return (
-        '<span class="skill-label">' + RATING_LABEL[r] + '</span>' +
-        '<span class="skill-bar"><span class="skill-bar-fill" style="width:' + RATING_PCT[r] + '%"></span></span>'
+        '<span class="skill-label"' + mark('pick', path) + '>' + ratingWord(r) + '</span>' +
+        '<span class="skill-bar"' + mark('pick', path) + '><span class="skill-bar-fill" style="width:' + RATING_PCT[r] + '%"></span></span>'
       );
     }
     var dots = '';
     for (var j = 1; j <= 5; j++) dots += '<i class="skill-dot' + (j <= r ? ' on' : '') + '"></i>';
-    return '<span class="skill-dots" role="img" aria-label="' + r + ' of 5">' + dots + '</span>';
+    return '<span class="skill-dots"' + mark('pick', path) + ' role="img" aria-label="' + r + ' of 5">' + dots + '</span>';
   }
 
   /**
@@ -481,17 +693,23 @@
   function skillsHtml(d, cfg) {
     var rated = !!cfg.showSkillBars;
     return (d.skills || [])
-      .map(function (g) {
+      .map(function (g, gi) {
         var items = (g.items || [])
-          .map(function (it) {
-            return it && typeof it === 'object' ? it : { name: it };
+          .map(function (it, i) {
+            var path = 'skills.' + gi + '.items.' + i;
+            return it && typeof it === 'object'
+              ? { name: it.name, rating: it.rating, level: it.level, path: path + '.name', pick: path + '.rating' }
+              : { name: it, path: '', pick: '' };
           })
           .filter(function (it) {
             return str(it.name);
           });
         if (!items.length) return '';
-        var cat = str(g.category)
-          ? '<div class="skill-cat">' + esc(skillCatLabel(str(g.category))) + '</div>'
+        var catLabel = skillCatLabel(str(g.category));
+        var cat = catLabel
+          ? '<div class="skill-cat">' +
+            ed('skills.' + gi + '.category', catLabel) +
+            '</div>'
           : '';
         if (INLINE_SKILL_IDS[cfg.id]) {
           return (
@@ -499,9 +717,9 @@
             items
               .map(function (it) {
                 return (
-                  esc(it.name) +
+                  ed(it.path, it.name) +
                   (rated
-                    ? ' <span class="skill-inline-level">(' + RATING_LABEL[skillRatingFromItem(it)] + ')</span>'
+                    ? ' <span class="skill-inline-level"' + mark('pick', it.pick) + '>(' + ratingWord(skillRatingFromItem(it)) + ')</span>'
                     : '')
                 );
               })
@@ -515,8 +733,8 @@
           items
             .map(function (it) {
               return (
-                '<li><span class="skill-name">' + esc(it.name) + '</span>' +
-                (rated ? ratingVisual(cfg, skillRatingFromItem(it)) : '') +
+                '<li><span class="skill-name">' + ed(it.path, it.name) + '</span>' +
+                (rated ? ratingVisual(cfg, skillRatingFromItem(it), it.pick) : '') +
                 '</li>'
               );
             })
@@ -536,25 +754,34 @@
   function experienceHtml(d, cfg) {
     var timeline = TIMELINE_IDS[cfg.id];
     var cards = (d.experience || [])
-      .map(function (e) {
+      .map(function (e, i) {
+        var path = 'experience.' + i;
         var dates = range(e.startDate, e.endDate, e.current);
         var head;
         if (ROLE_FIRST_IDS[cfg.id]) {
-          var where = joinEsc([e.company], '');
-          var place = placeOf(e);
+          var where = ed(path + '.company', e.company);
+          var place = placeOf(e, path);
           head =
-            lineHtml(esc(str(e.role) || str(e.company)), dates) +
+            lineHtml(
+              str(e.role) ? ed(path + '.role', str(e.role)) : ed(path + '.company', str(e.company)),
+              dates,
+              path
+            ) +
             roleHtml(
               (str(e.role) ? where : '') + (str(e.role) && where && place ? ' · ' : '') + place
             );
         } else {
           head =
-            lineHtml(esc(str(e.company) || str(e.role)), dates) +
-            roleHtml(str(e.company) ? esc(e.role) : '') +
-            mutedHtml(placeOf(e));
+            lineHtml(
+              str(e.company) ? ed(path + '.company', str(e.company)) : ed(path + '.role', str(e.role)),
+              dates,
+              path
+            ) +
+            roleHtml(str(e.company) ? ed(path + '.role', e.role) : '') +
+            mutedHtml(placeOf(e, path));
         }
         return card(
-          head + bulletsHtml(e.bullets) + technologiesRow(e.technologies, cfg),
+          head + bulletsHtml(e, path) + technologiesRow(e.technologies, cfg, path + '.technologies'),
           'exp-block' + (timeline ? ' cv-tl-item' : '')
         );
       })
@@ -564,11 +791,20 @@
 
   function educationHtml(d, cfg) {
     return (d.education || [])
-      .map(function (e) {
+      .map(function (e, i) {
+        var path = 'education.' + i;
         return card(
-          lineHtml(esc(str(e.institution) || str(e.degree)), range(e.startDate, e.endDate, e.current)) +
-            (str(e.institution) && degreeOf(e) ? '<div class="cv-degree">' + degreeOf(e) + '</div>' : '') +
-            educationDetails(e, cfg),
+          lineHtml(
+            str(e.institution)
+              ? ed(path + '.institution', str(e.institution))
+              : ed(path + '.degree', str(e.degree)),
+            range(e.startDate, e.endDate, e.current),
+            path
+          ) +
+            (str(e.institution) && degreeOf(e, path)
+              ? '<div class="cv-degree">' + degreeOf(e, path) + '</div>'
+              : '') +
+            educationDetails(e, cfg, path),
           'edu-block'
         );
       })
@@ -577,22 +813,27 @@
 
   function projectsHtml(d, cfg) {
     return (d.projects || [])
-      .map(function (p) {
-        var links = (p.links || []).filter(function (l) {
-          return l && str(l.url);
-        });
+      .map(function (p, i) {
+        var path = 'projects.' + i;
+        var links = (p.links || [])
+          .map(function (l, n) {
+            return l && str(l.url)
+              ? { label: l.label, url: l.url, at: path + '.links.' + n, id: 'projects-' + linkId(p.id, i) + '-' + n }
+              : null;
+          })
+          .filter(Boolean);
         return card(
-          lineHtml(esc(p.name), range(p.startDate, p.endDate, p.current)) +
-            roleHtml(esc(p.role)) +
-            textHtml(p.description) +
-            bulletsHtml(p.bullets) +
-            technologiesRow(p.technologies, cfg) +
+          lineHtml(ed(path + '.name', p.name), range(p.startDate, p.endDate, p.current), path) +
+            roleHtml(ed(path + '.role', p.role)) +
+            textHtml(p.description, path + '.description') +
+            bulletsHtml(p, path) +
+            technologiesRow(p.technologies, cfg, path + '.technologies') +
             (links.length
               ? '<div class="cv-links">' +
                 links
                   .map(function (l) {
                     var generic = !str(l.label) || /^link$/i.test(str(l.label));
-                    return (generic ? '' : esc(l.label) + ': ') + linkHtml(l.url);
+                    return linkHtml(l.url, l.id, l.at, generic ? '' : ed(l.at + '.label', l.label) + ': ');
                   })
                   .join(' · ') +
                 '</div>'
@@ -611,22 +852,27 @@
     return (
       '<ol class="pub-list' + (numbered ? ' pub-list--numbered' : '') + '">' +
       (d.publications || [])
-        .map(function (p) {
+        .map(function (p, i) {
+          var path = 'publications.' + i;
           var bits = [];
-          var authors = joinEsc(p.authors, ', ');
-          var year = str(p.year) ? '(' + esc(p.year) + ')' : '';
+          var authors = joinEd(listParts(path + '.authors', p.authors), ', ');
+          var year = str(p.year) ? '(' + ed(path + '.year', p.year) + ')' : '';
           var lead = [authors, year].filter(Boolean).join(' ');
-          if (lead) bits.push(lead.replace(/\.$/, ''));
-          if (str(p.title)) bits.push(esc(str(p.title).replace(/\.$/, '')));
-          var venue = str(p.journal) ? '<em>' + esc(p.journal) + '</em>' : '';
-          var vol = esc(p.volume) + (str(p.issue) ? '(' + esc(p.issue) + ')' : '');
-          venue = [venue, vol, p.pages ? '<span class="cv-nowrap">' + esc(p.pages) + '</span>' : ''].filter(Boolean).join(', ');
+          if (lead) bits.push(lead.replace(/\.(<\/cv-e>)?$/, '$1'));
+          var title = str(p.title).replace(/\.$/, '');
+          if (str(p.title)) bits.push(ed(path + '.title', title));
+          var venue = str(p.journal) ? '<em>' + ed(path + '.journal', p.journal) + '</em>' : '';
+          var vol = ed(path + '.volume', p.volume) + (str(p.issue) ? '(' + ed(path + '.issue', p.issue) + ')' : '');
+          venue = [venue, vol, p.pages ? '<span class="cv-nowrap">' + ed(path + '.pages', p.pages) + '</span>' : ''].filter(Boolean).join(', ');
           if (venue) bits.push(venue);
           if (PUB_STATUS[p.status]) {
-            bits.push('<span class="cv-nowrap">' + PUB_STATUS[p.status] + '</span>');
+            bits.push(
+              '<span class="cv-nowrap"' + mark('pick', path + '.status') + '>' +
+              esc(word('status-' + p.status, PUB_STATUS[p.status])) + '</span>'
+            );
           }
-          if (str(p.doi)) bits.push('DOI:&nbsp;' + esc(p.doi));
-          else if (str(p.url)) bits.push(linkHtml(p.url));
+          if (str(p.doi)) bits.push([lab('doi', 'DOI:'), ed(path + '.doi', p.doi)].filter(Boolean).join('&nbsp;'));
+          else if (str(p.url)) bits.push(linkHtml(p.url, 'publications-' + linkId(p.id, i), path));
           return '<li class="pub-row">' + bits.join('. ') + '</li>';
         })
         .join('') +
@@ -636,12 +882,13 @@
 
   function researchHtml(d) {
     return (d.research || [])
-      .map(function (r) {
+      .map(function (r, i) {
+        var path = 'research.' + i;
         return card(
-          lineHtml(esc(r.title), range(r.startDate, r.endDate, r.current)) +
-            roleHtml(joinEsc([r.role, r.institution], ' · ')) +
-            textHtml(r.description) +
-            (str(r.funding) ? mutedHtml('Funding: ' + esc(r.funding)) : '')
+          lineHtml(ed(path + '.title', r.title), range(r.startDate, r.endDate, r.current), path) +
+            roleHtml(joinEd([[path + '.role', r.role], [path + '.institution', r.institution]], ' · ')) +
+            textHtml(r.description, path + '.description') +
+            (str(r.funding) ? mutedHtml(labelled('funding', 'Funding:', ed(path + '.funding', r.funding))) : '')
         );
       })
       .join('');
@@ -649,15 +896,18 @@
 
   function certificationsHtml(d) {
     return (d.certifications || [])
-      .map(function (c) {
+      .map(function (c, i) {
+        var path = 'certifications.' + i;
         return card(
-          lineHtml(esc(c.name), esc(formatYm(c.date))) +
+          lineHtml(ed(path + '.name', c.name), esc(formatYm(c.date)), path) +
             mutedHtml(
               [
-                esc(c.issuer),
-                str(c.credentialId) ? 'ID ' + esc(c.credentialId) : '',
-                str(c.expiry) ? 'Valid until ' + esc(formatYm(c.expiry)) : '',
-                str(c.url) ? linkHtml(c.url) : '',
+                ed(path + '.issuer', c.issuer),
+                str(c.credentialId) ? labelled('credential-id', 'ID', ed(path + '.credentialId', c.credentialId)) : '',
+                str(c.expiry)
+                  ? labelled('valid-until', 'Valid until', datesHtml(path + '.expiry', esc(formatYm(c.expiry))))
+                  : '',
+                str(c.url) ? linkHtml(c.url, 'certifications-' + linkId(c.id, i), path) : '',
               ]
                 .filter(Boolean)
                 .join(' · ')
@@ -670,11 +920,12 @@
 
   function awardsHtml(d) {
     return (d.awards || [])
-      .map(function (a) {
+      .map(function (a, i) {
+        var path = 'awards.' + i;
         return card(
-          lineHtml(esc(a.title), esc(formatYm(a.date))) +
-            mutedHtml(esc(a.issuer)) +
-            textHtml(a.description)
+          lineHtml(ed(path + '.title', a.title), esc(formatYm(a.date)), path) +
+            mutedHtml(ed(path + '.issuer', a.issuer)) +
+            textHtml(a.description, path + '.description')
         );
       })
       .join('');
@@ -682,11 +933,12 @@
 
   function volunteerHtml(d) {
     return (d.volunteer || [])
-      .map(function (v) {
+      .map(function (v, i) {
+        var path = 'volunteer.' + i;
         return card(
-          lineHtml(esc(v.organization), range(v.startDate, v.endDate, v.current)) +
-            roleHtml(esc(v.role)) +
-            textHtml(v.description)
+          lineHtml(ed(path + '.organization', v.organization), range(v.startDate, v.endDate, v.current), path) +
+            roleHtml(ed(path + '.role', v.role)) +
+            textHtml(v.description, path + '.description')
         );
       })
       .join('');
@@ -696,14 +948,12 @@
     return (
       '<div class="lang-list">' +
       (d.languages || [])
-        .filter(function (l) {
-          return l && str(l.name);
-        })
-        .map(function (l) {
+        .map(function (l, i) {
+          if (!l || !str(l.name)) return '';
           var prof = langProfLabel(l.proficiency);
           return (
-            '<div class="lang-row"><span class="lang-name">' + esc(l.name) + '</span>' +
-            (prof ? ' <span class="lang-prof">' + esc(prof) + '</span>' : '') +
+            '<div class="lang-row"><span class="lang-name">' + ed('languages.' + i + '.name', l.name) + '</span>' +
+            (prof ? ' <span class="lang-prof"' + mark('pick', 'languages.' + i + '.proficiency') + '>' + esc(prof) + '</span>' : '') +
             '</div>'
           );
         })
@@ -713,13 +963,15 @@
   }
 
   function interestsHtml(d, cfg) {
-    var list = nonBlank(d.interests);
-    if (PLAIN_LIST_IDS[cfg.id]) return '<div>' + joinEsc(list, ', ') + '</div>';
+    var list = listParts('interests', d.interests).filter(function (x) {
+      return str(x[1]) !== '';
+    });
+    if (PLAIN_LIST_IDS[cfg.id]) return '<div>' + joinEd(list, ', ') + '</div>';
     return (
       '<div class="interest-tags">' +
       list
         .map(function (x) {
-          return '<span class="tag">' + esc(x) + '</span>';
+          return '<span class="tag">' + ed(x[0], x[1]) + '</span>';
         })
         .join(' ') +
       '</div>'
@@ -727,8 +979,8 @@
   }
 
   /** Kept on one line; only an address too long for the column may wrap. */
-  function refEmailHtml(email) {
-    var h = esc(email);
+  function refEmailHtml(email, path) {
+    var h = ed(path, email);
     return mutedHtml(h && email.length <= 50 ? '<span class="cv-nowrap">' + h + '</span>' : h);
   }
 
@@ -736,13 +988,14 @@
     return (
       '<div class="ref-grid">' +
       (d.references || [])
-        .map(function (r) {
+        .map(function (r, i) {
+          var path = 'references.' + i;
           return card(
-            '<div class="cv-strong">' + esc(r.name) + '</div>' +
-              mutedHtml(joinEsc([r.role, r.company], ', ')) +
-              refEmailHtml(str(r.email)) +
-              mutedHtml(esc(r.phone)) +
-              mutedHtml(esc(r.relationship)),
+            '<div class="cv-strong">' + ed(path + '.name', r.name) + '</div>' +
+              mutedHtml(joinEd([[path + '.role', r.role], [path + '.company', r.company]], ', ')) +
+              refEmailHtml(str(r.email), path + '.email') +
+              mutedHtml(ed(path + '.phone', r.phone)) +
+              mutedHtml(ed(path + '.relationship', r.relationship)),
             'ref-block'
           );
         })
@@ -753,35 +1006,39 @@
 
   function customHtml(d, cfg) {
     return (d.custom || [])
-      .map(function (cs) {
+      .map(function (cs, ci) {
         var items = (cs.items || [])
-          .map(function (it) {
+          .map(function (it, i) {
+            var path = 'custom.' + ci + '.items.' + i;
             return card(
-              lineHtml(esc(it.heading), esc(formatYm(it.date))) +
-                roleHtml(esc(it.subheading)) +
-                textHtml(it.description) +
-                bulletsHtml(it.bullets)
+              lineHtml(ed(path + '.heading', it.heading), esc(formatYm(it.date)), path) +
+                roleHtml(ed(path + '.subheading', it.subheading)) +
+                textHtml(it.description, path + '.description') +
+                bulletsHtml(it, path)
             );
           })
           .join('');
-        return items ? section(cfg, 'custom', str(cs.title) || 'Additional', items) : '';
+        return items
+          ? section(cfg, 'custom', str(cs.title) || 'Additional', items, '', 'custom.' + ci + '.title')
+          : '';
       })
       .join('');
   }
 
   function headerBlock(d, cfg) {
     var p = d.personal || {};
-    var basics = [];
-    if (str(p.email)) basics.push(esc(p.email));
-    if (str(p.phone)) basics.push(esc(p.phone));
-    if (str(p.location)) basics.push(esc(p.location));
-    if (str(d.postalAddress) && !shouldSkip('address', d, cfg)) basics.push(esc(d.postalAddress));
-    var contact = contactRow(basics) + contactRow(profileLinks(p.links).map(linkWithLabel));
+    var basics = contactBasics(d, cfg);
+    var links = contactLinks(d);
+    var order = contactOrder(d);
+    // In an order of their own, all details share one row.
+    var contact = order
+      ? contactRow(sortContacts(basics.concat(links), order))
+      : contactRow(basics) + contactRow(links);
     return (
-      '<header class="cv-header">' +
+      '<header class="cv-header"' + mark('sec', 'header') + '>' +
       photoHtml(d, cfg, 'cv-photo') +
-      '<div class="cv-header-text"><h1>' + esc(p.fullName) + '</h1>' +
-      (str(p.title) ? '<div class="cv-subtitle">' + esc(p.title) + '</div>' : '') +
+      '<div class="cv-header-text"><h1>' + ed('personal.fullName', p.fullName) + '</h1>' +
+      (str(p.title) ? '<div class="cv-subtitle">' + ed('personal.title', p.title) + '</div>' : '') +
       (contact ? '<div class="cv-contact">' + contact + '</div>' : '') +
       '</div></header>'
     );
@@ -844,7 +1101,7 @@
       case 'summary':
         if (isEmpty('summary', d)) return '';
         return section(cfg, key, golden ? 'Profile' : 'Summary',
-          '<p class="cv-summary cv-text">' + esc(str(d.summary)) + '</p>');
+          '<p class="cv-summary cv-text">' + ed('summary', str(d.summary), true) + '</p>');
       case 'experience':
         return section(cfg, key, 'Experience', experienceHtml(d, cfg));
       case 'education':
@@ -898,9 +1155,9 @@
       if (key !== 'contact' && shouldSkip(key, d, cfg)) return '';
       if (!inner) return '';
       return (
-        '<section class="cv-section cv-side-sec">' +
+        '<section class="cv-section cv-side-sec"' + mark('sec', key === 'contact' ? 'header' : key) + '>' +
         '<h2 class="cv-side-title">' + (ic ? '<span class="cv-side-ico">' + icon(ic) + '</span>' : '') +
-        esc(title) + '</h2>' + inner + '</section>'
+        heading(key, title) + '</h2>' + inner + '</section>'
       );
     }
 
@@ -911,8 +1168,8 @@
 
     function nameBlock() {
       return (
-        '<h1 class="cv-side-name">' + esc(p.fullName) + '</h1>' +
-        (str(p.title) ? '<div class="cv-side-role">' + esc(p.title) + '</div>' : '')
+        '<h1 class="cv-side-name">' + ed('personal.fullName', p.fullName) + '</h1>' +
+        (str(p.title) ? '<div class="cv-side-role">' + ed('personal.title', p.title) + '</div>' : '')
       );
     }
 
@@ -925,15 +1182,23 @@
     var contact = sidebarContact(d, cfg);
 
     if (tpl === 'amber-strike') {
-      var nm = splitFullName(p.fullName);
+      var full = str(p.fullName);
+      var parts = /^([\s\S]*\S)(\s+)\S+$/.exec(plain(full));
+      var first = parts ? splitStyled(full, parts[1].length)[0] : full;
+      var last = parts ? splitStyled(full, parts[1].length + parts[2].length)[1] : '';
+      // The surname has its own colour, so while editing the name is one field around both parts.
+      var hinted = String(p.fullName || '').charAt(0) === '\ue003';
+      var name = hinted
+        ? ed('personal.fullName', p.fullName)
+        : esc(first) + (last ? ' <span class="amber-name-last">' + esc(last) + '</span>' : '');
+      if (EDIT && !hinted && name) name = '<cv-e data-p="personal.fullName">' + name + '</cv-e>';
       return columns(
         photo('amber-photo-stage') +
           side('contact', 'Contact', contact) +
           side('education', 'Education', educationHtml(d, cfg)) +
           side('references', 'References', referencesHtml(d)),
-        '<header class="amber-main-head"><h1 class="amber-name">' + esc(nm.first) +
-          (nm.last ? ' <span class="amber-name-last">' + esc(nm.last) + '</span>' : '') + '</h1>' +
-          (str(p.title) ? '<div class="amber-jobtitle">' + esc(p.title) + '</div>' : '') +
+        '<header class="amber-main-head"' + mark('sec', 'header') + '><h1 class="amber-name">' + name + '</h1>' +
+          (str(p.title) ? '<div class="amber-jobtitle">' + ed('personal.title', p.title) + '</div>' : '') +
           '</header>' +
           mainSections(order, ['personal', 'education', 'references'], d, cfg),
         true
@@ -973,8 +1238,8 @@
     // violet-edge
     return (
       '<header class="violet-banner"><div class="violet-banner-text">' +
-      '<h1 class="violet-banner-name">' + esc(p.fullName) + '</h1>' +
-      (str(p.title) ? '<div class="violet-banner-title">' + esc(p.title) + '</div>' : '') +
+      '<h1 class="violet-banner-name">' + ed('personal.fullName', p.fullName) + '</h1>' +
+      (str(p.title) ? '<div class="violet-banner-title">' + ed('personal.title', p.title) + '</div>' : '') +
       '</div>' + photoHtml(d, cfg, 'cv-photo') + '</header>' +
       columns(
         side('contact', 'Contact', contact) +
@@ -991,35 +1256,41 @@
   function buildEuropassHtml(d, cfg, order) {
     var p = d.personal || {};
 
-    function infoRow(label, valueHtml) {
+    function infoRow(label, valueHtml, key) {
       return valueHtml
-        ? '<tr><td class="eu-info-label">' + esc(label) + '</td><td>' + valueHtml + '</td></tr>'
+        ? '<tr' + mark('contact', key) + '><td class="eu-info-label">' + label + '</td><td>' + valueHtml + '</td></tr>'
         : '';
     }
 
-    function timelineRow(dates, inner, cls) {
+    function timelineRow(path, dates, inner, cls) {
+      if (EDIT && !dates && path === DRAFT) dates = 'Add dates';
       return (
-        '<div class="eu-timeline-row cv-card' + (cls ? ' ' + cls : '') + '"><div class="eu-date-col">' + dates +
+        '<div class="eu-timeline-row cv-card' + (cls ? ' ' + cls : '') + '"><div class="eu-date-col"' + mark('dates', path) + '>' + dates +
         '</div><div class="eu-content-col">' + inner + '</div></div>'
       );
     }
 
     function cefrTable() {
       return (
-        '<table class="eu-cefr-table"><thead><tr><th class="eu-lang-col">Language</th>' +
-        '<th>Listening</th><th>Reading</th><th>Spoken</th><th>Writing</th><th>Overall</th>' +
+        '<table class="eu-cefr-table"><thead><tr><th class="eu-lang-col">' + lab('cefr-language', 'Language') + '</th>' +
+        ['Listening', 'Reading', 'Spoken', 'Writing', 'Overall']
+          .map(function (h) {
+            return '<th>' + lab('cefr-' + h.toLowerCase(), h) + '</th>';
+          })
+          .join('') +
         '</tr></thead><tbody>' +
         d.languages
-          .map(function (l) {
+          .map(function (l, i) {
             var c = l.cefr || {};
-            var h = '<tr><td class="eu-lang-name">' + esc(l.name) + '</td>';
+            var h = '<tr><td class="eu-lang-name">' + ed('languages.' + i + '.name', l.name) + '</td>';
+            var pick = mark('pick', 'languages.' + i + '.proficiency');
             if (!l.cefr && str(l.proficiency).toLowerCase() === 'native') {
-              return h + '<td colspan="5" class="eu-lang-native">Native language</td></tr>';
+              return h + '<td colspan="5" class="eu-lang-native"' + pick + '>' + esc(word('level-native', 'Native language')) + '</td></tr>';
             }
             ['listening', 'reading', 'spoken', 'writing'].forEach(function (k) {
-              h += '<td>' + (esc(c[k]) || '–') + '</td>';
+              h += '<td' + mark('pick', 'languages.' + i + '.cefr.' + k) + '>' + (esc(c[k]) || '–') + '</td>';
             });
-            return h + '<td>' + esc(langProfLabel(l.proficiency)) + '</td></tr>';
+            return h + '<td' + pick + '>' + esc(langProfLabel(l.proficiency)) + '</td></tr>';
           })
           .join('') +
         '</tbody></table>'
@@ -1031,14 +1302,16 @@
       if (key === 'experience') {
         return section(cfg, key, 'Work Experience',
           d.experience
-            .map(function (e) {
-              var place = placeOf(e);
+            .map(function (e, i) {
+              var path = 'experience.' + i;
+              var place = placeOf(e, path);
               return timelineRow(
+                path,
                 range(e.startDate, e.endDate, e.current),
-                '<div class="cv-strong">' + esc(e.role) + '</div>' +
-                  roleHtml([esc(e.company), place].filter(Boolean).join(' · ')) +
-                  bulletsHtml(e.bullets) +
-                  technologiesRow(e.technologies, cfg),
+                '<div class="cv-strong">' + ed(path + '.role', e.role) + '</div>' +
+                  roleHtml([ed(path + '.company', e.company), place].filter(Boolean).join(' · ')) +
+                  bulletsHtml(e, path) +
+                  technologiesRow(e.technologies, cfg, path + '.technologies'),
                 'exp-block'
               );
             })
@@ -1047,12 +1320,14 @@
       if (key === 'education') {
         return section(cfg, key, 'Education and Training',
           d.education
-            .map(function (e) {
+            .map(function (e, i) {
+              var path = 'education.' + i;
               return timelineRow(
+                path,
                 range(e.startDate, e.endDate, e.current),
-                '<div class="cv-strong">' + degreeOf(e) + '</div>' +
-                  roleHtml(esc(e.institution)) +
-                  educationDetails(e, cfg)
+                '<div class="cv-strong">' + degreeOf(e, path) + '</div>' +
+                  roleHtml(ed(path + '.institution', e.institution)) +
+                  educationDetails(e, cfg, path)
               );
             })
             .join(''));
@@ -1066,24 +1341,40 @@
       return renderMainSection(key, d, cfg);
     }
 
-    var info =
-      infoRow('Email', esc(p.email)) +
-      infoRow('Phone', esc(p.phone)) +
-      infoRow('Address', esc(p.location)) +
-      (shouldSkip('address', d, cfg) ? '' : infoRow('Postal address', esc(d.postalAddress))) +
-      infoRow('Date of birth', esc(formatFullDate(p.dateOfBirth))) +
-      infoRow('Nationality', esc(p.nationality)) +
-      profileLinks(p.links)
-        .map(function (l) {
-          return infoRow(l.label || 'Link', linkHtml(l.url));
+    var EU_LABELS = { email: 'Email', phone: 'Phone', location: 'Address', address: 'Postal address' };
+    function infoRows(items) {
+      return items
+        .map(function (c) {
+          return infoRow(c.label, c.html, c.key);
         })
         .join('');
+    }
+    var basics = contactBasics(d, cfg).map(function (c) {
+      return { key: c.key, label: lab('info-' + c.key, EU_LABELS[c.key]), html: c.html };
+    });
+    var links = profileLinks(p.links).map(function (l) {
+      return {
+        key: l.key,
+        label: l.named || !l.label ? lab('info-' + (l.named ? l.key : 'link'), l.label || 'Link') : ed(l.at + '.label', l.label),
+        html: linkHtml(l.url, l.id, l.at),
+      };
+    });
+    var born =
+      infoRow(
+        lab('info-birth', 'Date of birth'),
+        str(p.dateOfBirth) ? datesHtml('personal.dateOfBirth', esc(formatFullDate(p.dateOfBirth))) : ''
+      ) +
+      infoRow(lab('info-nationality', 'Nationality'), ed('personal.nationality', p.nationality));
+    var euOrder = contactOrder(d);
+    var info = euOrder
+      ? infoRows(sortContacts(basics.concat(links), euOrder)) + born
+      : infoRows(basics) + born + infoRows(links);
 
     return (
-      '<header class="eu-header"><div class="eu-header-text">' +
-      '<div class="eu-label">Curriculum Vitae</div>' +
-      '<h1 class="eu-name">' + esc(p.fullName) + '</h1>' +
-      (str(p.title) ? '<div class="eu-jobtitle">' + esc(p.title) + '</div>' : '') +
+      '<header class="eu-header"' + mark('sec', 'header') + '><div class="eu-header-text">' +
+      '<div class="eu-label">' + lab('cv', 'Curriculum Vitae') + '</div>' +
+      '<h1 class="eu-name">' + ed('personal.fullName', p.fullName) + '</h1>' +
+      (str(p.title) ? '<div class="eu-jobtitle">' + ed('personal.title', p.title) + '</div>' : '') +
       '</div>' + photoHtml(d, cfg, 'eu-photo') + '</header>' +
       '<div class="cv-flow">' +
       (info ? section(cfg, 'info', 'Personal Information', '<table class="eu-info-table">' + info + '</table>') : '') +
@@ -1105,6 +1396,7 @@
     var root = document.getElementById('cv-root');
     if (!root || !d) return;
     var tpl = cfg.id;
+    LABELS = d.labels || {};
 
     document.body.className = 'cv-page tpl-' + tpl;
     if (d.meta && d.meta.colorScheme && !isPremiumTpl(tpl) && tpl !== 'europass' && tpl !== 'ats-plain') {
@@ -1112,21 +1404,25 @@
     }
 
     var saved = (d.meta && d.meta.sectionOrder) || [];
-    var order = mergeSectionOrderWithCatalog(saved, cfg.sectionOrder || []);
+    // Set when people changed the columns or order themselves (see lib/cv-page-layout.ts).
+    var page = cfg.page;
+    var order = page
+      ? ['personal'].concat(page.main, page.side)
+      : mergeSectionOrderWithCatalog(saved, cfg.sectionOrder || []);
+    // Creative's header is a full-width band; elsewhere it heads the main column.
+    var band = tpl === 'creative' ? renderMainSection('personal', d, cfg) : '';
     var html;
 
     if (tpl === 'europass') {
       html = buildEuropassHtml(d, cfg, order);
     } else if (isPremiumTpl(tpl)) {
       html = buildPremiumHtml(tpl, d, cfg, order);
-    } else if (cfg.layout === 'two-column') {
-      var sideKeys = cfg.sidebarSections || [];
-      // Creative's header is a full-width band; elsewhere it heads the main column.
-      var band = tpl === 'creative';
+    } else if (page ? page.columns !== 'one' : cfg.layout === 'two-column') {
+      var sideKeys = page ? page.side : cfg.sidebarSections || [];
       // Main column first in the DOM so extracted text starts with the name,
       // not the skills sidebar; CSS grid puts the sidebar back on the left.
       html =
-        (band ? renderMainSection('personal', d, cfg) : '') +
+        band +
         '<div class="cv-two-col"><main class="cv-main">' +
         mainSections(order, band ? sideKeys.concat('personal') : sideKeys, d, cfg) +
         '</main><aside class="cv-sidebar">' +
@@ -1137,12 +1433,16 @@
           .join('') +
         '</aside></div>';
     } else {
-      html = '<div class="cv-flow">' + mainSections(order, [], d, cfg) + '</div>';
+      html = band + '<div class="cv-flow">' + mainSections(order, band ? ['personal'] : [], d, cfg) + '</div>';
     }
 
     if (d.watermark) html += '<div class="watermark">Created with CareerPulse</div>';
     root.innerHTML = html;
+    if (root.querySelectorAll) contrastStyles(root);
   }
+
+  // The editor styles text on the page itself, between reloads.
+  if (EDIT) window.__cvContrastStyles__ = contrastStyles;
 
   render();
 })();

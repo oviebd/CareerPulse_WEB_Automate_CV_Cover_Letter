@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
-import { MeshBackground } from '@/components/layout/MeshBackground';
-import { MarketingSiteHeader } from '@/components/marketing/MarketingSiteHeader';
+import Link from 'next/link';
+import { BrandMark } from '@/components/shared/AppHeader';
+import '@/components/app/app.css';
+import '@/components/marketing/site.css';
 
 export const metadata: Metadata = {
-  title: 'Sign in — CV & Cover Letter',
-  description: 'Sign in to manage your CV and cover letters',
+  title: 'CareerPulse',
+  description: 'Sign in to manage your CVs, cover letters and interviews',
 };
 
 export default function AuthLayout({
@@ -13,10 +15,14 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)]">
-      <MeshBackground />
-      <MarketingSiteHeader />
-      <div className="relative z-10 pt-16">{children}</div>
+    <div className="cp-app door">
+      <header>
+        <Link href="/" className="cp-brand">
+          <BrandMark />
+          CareerPulse
+        </Link>
+      </header>
+      <main>{children}</main>
     </div>
   );
 }

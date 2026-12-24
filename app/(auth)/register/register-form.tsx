@@ -2,39 +2,22 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { getSession, signIn } from 'next-auth/react';
+import { GoogleButton } from '@/components/auth/GoogleButton';
 import { AUTH_GOOGLE_ENABLED } from '@/lib/auth-client';
 import { authErrorMessage } from '@/lib/auth-errors';
 import { safeRedirectPath } from '@/lib/redirect';
 
-function GoogleIcon() {
-  return (
-    <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden>
-      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-    </svg>
-  );
-}
-
 export function RegisterForm({ returnTo }: { returnTo?: string }) {
   const router = useRouter();
-  const safeNext = safeRedirectPath(returnTo);
+  const safeNext = returnTo ? safeRedirectPath(returnTo) : '/welcome';
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const onGoogle = useCallback(async () => {
-    setError(null);
-    setLoading(true);
-    await signIn('google', { callbackUrl: safeNext });
-    setLoading(false);
-  }, [safeNext]);
 
   const onRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,7 +35,7 @@ export function RegisterForm({ returnTo }: { returnTo?: string }) {
     const regJson = (await reg.json()) as { error?: string };
     if (!reg.ok) {
       setLoading(false);
-      setError(authErrorMessage(regJson.error) ?? 'Registration failed');
+      setError(authErrorMessage(regJson.error) ?? 'We couldn’t create your account. Please try again.');
       return;
     }
     const result = await signIn('credentials', {
@@ -62,7 +45,7 @@ export function RegisterForm({ returnTo }: { returnTo?: string }) {
     });
     setLoading(false);
     if (result?.error) {
-      setError('Account created but sign-in failed. Try logging in.');
+      setError('Your account is ready, but we couldn’t sign you in. Please log in.');
       return;
     }
     await getSession();
@@ -70,114 +53,74 @@ export function RegisterForm({ returnTo }: { returnTo?: string }) {
     router.refresh();
   };
 
+  const longEnough = password.length >= 8;
+
   return (
-    <div className="w-full max-w-md space-y-8">
-      <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-          Create your account
-        </h1>
-        <p className="mt-2 text-sm text-[var(--color-muted)]">
-          Start building your CV profile and cover letters.
-        </p>
-      </div>
-
-      {error ? (
-        <div
-          className="rounded-lg border border-[var(--color-accent-coral)]/40 bg-[var(--color-accent-coral)]/10 px-4 py-3 text-sm text-[var(--color-accent-coral)]"
-          role="alert"
-        >
-          {error}
-        </div>
-      ) : null}
-
-      {AUTH_GOOGLE_ENABLED ? (
-        <>
-          <button
-            type="button"
-            onClick={() => void onGoogle()}
-            disabled={loading}
-            className="flex w-full items-center justify-center gap-3 rounded-btn border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm font-medium text-[var(--color-text-primary)] shadow-sm transition hover:bg-[var(--color-hover-surface)] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <GoogleIcon />
-            {loading ? 'Redirecting…' : 'Continue with Google'}
+    <div className="door-box cp-rise">
+      <h1>
+        Let’s get you
+        <span>that interview.</span>
+      </h1>
+      <div className="door-form">
+        {AUTH_GOOGLE_ENABLED ? <GoogleButton next={safeNext} disabled={loading} /> : null}
+        <form onSubmit={onRegister}>
+          <label>
+            <span className="cp-label">Your name</span>
+            <input
+              className="cp-field"
+              name="fullName"
+              type="text"
+              autoComplete="name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
+          </label>
+          <label>
+            <span className="cp-label">Email</span>
+            <input
+              className="cp-field"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label>
+            <span className="cp-label">Password</span>
+            <input
+              className="cp-field"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              aria-describedby="password-hint"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <span id="password-hint" className={`cp-small mt-1.5 block pl-1 ${longEnough ? '!text-[var(--cp-good)]' : ''}`}>
+              {longEnough ? 'Good password length' : 'At least 8 characters'}
+            </span>
+          </label>
+          {error ? (
+            <p role="alert" className="cp-bad">
+              {error}
+            </p>
+          ) : null}
+          <button type="submit" className="cp-btn" data-kind="blue" data-full disabled={loading}>
+            {loading ? 'Creating your account…' : 'Create my account'}
           </button>
-
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-[var(--color-border)]" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase tracking-wide">
-              <span className="bg-[var(--color-background)] px-2 text-[var(--color-muted)]">
-                Or register with email
-              </span>
-            </div>
-          </div>
-        </>
-      ) : null}
-
-      <form onSubmit={onRegister} className="space-y-4">
-        <div>
-          <label htmlFor="register-name" className="block text-sm font-medium text-[var(--color-text-primary)]">
-            Full name
-          </label>
-          <input
-            id="register-name"
-            name="fullName"
-            type="text"
-            autoComplete="name"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            className="mt-1 w-full rounded-btn border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] outline-none ring-[var(--color-primary)] transition placeholder:text-[var(--color-muted)] focus:ring-2"
-          />
-        </div>
-        <div>
-          <label htmlFor="register-email" className="block text-sm font-medium text-[var(--color-text-primary)]">
-            Email
-          </label>
-          <input
-            id="register-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-btn border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] outline-none ring-[var(--color-primary)] transition placeholder:text-[var(--color-muted)] focus:ring-2"
-          />
-        </div>
-        <div>
-          <label htmlFor="register-password" className="block text-sm font-medium text-[var(--color-text-primary)]">
-            Password
-          </label>
-          <input
-            id="register-password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-btn border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] outline-none ring-[var(--color-primary)] transition placeholder:text-[var(--color-muted)] focus:ring-2"
-          />
-          <p className="mt-1 text-xs text-[var(--color-muted)]">At least 8 characters.</p>
-        </div>
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-btn bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white shadow transition hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {loading ? 'Creating account…' : 'Create account'}
-        </button>
-      </form>
-
-      <p className="text-center text-sm text-[var(--color-muted)]">
-        Already have an account?{' '}
+        </form>
+      </div>
+      <p className="cp-soft mt-5">
+        Have an account?{' '}
         <Link
           href={returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : '/login'}
-          className="font-medium text-[var(--color-primary)] hover:underline"
+          className="cp-link"
         >
-          Sign in
+          Log in
         </Link>
       </p>
     </div>

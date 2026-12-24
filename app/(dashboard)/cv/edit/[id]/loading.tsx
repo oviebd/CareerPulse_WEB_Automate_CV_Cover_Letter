@@ -1,5 +1,1 @@
-import CVEditLoading from '../loading';
-
-export default function CVEditIdLoading() {
-  return <CVEditLoading />;
-}
+export { PageLoading as default } from '@/components/app/PageLoading';

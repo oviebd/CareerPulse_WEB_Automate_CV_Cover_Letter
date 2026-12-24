@@ -5,6 +5,8 @@ import {
   universalToProfilePayload,
 } from '@/lib/cv-universal-bridge';
 import { computeCompletionPercentage } from '@/lib/cv-completion';
+import { carryEntryExtra } from '@/lib/cv-entry-extra';
+import { carryTextFormats, pruneTextFormats } from '@/lib/cv-text-format';
 
 /**
  * Optimised CV from `/api/cv/optimise` is `JSON.stringify(optimised_cv)`.
@@ -25,6 +27,27 @@ export function parseOptimisedCvText(raw: string | undefined): {
   } catch {
     return { ok: false, message: 'CV data could not be parsed as JSON.' };
   }
+}
+
+/**
+ * The AI only rewrites the content. The layout, the user's own wording, numbered lists
+ * and text styles always come from the CV it started from.
+ */
+export function keepOwnDesign(original: CVData, optimised: CVData): CVData {
+  const next: CVData = {
+    ...carryEntryExtra(original, migrateLegacyCVData(optimised)),
+    pageLayout: original.pageLayout,
+    labels: original.labels,
+    textFormats: undefined,
+  };
+  const formats = original.textFormats ?? [];
+  // In a rewritten text there is no telling which words were styled, unless all were.
+  const whole = formats.filter(
+    ({ text, marks }) => marks.length === 1 && marks[0].from === 0 && marks[0].to === text.length
+  );
+  const carried = carryTextFormats({ ...original, textFormats: whole }, next).textFormats ?? [];
+  const partial = formats.filter((f) => !whole.includes(f));
+  return pruneTextFormats({ ...next, textFormats: [...carried, ...partial] });
 }
 
 /** Serialise editor `CVData` to the flat JSON shape used by optimise flows. */

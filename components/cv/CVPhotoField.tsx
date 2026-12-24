@@ -1,9 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { uploadFileWithProgress } from '@/lib/file-upload-client';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { CV_PHOTO_ACCEPT, useCvPhotoUpload } from '@/hooks/useCvPhotoUpload';
 
 type Props = {
   photoUrl: string | null | undefined;
@@ -12,55 +11,13 @@ type Props = {
 
 export function CVPhotoField({ photoUrl, onPhotoUrl }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const userId = useAuthStore((s) => s.user?.id);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { upload, busy, error: err } = useCvPhotoUpload();
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setErr('Please choose a JPEG, PNG, or WebP image.');
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setErr('Image must be 2MB or smaller.');
-      return;
-    }
-    if (!userId) {
-      setErr('You need to be signed in.');
-      return;
-    }
-    setErr(null);
-    setBusy(true);
-    try {
-      const ext =
-        file.type === 'image/png'
-          ? 'png'
-          : file.type === 'image/webp'
-            ? 'webp'
-            : 'jpg';
-      const path = `${userId}/cv-photo-${Date.now()}.${ext}`;
-      const { error: upErr, publicUrl } = await uploadFileWithProgress(
-        'cv-photos',
-        path,
-        file,
-        { cacheControl: '3600', upsert: true },
-        () => {}
-      );
-      if (upErr) {
-        setErr(upErr.message);
-        return;
-      }
-      if (!publicUrl) {
-        setErr('Could not get public URL for photo.');
-        return;
-      }
-      onPhotoUrl(publicUrl);
-    } finally {
-      setBusy(false);
-    }
+    const url = file && (await upload(file));
+    if (url) onPhotoUrl(url);
   }
 
   return (
@@ -78,7 +35,7 @@ export function CVPhotoField({ photoUrl, onPhotoUrl }: Props) {
           <input
             ref={inputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={CV_PHOTO_ACCEPT}
             className="hidden"
             onChange={(e) => void onFile(e)}
           />

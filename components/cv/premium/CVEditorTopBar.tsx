@@ -13,13 +13,15 @@ import {
   Redo2,
   Maximize2,
   MoreHorizontal,
+  MousePointerClick,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
 import { EditorIconButton } from '@/components/cv/premium/EditorIconButton';
 
-export type CVEditorFocusMode = 'default' | 'editor' | 'preview';
+/** `page`: the full-screen editor in components/cv/on-page. */
+export type CVEditorFocusMode = 'default' | 'page' | 'editor' | 'preview';
 
 export interface CVEditorTopBarProps {
   backHref: string;
@@ -82,9 +84,15 @@ const FOCUS_MODES: {
   icon: typeof LayoutGrid;
 }[] = [
   {
+    id: 'page',
+    label: 'Edit on page',
+    hint: 'Type on the CV itself, move sections, change the style',
+    icon: MousePointerClick,
+  },
+  {
     id: 'default',
-    label: 'Default layout',
-    hint: 'Sections, editor, and live preview together',
+    label: 'Form and preview',
+    hint: 'Sections, form, and live preview together',
     icon: LayoutGrid,
   },
   {

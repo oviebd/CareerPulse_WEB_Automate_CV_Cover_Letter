@@ -1,48 +1,92 @@
 'use client';
 
 import Link from 'next/link';
-import { UpgradePlans } from '@/components/billing/UpgradePlans';
+import { useState } from 'react';
+import { PageTitle, Tick } from '@/components/app/parts';
+import { PremiumPlan, TermPicker } from '@/components/billing/UpgradePlans';
+import type { BillingInterval } from '@/lib/paddle/plans';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { TIER_LIMITS } from '@/types';
+
+const FREE = [
+  'Write and edit your CVs',
+  'Track every application',
+  'See your score for a job',
+  '50 AI credits to try',
+];
+
+const COMPARE = [
+  ['CVs and cover letters', 'Yes', 'Yes'],
+  ['Application tracker', 'Yes', 'Yes'],
+  ['Score for each job', 'Yes', 'Yes'],
+  ['AI credits', '50 to start', '700 a month'],
+  ['Fix my score for me', 'No', 'Yes'],
+  ['PDF and Word downloads', 'No', 'Yes'],
+  ['Interview prep', 'No', 'Yes'],
+];
 
 export default function PricingPage() {
   const user = useAuthStore((s) => s.user);
   const initialized = useAuthStore((s) => s.initialized);
-  const free = TIER_LIMITS.free;
-  const allowCheckout = initialized && Boolean(user);
+  const [term, setTerm] = useState<BillingInterval>('yearly');
+  const signedIn = initialized && Boolean(user);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-16">
-      <h1 className="font-display text-3xl font-semibold text-[var(--color-text-primary)]">Simple pricing</h1>
-      <p className="mt-2 text-[var(--color-muted)]">
-        Billed in USD through Paddle. Start free — upgrade when you need Premium features.
-      </p>
-      <div className="mt-10 grid gap-6 sm:grid-cols-2">
-        <div className="glass-panel rounded-card border border-[var(--color-border)] p-6 shadow-sm">
-          <div className="text-sm font-medium uppercase tracking-wide text-[var(--color-muted)]">Free</div>
-          <div className="mt-2 font-display text-3xl font-bold text-[var(--color-text-primary)]">$0</div>
-          <ul className="mt-4 space-y-2 text-sm text-[var(--color-muted)]">
-            <li>Manual CV editing & PDF export</li>
-            <li>Application tracker</li>
-            <li>{free.generationsPerMonth} tailored applications / month</li>
-            <li>ATS score visibility</li>
-          </ul>
-          <Link
-            href={user ? '/dashboard' : '/register'}
-            className="mt-6 inline-block rounded-btn border-2 border-[var(--color-border)] px-4 py-2 text-sm font-semibold"
-          >
-            {user ? 'Go to dashboard' : 'Get started'}
-          </Link>
-        </div>
-        <div className="space-y-4">
-          <UpgradePlans allowCheckout={allowCheckout} />
-          {!allowCheckout && (
-            <p className="text-sm text-[var(--color-muted)]">
-              Create an account to subscribe, or manage billing later under Settings → Billing.
-            </p>
-          )}
-        </div>
+    <main className="site-wrap w-full max-w-[1064px] pb-24 pt-14 md:pt-[88px]">
+      <PageTitle size="huge" soft="Upgrade when you need it." className="!justify-center text-center">
+        Start free.
+      </PageTitle>
+      <div className="mt-8 flex justify-center">
+        <TermPicker value={term} onChange={setTerm} />
       </div>
+
+      <div className="plans cp-rise mt-10" style={{ animationDelay: '.1s' }}>
+        <section className="plan">
+          <h2>Free</h2>
+          <p className="plan-price">$0</p>
+          <p>For as long as you like</p>
+          <ul className="cp-ticks">
+            {FREE.map((text) => (
+              <li key={text}>
+                <Tick />
+                {text}
+              </li>
+            ))}
+          </ul>
+          <Link href={signedIn ? '/dashboard' : '/register'} className="cp-btn" data-kind="card" data-full>
+            {signedIn ? 'Go to Home' : 'Start free'}
+          </Link>
+        </section>
+        <PremiumPlan term={term} allowCheckout={signedIn} />
+      </div>
+      <p className="cp-small mt-6 text-center">
+        Prices in US dollars. Payments by Paddle. Need more credits? Add 300 for $5 or 650 for $10.
+      </p>
+
+      <section className="mt-24">
+        <h2 className="cp-title mb-6" data-size="small">
+          Compare the two
+        </h2>
+        <table className="plan-table">
+          <thead>
+            <tr>
+              <th scope="col" className="cp-small">
+                What you get
+              </th>
+              <th scope="col">Free</th>
+              <th scope="col">Premium</th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARE.map(([what, free, premium]) => (
+              <tr key={what}>
+                <th scope="row">{what}</th>
+                <td className={free === 'No' ? 'text-[var(--cp-ink-3)]' : undefined}>{free}</td>
+                <td>{premium}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
     </main>
   );
 }

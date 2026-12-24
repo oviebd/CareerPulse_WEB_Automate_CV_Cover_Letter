@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
 export function Tabs({
@@ -15,37 +14,18 @@ export function Tabs({
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        'flex gap-1 overflow-x-auto border-b border-[var(--color-border)]',
-        className
-      )}
-    >
-      {tabs.map((t) => {
-        const selected = value === t.id;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => onChange(t.id)}
-            className={cn(
-              'relative isolate whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium transition',
-              selected
-                ? 'text-[var(--color-primary)]'
-                : 'text-[var(--color-muted)] hover:text-[var(--color-text-primary)]'
-            )}
-          >
-            {selected ? (
-              <motion.span
-                layoutId="activeTab"
-                className="absolute inset-0 -z-10 rounded-full bg-[var(--color-primary-100)]"
-                transition={{ duration: 0.2 }}
-              />
-            ) : null}
-            {t.label}
-          </button>
-        );
-      })}
+    <div className={cn('-mx-1 flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]', className)} role="group">
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          className="cp-chip"
+          aria-pressed={value === t.id}
+          onClick={() => onChange(t.id)}
+        >
+          {t.label}
+        </button>
+      ))}
     </div>
   );
 }

@@ -13,15 +13,15 @@ export function Progress({
   return (
     <div
       className={cn(
-        'h-2 w-full overflow-hidden rounded-full bg-[var(--color-progress-track)]',
+        'cp-bar w-full',
         className
       )}
     >
       <div
         className={cn(
-          'h-full rounded-full transition-all duration-300',
+          'h-full rounded-full transition-all duration-700',
           colorClass ??
-            'bg-gradient-to-r from-[var(--color-primary-500)] to-[var(--color-accent-mint)]'
+            'bg-[var(--cp-blue)]'
         )}
         style={{ width: `${v}%` }}
       />

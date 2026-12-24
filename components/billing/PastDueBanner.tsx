@@ -1,45 +1,20 @@
 'use client';
 
-import { AlertTriangle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { apiFetch } from '@/lib/api-fetch';
-import { useToast } from '@/components/ui/toast';
-import { useState } from 'react';
+import { useBillingPortal } from '@/hooks/useBillingPortal';
 
 export function PastDueBanner({ canManageBilling }: { canManageBilling: boolean }) {
-  const { toast } = useToast();
-  const [loading, setLoading] = useState(false);
-
-  async function openPortal() {
-    setLoading(true);
-    try {
-      const result = await apiFetch<{ url: string }>('/api/billing/portal', { method: 'POST' });
-      window.location.href = result.url;
-    } catch (error) {
-      toast(error instanceof Error ? error.message : 'Could not open billing portal.', 'error');
-      setLoading(false);
-    }
-  }
-
+  const portal = useBillingPortal();
   return (
-    <div
-      role="status"
-      className="flex flex-col gap-3 rounded-xl border border-[var(--color-warning)]/40 bg-[var(--color-warning)]/10 p-4 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-warning)]" />
-        <div>
-          <p className="text-sm font-semibold text-[var(--color-text-primary)]">Payment past due</p>
-          <p className="mt-0.5 text-sm text-[var(--color-muted)]">
-            Your last payment failed. Update your payment method to keep Premium without interruption.
-          </p>
-        </div>
+    <section className="cp-problem cp-split !rounded-[32px] !p-8" role="alert">
+      <div>
+        <h2 className="cp-h2">Your last payment didn’t go through.</h2>
+        <p className="mt-1">Update your card to keep Premium.</p>
       </div>
-      {canManageBilling && (
-        <Button variant="secondary" size="sm" onClick={() => void openPortal()} loading={loading}>
-          Update payment method
-        </Button>
-      )}
-    </div>
+      {canManageBilling ? (
+        <button type="button" className="cp-btn" data-kind="white" disabled={portal.opening} onClick={portal.open}>
+          {portal.opening ? 'Opening…' : 'Update card'}
+        </button>
+      ) : null}
+    </section>
   );
 }
