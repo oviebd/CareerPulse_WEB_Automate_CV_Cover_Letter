@@ -2,12 +2,22 @@ import { existsSync, readFileSync } from 'fs';
 import path from 'path';
 import puppeteer, { type Browser, type LaunchOptions } from 'puppeteer';
 import type { CVData } from '@/src/types/cv.types';
+import { withCleanBullets } from '@/lib/cv-bullets';
 import { applyCvSectionVisibility } from '@/lib/cv-section-visibility';
 import { TEMPLATE_CONFIGS } from '@/src/config/templateConfig';
 import { normalizeTemplateId } from '@/src/utils/cvDefaults';
 import type { TemplateId } from '@/src/types/cv.types';
+import { TIGHTEN_STEPS, withPreviewPages } from '@/src/services/previewPages';
+import {
+  embedTemplateFonts,
+  hasTemplateFont,
+  linkTemplateFonts,
+} from '@/src/services/templateFonts';
 
 let browser: Browser | null = null;
+
+/** Default in the editor's font picker; treated as "use the template's own font". */
+const DEFAULT_FONT_FAMILY = 'Inter';
 
 const PUPPETEER_ARGS = [
   '--no-sandbox',
@@ -73,7 +83,7 @@ function readUtf8(p: string): string {
  * Build printable HTML: inject CV JSON, template config, shared renderer, and CSS.
  */
 export function renderUnifiedHtml(cvData: CVData): string {
-  const data = applyCvSectionVisibility(cvData, cvData.sectionVisibility);
+  const data = withCleanBullets(applyCvSectionVisibility(cvData, cvData.sectionVisibility));
   const tid = normalizeTemplateId(data.meta.templateId) as TemplateId;
   const dir = templateDir(tid);
   const indexPath = path.join(dir, 'index.html');
@@ -102,26 +112,28 @@ export function renderUnifiedHtml(cvData: CVData): string {
   cfg.showSkillBars =
     Boolean(data.showSkillProficiency) &&
     (cfg.showSkillBars || cfg.showsSkillRatingInCv);
-  const fontFam = (data.meta.fontFamily || 'Inter').trim() || 'Inter';
-  const fontParam = encodeURIComponent(fontFam).replace(/%20/g, '+');
-  const fontHref = `https://fonts.googleapis.com/css2?family=${fontParam}:wght@300;400;500;600;700&display=swap`;
+  // Inter is the editor default, i.e. "no choice made": leave --cv-font unset so
+  // each template keeps its own typeface (e.g. Academic's serif).
+  const picked = (data.meta.fontFamily || '').trim();
+  const userFont =
+    picked !== DEFAULT_FONT_FAMILY && hasTemplateFont(picked) ? picked : null;
+  html = linkTemplateFonts(html, userFont ? [userFont] : []);
 
   const pageSize = data.meta.pageSize === 'Letter' ? 'Letter' : 'A4';
-  const pageRule = `@page { size: ${pageSize}; margin: 14mm 16mm; }`;
-  const inlineCss = `<style>\n${pageRule}\n${baseCss}\n${styleCss}\n</style>`;
-  html = html.replace('</head>', `${inlineCss}\n</head>`);
-
-  html = html.replace(
-    /<link\s+id="gf"\s+href="[^"]*"/,
-    `<link id="gf" href="${fontHref}"`
-  );
+  // Zero margin: the templates supply it as padding — see "Page model" in base.css.
+  const pageRule = `@page { size: ${pageSize}; margin: 0; }`;
+  const fontRule = userFont
+    ? `:root { --cv-font: '${userFont}', system-ui, sans-serif; }`
+    : '';
+  const inlineCss = `<style>\n${pageRule}\n${fontRule}\n${baseCss}\n${styleCss}\n</style>`;
+  html = html.replace('</head>', () => `${inlineCss}\n</head>`);
 
   const boot = `
 <script>window.__CV_DATA__=${safeScriptJson(data)};</script>
 <script>window.__TEMPLATE_CONFIG__=${safeScriptJson(cfg)};</script>
 <script>\n${sectionsJs}\n</script>
 `;
-  html = html.replace('</body>', `${boot}\n</body>`);
+  html = html.replace('</body>', () => `${boot}\n</body>`);
   return html;
 }
 
@@ -143,7 +155,7 @@ export async function generatePDFFromHtml(
   const b = await getBrowser();
   const page = await b.newPage();
   const pageSize = opts?.pageSize ?? 'A4';
-  await page.setContent(html, { waitUntil: 'load', timeout: 60000 });
+  await page.setContent(embedTemplateFonts(html), { waitUntil: 'load', timeout: 60000 });
   await page.evaluate(() => document.fonts.ready).catch(() => undefined);
   await page.setViewport({
     width: 1200,
@@ -159,7 +171,7 @@ export async function generatePDFFromHtml(
     displayHeaderFooter: Boolean(footer),
     headerTemplate: '<span></span>',
     footerTemplate: footer
-      ? `<div style="width:100%;font-size:8px;color:#94a3b8;text-align:center;font-family:Inter,system-ui,sans-serif;padding-top:2mm;">${escapeFooterHtml(footer)} — Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>`
+      ? `<div style="width:100%;-webkit-print-color-adjust:exact;font-size:8px;color:#94a3b8;text-align:center;font-family:Inter,system-ui,sans-serif;padding-top:2mm;">${escapeFooterHtml(footer)} — Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>`
       : '<span></span>',
     margin: footer
       ? { top: '14mm', bottom: '18mm', left: '16mm', right: '16mm' }
@@ -167,22 +179,6 @@ export async function generatePDFFromHtml(
   });
   await page.close();
   return Buffer.from(pdf);
-}
-
-/** Step-wise CSS squeeze applied by "fit to N pages" — font-size floors at 9pt. */
-const FIT_SCALE_STEPS = [1, 0.97, 0.94, 0.91, 0.9] as const;
-
-function applyFitScale(html: string, scale: number): string {
-  if (scale >= 1) return html;
-  const bodyPt = Math.max(9, Math.round(10 * scale * 10) / 10);
-  const css = `<style>
-    .cv-page { font-size: ${bodyPt}pt !important; }
-    .cv-section { margin-bottom: ${(12 * scale).toFixed(1)}pt !important; }
-    .cv-section-title { margin: ${(16 * scale).toFixed(1)}pt 0 ${(8 * scale).toFixed(1)}pt !important; }
-    .cv-card, .exp-block, .edu-block, .proj-block { margin-bottom: ${(10 * scale).toFixed(1)}pt !important; }
-    .cv-bullets { margin-top: ${(6 * scale).toFixed(1)}pt !important; }
-  </style>`;
-  return html.replace('</head>', `${css}</head>`);
 }
 
 async function countPdfPages(buf: Buffer): Promise<number> {
@@ -204,28 +200,48 @@ async function countPdfPages(buf: Buffer): Promise<number> {
   }
 }
 
-export async function generateCVPdf(cvData: CVData): Promise<Buffer> {
-  const pdfOpts = {
-    pageSize: cvData.meta.pageSize ?? ('A4' as const),
-    printBg: true,
-    footerName: cvData.meta.showPageFooter
-      ? cvData.personal.fullName || undefined
-      : undefined,
-  };
-  const target = cvData.meta.fitPages;
-  const baseHtml = renderUnifiedHtml(cvData);
-  if (!target) {
-    return generatePDFFromHtml(baseHtml, pdfOpts);
-  }
+function pageFooterName(cvData: CVData): string | undefined {
+  return cvData.meta.showPageFooter
+    ? cvData.personal.fullName || undefined
+    : undefined;
+}
 
-  let lastPdf = await generatePDFFromHtml(baseHtml, pdfOpts);
-  for (const scale of FIT_SCALE_STEPS) {
-    const html = applyFitScale(baseHtml, scale);
-    const pdf = await generatePDFFromHtml(html, pdfOpts);
-    lastPdf = pdf;
-    if ((await countPdfPages(pdf)) <= target) break;
+/** On-screen preview split into the same pages as `generateCVPdf`. */
+export function renderPagedPreviewHtml(cvData: CVData): string {
+  return withPreviewPages(renderUnifiedHtml(cvData), {
+    pageSize: cvData.meta.pageSize,
+    footerName: pageFooterName(cvData),
+    fitPages: cvData.meta.fitPages,
+    avoidShortLastPage: true,
+  });
+}
+
+/** Lets the preview choose how much to shorten the CV, so that the PDF always matches it. */
+async function chooseTightenCss(cvData: CVData): Promise<string> {
+  const page = await (await getBrowser()).newPage();
+  try {
+    await page.setContent(embedTemplateFonts(renderPagedPreviewHtml(cvData)), {
+      waitUntil: 'load',
+      timeout: 60000,
+    });
+    await page.waitForFunction(() => document.documentElement.dataset.pageCount, {
+      timeout: 15000,
+    });
+    const step = await page.evaluate(() => Number(document.documentElement.dataset.tightenStep));
+    return step ? TIGHTEN_STEPS[step - 1] : '';
+  } finally {
+    await page.close();
   }
-  return lastPdf;
+}
+
+export async function generateCVPdf(cvData: CVData): Promise<Buffer> {
+  const css = await chooseTightenCss(cvData);
+  const html = renderUnifiedHtml(cvData).replace('</head>', () => `<style>${css}</style></head>`);
+  return generatePDFFromHtml(html, {
+    pageSize: cvData.meta.pageSize ?? 'A4',
+    printBg: true,
+    footerName: pageFooterName(cvData),
+  });
 }
 
 /** Page count for the "fit to N pages" editor warning badge. */
@@ -238,7 +254,7 @@ export async function generateCVPreview(cvData: CVData): Promise<string> {
   const html = renderUnifiedHtml(cvData);
   const b = await getBrowser();
   const page = await b.newPage();
-  await page.setContent(html, { waitUntil: 'load', timeout: 60000 });
+  await page.setContent(embedTemplateFonts(html), { waitUntil: 'load', timeout: 60000 });
   await page.evaluate(() => document.fonts.ready).catch(() => undefined);
   await page.setViewport({
     width: 794,

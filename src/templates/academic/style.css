@@ -1,27 +1,17 @@
-/* Academic — serif, dense, publications-first for PhD/Researchers */
+/* Academic — serif, dense, publications-first for PhD/Researchers.
+   Gelasio is a web font with Georgia's metrics: same look on every server. */
 .cv-page {
-  font-family: var(--cv-font, 'Georgia', 'Cambria', serif);
-  font-size: 9.5pt;
-  line-height: 1.35;
+  font-family: var(--cv-font, 'Gelasio', 'Georgia', serif);
+  font-size: 10pt;
+  line-height: 1.38;
 }
-.cv-header h1 {
-  font-weight: 700;
-  font-family: var(--cv-font, 'Georgia', 'Cambria', serif);
+.cv-section {
+  margin-bottom: 11pt;
 }
 .cv-section-title {
-  letter-spacing: 0.12em;
-  font-family: var(--cv-font, 'Georgia', 'Cambria', serif);
+  letter-spacing: 0.1em;
   border-bottom-color: #334155;
 }
-.pub-list {
-  margin: 0;
-  padding-left: 14pt;
-}
-.pub-row {
-  margin-bottom: 6pt;
-  text-align: justify;
-}
 .cv-role {
-  font-style: italic;
   font-weight: 400;
 }

@@ -25,7 +25,9 @@ import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { useJobApplications, useUpsertJobApplication } from '@/hooks/useTracker';
+import { DocumentPrintPreviewFrame } from '@/components/shared/DocumentPrintPreviewFrame';
 import { ExportMenu } from '@/components/shared/ExportMenu';
+import { usePreviewBlobUrl } from '@/hooks/usePreviewBlobUrl';
 import { useRequirePremium } from '@/hooks/useRequirePremium';
 import { useSubscription } from '@/hooks/useSubscription';
 import { canAccessFeature } from '@/lib/subscription';
@@ -585,6 +587,7 @@ function TrackerPreviewModal({
   const { tier } = useSubscription();
   const { requirePremium, openGoPremium } = useRequirePremium();
   const [html, setHtml] = useState('');
+  const previewUrl = usePreviewBlobUrl(html);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
 
@@ -710,11 +713,7 @@ function TrackerPreviewModal({
             <Loader2 className="h-10 w-10 animate-spin text-[var(--color-primary-500)]" />
           </div>
         ) : (
-          <iframe
-            title="Preview"
-            className="min-h-[480px] w-full bg-white"
-            srcDoc={html}
-          />
+          <DocumentPrintPreviewFrame src={previewUrl} title={title} />
         )}
       </div>
     </Modal>

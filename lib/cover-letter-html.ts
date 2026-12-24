@@ -1,5 +1,7 @@
 import { injectTemplateData } from '@/lib/pdf';
 import { resolveEffectiveTier } from '@/lib/dev-subscription';
+import { withPreviewPages } from '@/src/services/previewPages';
+import { linkTemplateFonts } from '@/src/services/templateFonts';
 import type { CoverLetterDocxVars } from '@/lib/cover-letter-docx/types';
 
 /** Escape a value injected into the raw `{{key}}` HTML templates via string replacement. */
@@ -68,7 +70,13 @@ export function buildCoverLetterVariables(
     job_title: jobTitle,
     hiring_manager_name: hiringManager,
     salutation,
-    closing: options?.templateId === 'cl-formal' ? 'Yours faithfully,' : 'Sincerely,',
+    // Formal convention: "faithfully" only when the recipient isn't named.
+    closing:
+      options?.templateId !== 'cl-formal'
+        ? 'Sincerely,'
+        : hiringManager
+          ? 'Yours sincerely,'
+          : 'Yours faithfully,',
     date,
     contact_line: contactLine,
     contact_and_date: [contactLine, date].filter(Boolean).join(' · '),
@@ -94,7 +102,7 @@ export function applyCoverLetterWatermark(
   if (tier !== 'free') return html;
   return html.replace(
     '</body>',
-    '<div style="position:fixed;bottom:10mm;right:10mm;font-size:9px;color:#64748b;">Created with CareerPulse</div></body>'
+    '<div style="position:fixed;bottom:7mm;right:10mm;font-size:9px;color:#64748b;">Created with CareerPulse</div></body>'
   );
 }
 
@@ -117,14 +125,26 @@ export function injectPreviewStyles(html: string): string {
   return html.replace('</head>', `<style>${previewCss}</style></head>`);
 }
 
+/** Blank lines separate paragraphs. Real <p> elements let the browser keep each one
+ * whole at a page break, which runs of <br/> prevent. */
+function letterBodyToHtml(escaped: string): string {
+  return escaped
+    .replace(/\r\n?/g, '\n')
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `<p>${p.replaceAll('\n', '<br/>')}</p>`)
+    .join('');
+}
+
 /** Escape every variable for the `{{key}}` HTML templates; `cover_letter_body`
- * additionally gets its newlines turned into `<br/>` after escaping, so a
- * `<script>` or `<b>` typed into the letter body renders as literal text. */
+ * is split into paragraphs after escaping, so a `<script>` or `<b>` typed into
+ * the letter body renders as literal text. */
 function escapeVarsForHtml(vars: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(vars)) {
     const escaped = escapeHtml(value ?? '');
-    out[key] = key === 'cover_letter_body' ? escaped.replaceAll('\n', '<br/>') : escaped;
+    out[key] = key === 'cover_letter_body' ? letterBodyToHtml(escaped) : escaped;
   }
   return out;
 }
@@ -133,11 +153,13 @@ export function renderCoverLetterPageHtml(
   templateHtml: string,
   vars: Record<string, string>,
   subscriptionTier: string | null | undefined,
-  { preview = false }: { preview?: boolean } = {}
+  /** `thumbnail`: one continuous sheet for cards. `pages`: split like the PDF. */
+  { preview }: { preview?: 'thumbnail' | 'pages' } = {}
 ): string {
-  let html = injectTemplateData(templateHtml, escapeVarsForHtml(vars));
+  let html = injectTemplateData(linkTemplateFonts(templateHtml), escapeVarsForHtml(vars));
   html = applyCoverLetterWatermark(html, subscriptionTier);
-  if (preview) html = injectPreviewStyles(html);
+  if (preview === 'thumbnail') html = injectPreviewStyles(html);
+  if (preview === 'pages') html = withPreviewPages(html);
   return html;
 }
 
@@ -149,7 +171,10 @@ export function sampleCoverLetterPlainText(): string {
   ].join('\n\n');
 }
 
-export function getSampleCoverLetterPreviewVars(accent: string): Record<string, string> {
+export function getSampleCoverLetterPreviewVars(
+  accent: string,
+  templateId?: string
+): Record<string, string> {
   return buildCoverLetterVariables(
     {
       full_name: 'Alex Rahman',
@@ -163,6 +188,7 @@ export function getSampleCoverLetterPreviewVars(accent: string): Record<string, 
       company_name: 'Acme Corp',
       job_title: 'Senior Product Manager',
     },
-    accent
+    accent,
+    { templateId }
   );
 }

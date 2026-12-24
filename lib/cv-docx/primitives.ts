@@ -14,17 +14,14 @@ import {
 } from 'docx';
 import type { DocxBlock, DocxTheme } from './types';
 
-/** Short host-only display text for a URL, matching linkDisplayUrl() in sections.js. */
+/** Readable address, e.g. "linkedin.com/in/me". Matches linkDisplayUrl() in sections.js. */
 export function linkDisplayUrl(href: string): string {
-  const u = (href ?? '').trim();
-  if (!u) return '';
-  try {
-    const url = new URL(u.includes('//') ? u : `https://${u}`);
-    const h = url.hostname.replace(/^www\./, '');
-    return h.length > 32 ? `${h.slice(0, 29)}…` : h;
-  } catch {
-    return u.length > 36 ? `${u.slice(0, 33)}…` : u;
-  }
+  const s = (href ?? '')
+    .trim()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/+$/, '');
+  return s.length > 48 ? `${s.slice(0, 47)}…` : s;
 }
 
 /** A clickable hyperlink run with short display text instead of the full URL. */

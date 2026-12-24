@@ -1,276 +1,148 @@
+/* Amber Strike — charcoal sidebar, amber accents, condensed headings */
 .tpl-amber-strike {
+  --side-w: 34%;
+  --side-bg: #2c2c2c;
   --accent: #f5c518;
-  --sidebar-bg: #2c2c2c;
-  --sidebar-text: #ccc;
-  --sidebar-title: #f5c518;
-  --body-text: #444;
   --heading-text: #2c2c2c;
+  --display: var(--cv-font, 'Roboto Condensed', Roboto, sans-serif);
+  font-family: var(--cv-font, Roboto, system-ui, sans-serif);
+  color: #3f3f3f;
 }
 
-.tpl-amber-strike.cv-page {
-  font-family: Roboto, system-ui, sans-serif;
-  color: var(--body-text);
-  background: #fff;
+/* Sidebar */
+.cv-sidebar {
+  color: #d4d4d4;
 }
-
-.tpl-amber-strike .amber-grid {
-  grid-template-columns: 34% 1fr;
-  gap: 0;
-  min-height: 100vh;
-}
-
-.tpl-amber-strike .amber-side {
-  background: var(--sidebar-bg);
-  color: var(--sidebar-text);
-  padding: 18pt 14pt 14pt;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.tpl-amber-strike .amber-photo-stage {
-  position: relative;
-  width: 110px;
-  height: 110px;
-  margin-bottom: 16pt;
-}
-
-/* Subtle geometric accent tucked behind the photo frame — kept inside the
-   photo-stage bounds and low-opacity so it reads as intentional styling
-   rather than a stray shape floating off the edge. */
-.tpl-amber-strike .amber-shape {
-  position: absolute;
-  z-index: 0;
-  opacity: 0.55;
-}
-
-.tpl-amber-strike .amber-shape-rect {
-  width: 34px;
-  height: 26px;
-  background: var(--accent);
-  top: 2px;
-  right: 2px;
-  border-radius: 2px;
-  transform: rotate(12deg);
-}
-
-.tpl-amber-strike .amber-shape-tri {
-  width: 0;
-  height: 0;
-  border-left: 16px solid transparent;
-  border-right: 16px solid transparent;
-  border-top: 22px solid #1a1a1a;
-  left: 2px;
-  bottom: 2px;
-  transform: rotate(-8deg);
-}
-
-.tpl-amber-strike .amber-photo {
-  position: relative;
-  z-index: 1;
-  width: 110px;
-  height: 110px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid #fff;
-  display: block;
-}
-
-.tpl-amber-strike .amber-photo--initial {
+.cv-side-title {
   display: flex;
   align-items: center;
-  justify-content: center;
-  background: var(--accent);
-  color: #2c2c2c;
-  font-weight: 700;
-  font-size: 28px;
-  border: none;
-}
-
-.tpl-amber-strike .amber-side-hd {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--sidebar-title);
-  font-size: 11px;
+  gap: 6pt;
+  color: var(--accent);
+  font-size: 9.5pt;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  margin: 14pt 0 6pt;
 }
-
-.tpl-amber-strike .amber-pill {
-  width: 4px;
-  height: 20px;
-  border-radius: 2px;
+.cv-side-title::before {
+  content: '';
+  width: 3pt;
+  height: 13pt;
+  border-radius: 1.5pt;
   background: var(--accent);
-  flex-shrink: 0;
+}
+.cv-sidebar .cv-strong {
+  color: #fff;
+}
+.cv-sidebar .cv-muted,
+.cv-sidebar .cv-dates {
+  font-size: 8.5pt;
+  color: #b3b3b3;
+}
+.cv-sidebar .cv-ico {
+  color: var(--accent);
 }
 
-.tpl-amber-strike .amber-side-body {
-  margin-bottom: 4pt;
+/* Geometric accents peek out from behind the photo, so they only exist with one. */
+.amber-photo-stage {
+  position: relative;
+  width: 84pt;
+  height: 84pt;
+  margin: 0 auto 14pt;
+}
+.amber-photo-stage::before,
+.amber-photo-stage::after {
+  content: '';
+  position: absolute;
+  background: var(--accent);
+}
+.amber-photo-stage::before {
+  width: 28pt;
+  height: 28pt;
+  top: -3pt;
+  right: -3pt;
+  transform: rotate(12deg);
+}
+.amber-photo-stage::after {
+  width: 20pt;
+  height: 20pt;
+  bottom: -1pt;
+  left: -1pt;
+  background: #555;
+  transform: rotate(-14deg);
+}
+.cv-photo {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 84pt;
+  height: 84pt;
+  border-radius: 50%;
+  border: 2pt solid #fff;
+}
+.cv-photo--initial {
+  background: var(--accent);
+  color: #2c2c2c;
 }
 
-.tpl-amber-strike .amber-line {
-  margin-bottom: 4pt;
-  word-break: break-word;
+/* Main */
+.amber-main-head {
+  margin-bottom: 13pt;
+  padding-bottom: 10pt;
+  border-bottom: 0.75pt solid #e0e0e0;
 }
-
-.tpl-amber-strike .amber-line a {
-  color: var(--sidebar-text);
-}
-
-.tpl-amber-strike .amber-edu-inst,
-.tpl-amber-strike .amber-ref {
-  margin-bottom: 8pt;
-}
-
-.tpl-amber-strike .amber-muted {
-  color: #999;
-  font-size: 11px;
-}
-
-.tpl-amber-strike .amber-main {
-  padding: 18pt 16pt 14pt;
-}
-
-.tpl-amber-strike .amber-main-head {
-  margin-bottom: 14pt;
-  padding-bottom: 12pt;
-  border-bottom: 1px solid #e8e8e8;
-}
-
-.tpl-amber-strike .amber-name {
-  font-family: 'Roboto Condensed', Roboto, sans-serif;
-  font-size: 28px;
+.amber-name {
+  font-family: var(--display);
+  font-size: 23pt;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.12;
+  color: var(--heading-text);
   margin: 0;
 }
-
-.tpl-amber-strike .amber-name-first {
-  color: var(--heading-text);
+/* Darker than the accent: pure amber text on white is barely legible in print. */
+.amber-name-last {
+  color: #b8860b;
 }
-
-.tpl-amber-strike .amber-name-last {
-  color: var(--accent);
-}
-
-.tpl-amber-strike .amber-jobtitle {
-  margin-top: 6pt;
-  font-size: 12px;
-  letter-spacing: 0.14em;
+.amber-jobtitle {
+  margin-top: 4pt;
+  font-size: 9.5pt;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #888;
+  color: #6b6b6b;
 }
-
-.tpl-amber-strike .amber-main .cv-section-title {
-  font-family: 'Roboto Condensed', Roboto, sans-serif;
-  font-size: 15px;
+.amber-sec-title {
+  font-family: var(--display);
+  font-size: 12.5pt;
   font-weight: 700;
   color: var(--heading-text);
-  text-transform: none;
-  letter-spacing: 0;
-  border-bottom: none;
-  padding-bottom: 4pt;
-  margin-bottom: 8pt;
-  position: relative;
 }
-
-.tpl-amber-strike .amber-main .cv-section-title::after {
+.amber-sec-title::after {
   content: '';
   display: block;
-  width: 40px;
-  height: 3px;
-  background: var(--accent);
-  margin-top: 4pt;
-}
-
-.tpl-amber-strike .amber-sec-title {
-  font-family: 'Roboto Condensed', Roboto, sans-serif;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--heading-text);
-  margin-bottom: 8pt;
-  padding-bottom: 4pt;
-}
-
-.tpl-amber-strike .amber-sec-title::after {
-  content: '';
-  display: block;
-  width: 40px;
-  height: 3px;
-  background: var(--accent);
-  margin-top: 4pt;
-}
-
-.tpl-amber-strike .amber-exp-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8pt;
-}
-
-.tpl-amber-strike .amber-exp-co {
-  font-weight: 700;
-  color: var(--heading-text);
-}
-
-.tpl-amber-strike .amber-exp-date {
-  font-size: 11px;
-  color: #888;
-  white-space: nowrap;
-}
-
-.tpl-amber-strike .amber-exp-role {
-  font-style: italic;
-  color: #777;
+  width: 30pt;
+  height: 2.25pt;
   margin-top: 2pt;
-}
-
-.tpl-amber-strike .amber-exp-loc {
-  font-size: 10px;
-  color: #999;
-}
-
-.tpl-amber-strike .amber-bullets li::marker {
-  color: var(--accent);
-}
-
-.tpl-amber-strike .amber-main .skill-bar {
-  width: 120px;
-  height: 4px;
-  background: #e8e8e8;
-  margin-left: auto;
-}
-
-.tpl-amber-strike .amber-main .skill-bar-fill {
   background: var(--accent);
 }
-
-.tpl-amber-strike .amber-main .skill-bullet-list .skill-row,
-.tpl-amber-strike .amber-main .skill-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8pt;
+.cv-main .cv-strong {
+  color: var(--heading-text);
 }
-
-@media print {
-  /* Avoid forcing a full viewport row height in print (wastes vertical space on page 1). */
-  .tpl-amber-strike .amber-grid {
-    min-height: 0;
-  }
-
-  .tpl-amber-strike .amber-side {
-    min-height: 0;
-  }
-
-  /*
-   * Allow main-column sections to split across pages so the following section can
-   * start in leftover space. Cards (.cv-card) still use base.css break-inside: avoid.
-   */
-  .tpl-amber-strike .amber-main .cv-section {
-    page-break-inside: auto;
-    break-inside: auto;
-  }
+.cv-main .cv-role {
+  font-weight: 400;
+  color: #5f5f5f;
+}
+.cv-main .cv-dates,
+.cv-main .cv-muted {
+  color: #6b6b6b;
+}
+.cv-bullets li::marker {
+  color: #d9a900;
+}
+.skill-bar-fill {
+  background: var(--accent);
+}
+/* Wide column: two skill lists side by side */
+.skill-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16pt;
 }

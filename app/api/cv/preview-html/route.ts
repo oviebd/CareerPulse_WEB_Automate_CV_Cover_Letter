@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/session';
 import { getSampleCVData } from '@/lib/cv-sample-data';
-import { looseProfileToCVData, renderTemplate } from '@/lib/pdf';
-import { renderUnifiedHtml } from '@/src/services/pdfRenderer';
+import { looseProfileToCVData } from '@/lib/pdf';
+import { renderPagedPreviewHtml, renderUnifiedHtml } from '@/src/services/pdfRenderer';
 import { ALL_TEMPLATE_IDS, TEMPLATE_CONFIGS } from '@/src/config/templateConfig';
 import { normalizeTemplateId } from '@/src/utils/cvDefaults';
 import type { TemplateId } from '@/src/types/cv.types';
@@ -82,7 +82,8 @@ export async function POST(request: Request) {
       accent_color: accent,
       watermark: false,
     });
-    const html = renderTemplate(tid, cvData);
+    cvData.meta.templateId = tid;
+    const html = renderPagedPreviewHtml(cvData);
     return new NextResponse(html, {
       status: 200,
       headers: {

@@ -103,7 +103,8 @@ function eduToEntry(e: Education): EducationEntry {
     degree: e.degree,
     field_of_study: e.field,
     start_date: e.startDate,
-    end_date: e.endDate || null,
+    end_date: e.current ? null : e.endDate || null,
+    is_current: e.current,
     gpa: e.gpa ?? null,
     description: null,
   };
@@ -117,7 +118,7 @@ function entryToEdu(e: EducationEntry): Education {
     field: e.field_of_study ?? '',
     startDate: e.start_date,
     endDate: e.end_date ?? '',
-    current: false,
+    current: Boolean(e.is_current),
     gpa: e.gpa ?? undefined,
   };
 }
@@ -131,7 +132,8 @@ function projToEntry(p: Project): ProjectEntry {
     links: (p.links ?? []) as ProjectEntry['links'],
     url: p.links?.[0]?.url ?? null,
     start_date: p.startDate ?? null,
-    end_date: p.endDate ?? null,
+    end_date: p.current ? null : p.endDate ?? null,
+    is_current: Boolean(p.current),
   };
 }
 
@@ -146,6 +148,7 @@ function entryToProj(p: ProjectEntry): Project {
     links: p.links ?? [],
     startDate: p.start_date ?? undefined,
     endDate: p.end_date ?? undefined,
+    current: Boolean(p.is_current),
     featured: false,
   };
 }
@@ -173,17 +176,18 @@ function entryToCert(c: CertificationEntry): Certification {
   };
 }
 
+/** Older data has two levels the editor does not offer. */
+export function toEditorProficiency(p: Language['proficiency']): LanguageEntry['proficiency'] {
+  if (p === 'conversational') return 'intermediate';
+  if (p === 'professional') return 'fluent';
+  return p;
+}
+
 function langToEntry(l: Language, i: number): LanguageEntry {
-  const prof =
-    l.proficiency === 'basic'
-      ? 'basic'
-      : l.proficiency === 'conversational'
-        ? 'intermediate'
-        : 'fluent';
   const entry: LanguageEntry = {
     id: `lang-${i}`,
     language: l.name,
-    proficiency: prof,
+    proficiency: toEditorProficiency(l.proficiency),
   };
   if (l.cefr) entry.cefr = l.cefr;
   return entry;
@@ -192,12 +196,7 @@ function langToEntry(l: Language, i: number): LanguageEntry {
 function entryToLang(l: LanguageEntry): Language {
   const lang: Language = {
     name: l.language,
-    proficiency:
-      l.proficiency === 'native'
-        ? 'native'
-        : l.proficiency === 'basic'
-          ? 'basic'
-          : 'professional',
+    proficiency: l.proficiency,
   };
   if (l.cefr) lang.cefr = l.cefr as Language['cefr'];
   return lang;

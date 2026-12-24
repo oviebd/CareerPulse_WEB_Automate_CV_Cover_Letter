@@ -15,6 +15,10 @@ export type DocumentPreviewMetrics = {
   contentHeight: number;
   scale: number;
   visualHeight: number;
+  /** Pages in a paged preview (see src/templates/shared/paginate.js); 1 otherwise. */
+  pageCount: number;
+  /** On-screen distance from the top of one page to the top of the next. */
+  pageStride: number;
 };
 
 type Props = {
@@ -37,6 +41,33 @@ type Props = {
   injectOverrides?: (iframe: HTMLIFrameElement) => void;
 };
 
+type PagedPreview = { count: number; width: number; stride: number };
+
+/** Page layout reported by paginate.js, or null for a continuous preview. */
+function readPages(iframe: HTMLIFrameElement | null): PagedPreview | null {
+  try {
+    const data = iframe?.contentDocument?.documentElement.dataset;
+    if (!data?.pageCount) return null;
+    return {
+      count: Number(data.pageCount),
+      width: Number(data.pageWidth),
+      stride: Number(data.pageStride),
+    };
+  } catch {
+    return null; // cross-origin
+  }
+}
+
+/** True until a paged preview has been split; its height means nothing before that. */
+function isPaginating(iframe: HTMLIFrameElement): boolean {
+  try {
+    const win = iframe.contentWindow as (Window & { __PAGES__?: unknown }) | null;
+    return Boolean(win?.__PAGES__) && !readPages(iframe);
+  } catch {
+    return false;
+  }
+}
+
 function measureIframeContentHeight(iframe: HTMLIFrameElement): number {
   try {
     const doc = iframe.contentDocument;
@@ -57,7 +88,7 @@ function measureIframeContentHeight(iframe: HTMLIFrameElement): number {
         bodyRect ? Math.ceil(bodyRect.height) : 0,
         MIN_PREVIEW_HEIGHT
       );
-      return Math.ceil(h) + HEIGHT_MEASURE_BUFFER;
+      return Math.ceil(h) + (readPages(iframe) ? 0 : HEIGHT_MEASURE_BUFFER);
     } finally {
       iframe.style.height = prevH;
     }
@@ -87,45 +118,51 @@ export function DocumentPrintPreviewFrame({
   const iframeDocRoRef = useRef<ResizeObserver | null>(null);
   const [baseScale, setBaseScale] = useState(0.2);
   const [contentHeight, setContentHeight] = useState(MIN_PREVIEW_HEIGHT);
+  const [docWidth, setDocWidth] = useState(DOCUMENT_PREVIEW_WIDTH);
 
   const zoomFactor = zoom / 100;
+  // Read through a ref: callbacks held by the iframe's observers outlive a render.
+  const zoomFactorRef = useRef(zoomFactor);
+  zoomFactorRef.current = zoomFactor;
   const scale = baseScale * zoomFactor;
   const visualHeight = contentHeight * scale;
   const isThumbnail = variant === 'thumbnail';
 
   const emitMetrics = useCallback(
     (height: number, base: number) => {
+      const pages = readPages(iframeRef.current);
+      const s = base * zoomFactorRef.current;
       onMetricsChange?.({
         contentHeight: height,
-        scale: base * zoomFactor,
-        visualHeight: height * base * zoomFactor,
+        scale: s,
+        visualHeight: height * s,
+        pageCount: pages?.count ?? 1,
+        pageStride: (pages?.stride ?? height) * s,
       });
     },
-    [onMetricsChange, zoomFactor]
+    [onMetricsChange]
   );
 
-  const scheduleMeasure = useCallback(() => {
+  const measure = useCallback(() => {
     const iframe = iframeRef.current;
-    if (!iframe) return;
-    const run = () => {
-      const h = measureIframeContentHeight(iframe);
-      setContentHeight(h);
-      const w = wrapRef.current?.clientWidth ?? 0;
-      const base = w > 0 ? w / DOCUMENT_PREVIEW_WIDTH : baseScale;
-      emitMetrics(h, base);
-    };
-    run();
-    requestAnimationFrame(run);
-    requestAnimationFrame(() => requestAnimationFrame(run));
-    window.setTimeout(run, 80);
-    window.setTimeout(run, 400);
-    window.setTimeout(run, 900);
-  }, [baseScale, emitMetrics]);
+    const wrapWidth = wrapRef.current?.clientWidth ?? 0;
+    if (!iframe || !wrapWidth || isPaginating(iframe)) return;
+    const height = measureIframeContentHeight(iframe);
+    const width = readPages(iframe)?.width ?? DOCUMENT_PREVIEW_WIDTH;
+    setContentHeight(height);
+    setDocWidth(width);
+    setBaseScale(wrapWidth / width);
+    emitMetrics(height, wrapWidth / width);
+  }, [emitMetrics]);
 
-  useEffect(() => {
-    if (!src) return;
-    setContentHeight(MIN_PREVIEW_HEIGHT);
-  }, [src]);
+  const scheduleMeasure = useCallback(() => {
+    measure();
+    requestAnimationFrame(measure);
+    requestAnimationFrame(() => requestAnimationFrame(measure));
+    window.setTimeout(measure, 80);
+    window.setTimeout(measure, 400);
+    window.setTimeout(measure, 900);
+  }, [measure]);
 
   useEffect(() => {
     return () => {
@@ -140,19 +177,19 @@ export function DocumentPrintPreviewFrame({
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth;
       if (w > 0) {
-        const base = w / DOCUMENT_PREVIEW_WIDTH;
+        const base = w / docWidth;
         setBaseScale(base);
         emitMetrics(contentHeight, base);
       }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [contentHeight, emitMetrics]);
+  }, [contentHeight, docWidth, emitMetrics]);
 
   useEffect(() => {
     const w = wrapRef.current?.clientWidth ?? 0;
-    if (w > 0) emitMetrics(contentHeight, w / DOCUMENT_PREVIEW_WIDTH);
-  }, [zoom, contentHeight, emitMetrics]);
+    if (w > 0) emitMetrics(contentHeight, w / docWidth);
+  }, [zoom, contentHeight, docWidth, emitMetrics]);
 
   const onIframeLoad = useCallback(() => {
     const iframe = iframeRef.current;
@@ -166,13 +203,7 @@ export function DocumentPrintPreviewFrame({
     try {
       const doc = iframe.contentDocument;
       if (!doc?.body) return;
-      const remeasure = () => {
-        const h = measureIframeContentHeight(iframe);
-        setContentHeight(h);
-        const w = wrapRef.current?.clientWidth ?? 0;
-        if (w > 0) emitMetrics(h, w / DOCUMENT_PREVIEW_WIDTH);
-      };
-      const ro = new ResizeObserver(remeasure);
+      const ro = new ResizeObserver(measure);
       ro.observe(doc.body);
       ro.observe(doc.documentElement);
       iframeDocRoRef.current = ro;
@@ -185,7 +216,7 @@ export function DocumentPrintPreviewFrame({
     } catch {
       // ignore cross-origin
     }
-  }, [injectOverrides, scheduleMeasure, emitMetrics]);
+  }, [injectOverrides, measure, scheduleMeasure]);
 
   return (
     <div ref={wrapRef} className={cn('w-full', className)}>
@@ -210,7 +241,7 @@ export function DocumentPrintPreviewFrame({
           <div
             className="absolute left-0 top-0 origin-top-left"
             style={{
-              width: DOCUMENT_PREVIEW_WIDTH,
+              width: docWidth,
               height: contentHeight,
               transform: `scale(${scale})`,
             }}
@@ -220,7 +251,7 @@ export function DocumentPrintPreviewFrame({
               title={title}
               src={src}
               className="pointer-events-none block max-w-none border-0 bg-white"
-              width={DOCUMENT_PREVIEW_WIDTH}
+              width={docWidth}
               height={contentHeight}
               onLoad={onIframeLoad}
             />

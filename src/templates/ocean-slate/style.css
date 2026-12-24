@@ -1,278 +1,107 @@
+/* Ocean Slate — deep-blue sidebar, teal accents */
 .tpl-ocean-slate {
+  --side-w: 33%;
+  --side-bg: #0d3349;
   --accent: #00c9a7;
-  --sidebar-bg: #0d3349;
-  --sidebar-text: #b0c8d8;
-  --body-text: #3d3d3d;
+  /* Teal dark enough to read as small text on white */
+  --accent-ink: #007a66;
   --heading-text: #0d3349;
+  font-family: var(--cv-font, 'Nunito Sans', system-ui, sans-serif);
+  color: #3d3d3d;
 }
 
-.tpl-ocean-slate.cv-page {
-  font-family: 'Nunito Sans', system-ui, sans-serif;
-  color: var(--body-text);
-  background: #fff;
+/* Sidebar */
+.cv-sidebar {
+  color: #c3d6e2;
 }
-
-.tpl-ocean-slate .ocean-grid {
-  grid-template-columns: 33% 1fr;
-  gap: 0;
-  min-height: 100vh;
+.ocean-photo-wrap {
+  margin-bottom: 11pt;
 }
-
-.tpl-ocean-slate .ocean-side {
-  background: var(--sidebar-bg);
-  color: var(--sidebar-text);
-  padding: 18pt 14pt;
-  font-size: 11px;
-}
-
-.tpl-ocean-slate .ocean-photo-wrap {
-  margin-bottom: 12pt;
-}
-
-.tpl-ocean-slate .ocean-photo {
-  width: 100px;
-  height: 100px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid #fff;
-  display: block;
-}
-
-.tpl-ocean-slate .ocean-photo--initial {
+.cv-photo {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 78pt;
+  height: 78pt;
+  border-radius: 50%;
+  border: 2.25pt solid #fff;
+}
+.cv-photo--initial {
   background: var(--accent);
   color: #0d3349;
-  font-weight: 700;
-  font-size: 28px;
 }
-
-.tpl-ocean-slate .ocean-side-name {
+.cv-side-name {
+  margin: 0;
   color: #fff;
   font-weight: 700;
-  font-size: 20px;
+  font-size: 17pt;
   line-height: 1.2;
 }
-
-.tpl-ocean-slate .ocean-side-title {
+.cv-side-role {
   color: var(--accent);
-  font-size: 12px;
+  font-size: 10pt;
   font-style: italic;
-  margin-top: 4pt;
-  margin-bottom: 12pt;
+  line-height: 1.35;
+  margin-top: 3pt;
 }
-
-.tpl-ocean-slate .ocean-side-sec {
+.cv-side-sec {
+  margin-top: 14pt;
+}
+.cv-side-title {
   color: var(--accent);
-  font-size: 10px;
+  font-size: 9pt;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
-  padding-bottom: 4pt;
-  margin: 10pt 0 6pt;
+  padding-bottom: 3pt;
+  border-bottom: 0.75pt solid rgba(255, 255, 255, 0.35);
 }
-
-.tpl-ocean-slate .ocean-contact .ocean-crow {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 5pt;
-  word-break: break-word;
-}
-
-.tpl-ocean-slate .ocean-cico {
+.cv-sidebar .cv-ico {
   color: var(--accent);
-  flex-shrink: 0;
-  width: 1.2em;
-  text-align: center;
 }
 
-.tpl-ocean-slate .ocean-contact a {
-  color: var(--sidebar-text);
+/* Main */
+.cv-main {
+  position: relative;
 }
-
-.tpl-ocean-slate .ocean-main {
-  padding: 0 16pt 14pt;
-}
-
-.tpl-ocean-slate .ocean-topbar {
-  height: 8px;
+.ocean-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6pt;
   background: var(--accent);
-  margin: 0 -16pt 14pt;
 }
-
-.tpl-ocean-slate .ocean-h2 {
-  margin: 0 0 8pt;
-  font-size: 16px;
+.ocean-h2 {
+  font-size: 12pt;
   font-weight: 700;
   color: var(--heading-text);
-  padding-left: 10px;
-  border-left: 3px solid var(--accent);
+  padding-left: 7pt;
+  border-left: 2.5pt solid var(--accent);
 }
-
-.tpl-ocean-slate .ocean-sec {
-  margin-bottom: 12pt;
-}
-
-.tpl-ocean-slate .ocean-exp-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8pt;
-}
-
-.tpl-ocean-slate .ocean-role {
-  font-weight: 700;
+.cv-main .cv-strong {
   color: var(--heading-text);
 }
-
-.tpl-ocean-slate .ocean-comp {
-  color: var(--accent);
+.cv-main .cv-role,
+.cv-main .cv-degree {
+  font-style: normal;
   font-weight: 600;
-  font-size: 12px;
-  margin-top: 2pt;
+  color: var(--accent-ink);
 }
-
-.tpl-ocean-slate .ocean-exp-date {
-  font-size: 11px;
-  color: #888;
-  white-space: nowrap;
+.cv-main .cv-dates,
+.cv-main .cv-muted {
+  color: #667380;
 }
-
-.tpl-ocean-slate .ocean-exp-rule {
-  height: 1px;
-  background: #e5e5e5;
-  margin: 8pt 0;
+.exp-block + .exp-block {
+  padding-top: 8pt;
+  border-top: 0.75pt solid #e2e6ea;
 }
-
-.tpl-ocean-slate .ocean-skill-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6pt;
+.skill-cat {
+  color: var(--accent-ink);
 }
-
-.tpl-ocean-slate .ocean-chip {
-  font-size: 9.5px;
-  padding: 5pt 8pt;
-  border-radius: 6px;
-  background: #f0fdfb;
-  border: 1px solid var(--accent);
-  color: var(--heading-text);
-  font-weight: 600;
-}
-
-.tpl-ocean-slate .ocean-skill-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 10pt;
-}
-
-.tpl-ocean-slate .ocean-skill-cat {
-  page-break-inside: avoid;
-}
-
-.tpl-ocean-slate .ocean-skill-cat-name {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--accent);
-  margin-bottom: 4pt;
-}
-
-.tpl-ocean-slate .ocean-skill-list {
-  padding-left: 0;
-  margin: 0;
-  list-style: none;
-}
-
-.tpl-ocean-slate .ocean-skill-row {
-  margin-bottom: 0;
-}
-
-.tpl-ocean-slate .ocean-skill-hd {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8pt;
-  font-size: 10pt;
-  font-weight: 400;
-}
-
-.tpl-ocean-slate .ocean-skill-hd .skill-name {
-  font-weight: 400;
-}
-
-.tpl-ocean-slate .ocean-skill-hd .skill-label {
-  font-size: 9px;
-  font-weight: 500;
-  color: #64748b;
-}
-
-.tpl-ocean-slate .ocean-sbar {
-  height: 5px;
-  border-radius: 999px;
-  background: #e2e8f0;
-  margin-top: 3pt;
-  overflow: hidden;
-}
-
-.tpl-ocean-slate .ocean-sbar-fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
+.skill-bar-fill {
   background: linear-gradient(90deg, var(--accent), #38bdf8);
 }
-
-.tpl-ocean-slate .ocean-edu-inst {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.tpl-ocean-slate .ocean-edu-deg {
-  font-weight: 700;
-  color: var(--heading-text);
-}
-
-.tpl-ocean-slate .ocean-muted {
-  font-size: 10px;
-  color: #888;
-  margin-top: 2pt;
-}
-
-.tpl-ocean-slate .ocean-cert {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 6pt;
-}
-
-.tpl-ocean-slate .ocean-cert-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  margin-top: 4px;
-  flex-shrink: 0;
-}
-
-.tpl-ocean-slate .ocean-main .cv-section-title {
-  border: none;
-}
-
-.tpl-ocean-slate .cv-section {
-  page-break-inside: avoid;
-}
-
-@media print {
-  .tpl-ocean-slate .ocean-grid,
-  .tpl-ocean-slate .ocean-side {
-    min-height: 0;
-  }
-  .tpl-ocean-slate .ocean-main .cv-section {
-    page-break-inside: auto;
-    break-inside: auto;
-  }
+.skill-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16pt;
 }

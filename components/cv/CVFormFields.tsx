@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react';
 import { LayoutDashboard } from 'lucide-react';
 import { DEFAULT_CV_ACCENT, cvAccentSwatchName } from '@/lib/cv-accent';
+import { splitBulletText } from '@/lib/cv-bullets';
+import { OngoingCheckbox } from '@/components/cv/OngoingCheckbox';
 import { SectionIntro } from '@/components/cv/SectionIntro';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
@@ -40,7 +42,11 @@ import { cn, generateId, moveIndexInArray } from '@/lib/utils';
 import { CV_FORM_CARD as FORM_CARD, CV_FORM_STACK, CV_FORM_GRID_GAP } from '@/lib/cv-editor-styles';
 import { RemoveEntryButton } from '@/components/cv/RemoveEntryButton';
 import { canUseTemplate } from '@/lib/subscription';
-import { TEMPLATE_CONFIGS, VISIBLE_TEMPLATE_IDS } from '@/src/config/templateConfig';
+import {
+  CV_FONT_OPTIONS,
+  TEMPLATE_CONFIGS,
+  VISIBLE_TEMPLATE_IDS,
+} from '@/src/config/templateConfig';
 import {
   CustomSectionsForm,
   InterestsSection,
@@ -98,7 +104,6 @@ const PROFICIENCY_OPTIONS = [
 ];
 
 const SWATCHES = [DEFAULT_CV_ACCENT, '#00D4A8', '#2563EB', '#7c3aed', '#dc2626', '#0f172a', '#10b981', '#f59e0b'];
-const FONTS = ['Inter', 'Manrope', 'DM Sans', 'Lora', 'Outfit', 'Roboto'];
 
 export type AiJobContext = {
   jobTitle?: string | null;
@@ -541,7 +546,7 @@ export function CVFormFields(props: Props) {
                   Typography
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  {FONTS.map((font) => (
+                  {CV_FONT_OPTIONS.map((font) => (
                     <Tooltip key={font} content="Body and heading font on the CV." className="w-full">
                       <button
                         type="button"
@@ -825,23 +830,15 @@ export function CVFormFields(props: Props) {
                     }}
                   />
                 </div>
-                <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-[var(--color-text-primary)]">
-                  <input
-                    type="checkbox"
-                    className="rounded border-[var(--color-border)]"
-                    checked={ex.is_current}
-                    onChange={(e) => {
-                      const n = [...experience];
-                      n[i] = {
-                        ...ex,
-                        is_current: e.target.checked,
-                        end_date: e.target.checked ? null : ex.end_date,
-                      };
-                      onExperienceChange(n);
-                    }}
-                  />
-                  I currently work here
-                </label>
+                <OngoingCheckbox
+                  label="I currently work here"
+                  checked={ex.is_current}
+                  onChange={(on) => {
+                    const n = [...experience];
+                    n[i] = { ...ex, is_current: on, end_date: on ? null : ex.end_date };
+                    onExperienceChange(n);
+                  }}
+                />
                 <Textarea
                   className="mt-3"
                   label="What did you do in this role? (optional)"
@@ -885,6 +882,22 @@ export function CVFormFields(props: Props) {
                           const n = [...experience];
                           const nextBullets = [...(ex.bullets ?? [])];
                           nextBullets[bi] = e.target.value;
+                          n[i] = { ...ex, bullets: nextBullets };
+                          onExperienceChange(n);
+                        }}
+                        onPaste={(e) => {
+                          // A one-line field would run a pasted list together.
+                          const lines = splitBulletText(e.clipboardData.getData('text/plain'));
+                          if (lines.length < 2) return;
+                          e.preventDefault();
+                          const { selectionStart, selectionEnd } = e.currentTarget;
+                          const before = bullet.slice(0, selectionStart ?? bullet.length);
+                          const after = bullet.slice(selectionEnd ?? bullet.length);
+                          lines[0] = before + lines[0];
+                          lines[lines.length - 1] += after;
+                          const n = [...experience];
+                          const nextBullets = [...(ex.bullets ?? [])];
+                          nextBullets.splice(bi, 1, ...lines);
                           n[i] = { ...ex, bullets: nextBullets };
                           onExperienceChange(n);
                         }}
@@ -1053,6 +1066,7 @@ export function CVFormFields(props: Props) {
                     label="When did you finish?"
                     type="month"
                     value={ed.end_date?.slice(0, 7) ?? ''}
+                    disabled={Boolean(ed.is_current)}
                     onChange={(e) => {
                       const n = [...education];
                       n[i] = { ...ed, end_date: e.target.value || null };
@@ -1069,6 +1083,15 @@ export function CVFormFields(props: Props) {
                     }}
                   />
                 </div>
+                <OngoingCheckbox
+                  label="I'm still studying here"
+                  checked={Boolean(ed.is_current)}
+                  onChange={(on) => {
+                    const n = [...education];
+                    n[i] = { ...ed, is_current: on, end_date: on ? null : ed.end_date };
+                    onEducationChange(n);
+                  }}
+                />
                 <Textarea
                   className="mt-3"
                   label="Notes (optional)"
@@ -1277,6 +1300,7 @@ export function CVFormFields(props: Props) {
                     label="When did you finish?"
                     type="month"
                     value={p.end_date?.slice(0, 7) ?? ''}
+                    disabled={Boolean(p.is_current)}
                     onChange={(e) => {
                       const n = [...projects];
                       n[i] = { ...p, end_date: e.target.value || null };
@@ -1284,6 +1308,15 @@ export function CVFormFields(props: Props) {
                     }}
                   />
                 </div>
+                <OngoingCheckbox
+                  label="I'm still working on this"
+                  checked={Boolean(p.is_current)}
+                  onChange={(on) => {
+                    const n = [...projects];
+                    n[i] = { ...p, is_current: on, end_date: on ? null : p.end_date };
+                    onProjectsChange(n);
+                  }}
+                />
                 {/* Project links (GitHub, Live Demo, etc.) */}
                 <div className="mt-3">
                   <p className="mb-2 text-sm font-medium text-[var(--color-text-primary)]">Links</p>

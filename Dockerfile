@@ -36,9 +36,14 @@ FROM node:20-slim AS runner
 WORKDIR /app
 
 # Chromium (PDF export) + gosu (drop root after volume chown)
+# Noto covers what the templates' own fonts lack: Bangla, Arabic, Hindi, Chinese, emoji, …
+# Keep the font list in step with .github/workflows/print-check.yml.
 RUN apt-get update && apt-get install -y --no-install-recommends \
   chromium \
   fonts-liberation \
+  fonts-noto-core \
+  fonts-noto-cjk \
+  fonts-noto-color-emoji \
   libatk-bridge2.0-0 \
   libatk1.0-0 \
   libcups2 \

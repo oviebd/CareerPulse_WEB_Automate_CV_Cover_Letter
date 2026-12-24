@@ -40,7 +40,8 @@ export function injectTemplateData(
 ): string {
   let result = templateHtml;
   for (const [key, value] of Object.entries(data)) {
-    result = result.replaceAll(`{{${key}}}`, value ?? '');
+    // Function form: a string replacement would interpret "$$" or "$&" in user text.
+    result = result.replaceAll(`{{${key}}}`, () => value ?? '');
   }
   return result;
 }

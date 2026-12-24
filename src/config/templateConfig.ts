@@ -29,6 +29,9 @@ export interface TemplateConfig {
   atsRisk?: 'low' | 'medium' | 'high';
 }
 
+/** Fonts offered in the editor. Each must be in src/templates/fonts.json; the first means "template's own font". */
+export const CV_FONT_OPTIONS = ['Inter', 'Manrope', 'DM Sans', 'Lora', 'Outfit', 'Roboto'] as const;
+
 /**
  * Every key handled by `renderMainSection` in `src/templates/shared/sections.js`.
  * Each template's `sectionOrder` must include each key exactly once so saved orders merge

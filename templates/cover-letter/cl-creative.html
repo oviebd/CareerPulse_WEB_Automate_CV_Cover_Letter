@@ -1,32 +1,39 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8" />
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@700&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+<title>Cover letter</title>
+<!--fonts: DM Sans, Inter-->
 <style>
 :root { --primary-color: {{primary_color}}; }
-body { position: relative; font-family: 'Inter', sans-serif; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 0; font-size: 11pt; line-height: 1.5; color: #0f172a; box-sizing: border-box; background: #fff; color-scheme: light; display: flex; flex-direction: column; justify-content: center; }
-.stripe { position: absolute; left: 0; top: 0; width: 8mm; height: 100%; background: var(--primary-color); }
-.wrap { margin-left: 8mm; padding: 18mm 16mm 18mm 14mm; position: relative; }
-.name { font-family: 'DM Sans', sans-serif; font-size: 26pt; font-weight: 700; color: var(--primary-color); line-height: 1.1; margin-bottom: 8px; }
-.meta { font-size: 9.5pt; color: #64748b; margin-bottom: 18px; }
-.recipient { font-size: 10pt; color: #475569; margin-bottom: 14px; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@page { size: A4; margin: 0; }
+body { font-family: 'Inter', sans-serif; margin: 0; font-size: 11pt; line-height: 1.5; color: #0f172a; background: #fff; color-scheme: light; overflow-wrap: anywhere; }
+@media screen { body { width: 210mm; min-height: 297mm; margin: 0 auto; } }
+/* Page margins live here, not in @page, and `clone` repeats them at every page
+   break — so the watermark and any edge-to-edge colour can use the paper margin. */
+.wrap { padding: 20mm 18mm 20mm 24mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.sig { margin-top: 20pt; break-inside: avoid; break-before: avoid; }
+.letter p { margin: 0 0 12pt; break-inside: avoid; unicode-bidi: plaintext; text-align: left; }
+.letter p:last-child { margin-bottom: 0; }
+div:empty, .recipient:not(:has(div:not(:empty))) { display: none; }
+/* `fixed` repeats the stripe on every printed page. */
+body { position: relative; }
+.stripe:empty { display: block; position: absolute; left: 0; top: 0; width: 8mm; height: 100%; background: var(--primary-color); }
+@media print { .stripe:empty { position: fixed; } }
+.name { font-family: 'DM Sans', sans-serif; font-size: 26pt; font-weight: 700; color: var(--primary-color); line-height: 1.1; margin-bottom: 5pt; }
+.meta { font-size: 9.5pt; color: #64748b; margin-bottom: 20pt; }
+.recipient { font-size: 10.5pt; color: #475569; margin-bottom: 14pt; }
 .recipient .company { font-weight: 600; color: #0f172a; }
-.role { font-weight: 600; margin-bottom: 16px; }
-.salutation { margin-bottom: 14px; }
-.sig { margin-top: 24px; }
-.recipient div:empty, .company:empty, .role:empty, .meta:empty { display: none; }
-@media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.role { font-weight: 600; margin-bottom: 14pt; }
+.salutation { margin-bottom: 11pt; }
 </style></head><body>
 <div class="stripe"></div>
 <div class="wrap">
   <div class="name">{{applicant_name}}</div>
   <div class="meta">{{contact_and_date}}</div>
-  <div class="recipient">
-    <div class="company">{{company_name}}</div>
-    <div>{{hiring_manager_name}}</div>
-  </div>
+  <div class="recipient"><div>{{hiring_manager_name}}</div><div class="company">{{company_name}}</div></div>
   <div class="role">{{role_at_company}}</div>
   <div class="salutation">{{salutation}}</div>
-  <div>{{cover_letter_body}}</div>
+  <div class="letter">{{cover_letter_body}}</div>
   <div class="sig">{{closing}}<br/><strong>{{applicant_name}}</strong></div>
 </div>
 </body></html>

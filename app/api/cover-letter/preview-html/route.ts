@@ -46,9 +46,9 @@ export async function GET(request: Request) {
       `${templateId as ClTemplateId}.html`
     );
     const templateHtml = await readFile(templatePath, 'utf-8');
-    const vars = getSampleCoverLetterPreviewVars(accent);
+    const vars = getSampleCoverLetterPreviewVars(accent, templateId);
     const html = renderCoverLetterPageHtml(templateHtml, vars, effectiveAccessTier(profile), {
-      preview: true,
+      preview: 'thumbnail',
     });
     return new NextResponse(html, {
       status: 200,
@@ -181,7 +181,7 @@ export async function POST(request: Request) {
         { locale: typeof body.locale === 'string' ? body.locale : undefined, templateId }
       );
       const html = renderCoverLetterPageHtml(templateHtml, vars, effectiveAccessTier(profile), {
-        preview: true,
+        preview: 'pages',
       });
       return new NextResponse(html, {
         status: 200,
@@ -267,7 +267,7 @@ export async function POST(request: Request) {
       { locale: typeof body.locale === 'string' ? body.locale : undefined, templateId }
     );
     const html = renderCoverLetterPageHtml(templateHtml, vars, effectiveAccessTier(profile), {
-      preview: true,
+      preview: 'pages',
     });
     return new NextResponse(html, {
       status: 200,

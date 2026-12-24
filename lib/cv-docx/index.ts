@@ -5,6 +5,7 @@ import {
   Paragraph,
   AlignmentType,
 } from 'docx';
+import { withCleanBullets } from '@/lib/cv-bullets';
 import { normalizeTemplateId } from '@/src/utils/cvDefaults';
 import type { CVData } from '@/src/types/cv.types';
 import { buildGoogleDocsLayout } from './layouts/google-docs-compat';
@@ -39,7 +40,7 @@ async function buildDocumentBlocks(
 ): Promise<DocxBlock[]> {
   const tid = normalizeTemplateId(cvData.meta?.templateId);
   const themed: CVData = {
-    ...cvData,
+    ...withCleanBullets(cvData),
     meta: { ...cvData.meta, templateId: tid },
   };
   const theme = resolveDocxTheme(themed, opts);

@@ -7,17 +7,16 @@ export function hexColor(raw: string | undefined, fallback: string): string {
   return /^[0-9A-Fa-f]{6}$/.test(v) ? v.toUpperCase() : fallback.replace(/^#/, '');
 }
 
-/** Same "Jan 2024" formatting as formatYm() in sections.js. */
+const MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/** Same "Jan 2024" formatting as formatYm() in sections.js; free text is kept as typed. */
 export function formatYm(ym: string | undefined): string {
-  if (!ym || typeof ym !== 'string') return '';
-  const m = ym.trim().match(/^(\d{4})-(\d{1,2})/);
-  if (!m) return ym;
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  const mi = Math.min(12, Math.max(1, parseInt(m[2], 10))) - 1;
-  return `${months[mi]} ${m[1]}`;
+  const s = (ym ?? '').trim();
+  const m = s.match(/^(\d{4})-(0?[1-9]|1[0-2])(?:$|[-T])/);
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : s;
 }
 
 export function dateRange(

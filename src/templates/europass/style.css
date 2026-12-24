@@ -1,253 +1,116 @@
-/* Europass — EU standardized CV format
-   All main section titles share one left edge (same as Summary). */
-
-.tpl-europass {
-  font-family: inherit;
-  font-size: 10pt;
-  color: #1a1a2e;
-}
-
-.eu-page {
-  max-width: 100%;
-  margin: 0;
-  padding: 0;
-}
-
-/* Header bar — inner text on the same leading edge as section titles */
+/* Europass — EU standardized CV format. The blue band runs edge to edge; its
+   text and every section below share one left edge. */
 .eu-header {
   background: #003399;
   color: #fff;
-  padding: 14pt 0;
+  padding: 11mm var(--page-x) 9mm;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  margin: 0;
+  align-items: center;
+  gap: 14pt;
 }
-
-.eu-header-text {
-  flex: 1;
-}
-
 .eu-label {
   font-size: 8pt;
   text-transform: uppercase;
   letter-spacing: 0.15em;
-  color: rgba(255,255,255,0.75);
-  margin-bottom: 4pt;
+  color: rgba(255, 255, 255, 0.8);
+  margin-bottom: 3pt;
 }
-
 .eu-name {
   font-size: 22pt;
   font-weight: 700;
-  color: #fff;
-  margin: 0 0 3pt;
-  line-height: 1.1;
+  margin: 0;
+  line-height: 1.15;
 }
-
 .eu-jobtitle {
   font-size: 11pt;
-  color: rgba(255,255,255,0.85);
-  font-style: italic;
+  color: rgba(255, 255, 255, 0.9);
+  margin-top: 2pt;
 }
-
 .eu-photo {
-  width: 60pt;
-  height: 72pt;
+  width: 26mm;
+  height: 32mm;
   object-fit: cover;
-  border: 2pt solid rgba(255,255,255,0.4);
-  margin-left: 14pt;
+  border: 1.5pt solid rgba(255, 255, 255, 0.5);
   flex-shrink: 0;
 }
-
-/* Sections — no extra horizontal inset; titles start like Summary */
-.eu-section,
-.tpl-europass .cv-section {
-  margin: 0;
-  padding: 10pt 0;
-  border-bottom: 0.5pt solid #e2e8f0;
+.cv-flow {
+  /* The band already separates the first section; don't add a full page margin. */
+  margin-top: -6mm;
 }
-
-.eu-page > :last-child {
-  border-bottom: none;
-}
-
-.eu-sec-title,
-.tpl-europass .cv-section-title {
-  font-size: 9pt;
+.eu-sec-title {
+  font-size: 10pt;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #003399;
-  text-align: left;
-  margin: 0 0 7pt;
-  padding: 0 0 2pt;
+  padding-bottom: 2pt;
   border-bottom: 1pt solid #003399;
 }
-
-.tpl-europass .cv-summary {
-  margin: 0;
-  padding: 0;
-  text-align: left;
+.cv-role {
+  font-style: normal;
+  font-weight: 400;
+  color: #475569;
 }
 
-.tpl-europass .lang-list,
-.tpl-europass .lang-row {
-  margin: 0;
-  padding: 0;
-  text-align: left;
-}
-
-/* Personal info table */
+/* Label | value and date | content rows use the same first column */
 .eu-info-table {
   border-collapse: collapse;
-  border-spacing: 0;
   width: 100%;
-  margin: 0;
   font-size: 9.5pt;
 }
-
-.eu-info-table tr {
-  border: none;
-}
-
 .eu-info-table td {
-  padding: 1.5pt 0;
-  text-align: left;
+  padding: 1.25pt 0;
   vertical-align: top;
 }
-
-.eu-info-table td.eu-info-label {
+.eu-info-table .eu-info-label {
+  width: 38mm;
+  padding-right: 8pt;
   font-weight: 600;
   color: #475569;
-  width: 110pt;
-  padding: 1.5pt 8pt 1.5pt 0;
-  white-space: nowrap;
 }
-
-.eu-info-table td:last-child {
-  color: #1a1a2e;
-}
-
 .eu-info-table a {
   color: #003399;
-  text-decoration: underline;
 }
-
-/* Timeline rows (experience / education) — date column starts on the leading edge */
 .eu-timeline-row {
-  display: flex;
-  gap: 10pt;
-  margin: 0 0 8pt;
-  padding: 6pt 0;
-  border: none;
-  background: none;
-  border-radius: 0;
+  display: grid;
+  grid-template-columns: 38mm minmax(0, 1fr);
 }
-
 .eu-date-col {
-  width: 80pt;
-  min-width: 80pt;
-  font-size: 8.5pt;
-  color: #64748b;
-  padding-top: 1pt;
-  padding-left: 0;
-  text-align: left;
-  flex-shrink: 0;
-}
-
-.eu-content-col {
-  flex: 1;
-}
-
-.eu-role-title {
-  font-weight: 700;
-  font-size: 10pt;
-  color: #1a1a2e;
-  margin-bottom: 2pt;
-}
-
-.eu-org {
-  font-size: 9.5pt;
-  color: #475569;
-  margin-bottom: 3pt;
-}
-
-.eu-muted {
   font-size: 9pt;
+  line-height: 14.5pt;
   color: #64748b;
-}
-
-/* Bullets */
-.tpl-europass .cv-bullets {
-  margin: 3pt 0 0 12pt;
-  padding: 0;
-}
-
-.tpl-europass .cv-bullets li {
-  margin-bottom: 2pt;
-  font-size: 9.5pt;
+  padding-right: 6pt;
 }
 
 /* CEFR language grid */
 .eu-cefr-table {
   border-collapse: collapse;
-  border-spacing: 0;
   width: 100%;
-  margin: 0;
   font-size: 9pt;
+  break-inside: avoid;
 }
-
-.eu-cefr-table th {
-  background: #003399;
-  color: #fff;
-  font-weight: 600;
-  font-size: 8.5pt;
-  padding: 3pt 6pt;
-  text-align: center;
-  border: 0.5pt solid #004bb5;
-}
-
-.eu-cefr-table th.eu-lang-col {
-  text-align: left;
-}
-
+.eu-cefr-table th,
 .eu-cefr-table td {
   padding: 3pt 6pt;
-  border: 0.5pt solid #e2e8f0;
   text-align: center;
-  color: #1a1a2e;
+  border: 0.5pt solid #cbd5e1;
 }
-
-.eu-cefr-table td.eu-lang-name {
-  text-align: left;
+.eu-cefr-table th {
+  background: #003399;
+  border-color: #003399;
+  color: #fff;
   font-weight: 600;
 }
-
-.eu-cefr-table tbody tr:nth-child(even) td {
-  background: #f8fafc;
-}
-
-.eu-cefr-table td.eu-lang-native {
+.eu-cefr-table .eu-lang-col,
+.eu-cefr-table .eu-lang-name,
+.eu-cefr-table .eu-lang-native {
   text-align: left;
+}
+.eu-cefr-table .eu-lang-name {
+  font-weight: 600;
+}
+.eu-cefr-table .eu-lang-native {
   font-style: italic;
   color: #64748b;
-}
-
-.tpl-europass .cv-card {
-  background: none;
-  border: none;
-  border-radius: 0;
-  margin-bottom: 6pt;
-}
-
-.tpl-europass .cv-strong { font-weight: 700; }
-.tpl-europass .cv-role { font-size: 9.5pt; color: #475569; }
-.tpl-europass .cv-dates { font-size: 8.5pt; color: #64748b; }
-.tpl-europass .cv-muted { font-size: 9pt; color: #64748b; }
-.tpl-europass .cv-line { display: flex; justify-content: space-between; align-items: baseline; }
-.tpl-europass .skill-bar { display: none; }
-
-@media print {
-  .eu-timeline-row { page-break-inside: avoid; }
-  .tpl-europass .cv-card { page-break-inside: avoid; }
 }

@@ -1,0 +1,181 @@
+data set,template,pages,result,note
+01-graduate,academic,1,OK,
+01-graduate,amber-strike,1,OK,
+01-graduate,ats-plain,1,OK,
+01-graduate,classic,1,OK,
+01-graduate,creative,1,OK,
+01-graduate,entry-level,1,OK,
+01-graduate,europass,2,OK,
+01-graduate,executive,1,OK,
+01-graduate,golden-hour,1,OK,
+01-graduate,healthcare,1,OK,
+01-graduate,high-school,1,OK,
+01-graduate,midnight-pro,1,OK,
+01-graduate,minimal,1,OK,
+01-graduate,modern,1,OK,
+01-graduate,ocean-slate,1,OK,
+01-graduate,researcher,1,OK,
+01-graduate,technical,1,OK,
+01-graduate,violet-edge,1,OK,
+02-nurse,academic,2,OK,
+02-nurse,amber-strike,2,OK,
+02-nurse,ats-plain,2,OK,
+02-nurse,classic,2,OK,
+02-nurse,creative,2,OK,
+02-nurse,entry-level,2,OK,
+02-nurse,europass,2,OK,
+02-nurse,executive,2,OK,
+02-nurse,golden-hour,2,OK,
+02-nurse,healthcare,2,OK,
+02-nurse,high-school,2,OK,
+02-nurse,midnight-pro,2,OK,
+02-nurse,minimal,2,OK,
+02-nurse,modern,1,OK,
+02-nurse,ocean-slate,2,OK,
+02-nurse,researcher,2,OK,
+02-nurse,technical,1,OK,
+02-nurse,violet-edge,2,OK,
+03-developer,academic,2,OK,
+03-developer,amber-strike,2,OK,
+03-developer,ats-plain,2,OK,
+03-developer,classic,2,OK,
+03-developer,creative,2,OK,
+03-developer,entry-level,2,OK,
+03-developer,europass,2,OK,
+03-developer,executive,2,OK,
+03-developer,golden-hour,2,OK,
+03-developer,healthcare,2,OK,
+03-developer,high-school,2,OK,
+03-developer,midnight-pro,2,OK,
+03-developer,minimal,2,OK,
+03-developer,modern,2,OK,
+03-developer,ocean-slate,2,OK,
+03-developer,researcher,2,OK,
+03-developer,technical,2,OK,
+03-developer,violet-edge,2,OK,
+04-professor,academic,3,OK,
+04-professor,amber-strike,3,OK,
+04-professor,ats-plain,3,OK,
+04-professor,classic,3,OK,
+04-professor,creative,4,OK,
+04-professor,entry-level,3,OK,
+04-professor,europass,4,OK,
+04-professor,executive,3,OK,
+04-professor,golden-hour,3,OK,
+04-professor,healthcare,3,OK,
+04-professor,high-school,3,OK,
+04-professor,midnight-pro,4,OK,
+04-professor,minimal,3,OK,
+04-professor,modern,4,OK,
+04-professor,ocean-slate,4,OK,
+04-professor,researcher,3,OK,
+04-professor,technical,4,OK,
+04-professor,violet-edge,4,OK,
+05-executive,academic,2,OK,
+05-executive,amber-strike,3,OK,
+05-executive,ats-plain,2,OK,
+05-executive,classic,2,OK,
+05-executive,creative,3,OK,
+05-executive,entry-level,3,OK,
+05-executive,europass,3,OK,
+05-executive,executive,3,OK,
+05-executive,golden-hour,2,OK,nearly empty last page: 2 lines
+05-executive,healthcare,2,OK,
+05-executive,high-school,3,OK,large gap: 28% of the page empty at the bottom
+05-executive,midnight-pro,3,OK,
+05-executive,minimal,2,OK,
+05-executive,modern,3,OK,
+05-executive,ocean-slate,3,OK,
+05-executive,researcher,2,OK,
+05-executive,technical,3,OK,
+05-executive,violet-edge,3,OK,
+06-european,academic,1,OK,
+06-european,amber-strike,1,OK,
+06-european,ats-plain,1,OK,
+06-european,classic,1,OK,
+06-european,creative,1,OK,
+06-european,entry-level,1,OK,
+06-european,europass,2,OK,
+06-european,executive,1,OK,
+06-european,golden-hour,1,OK,
+06-european,healthcare,1,OK,
+06-european,high-school,1,OK,
+06-european,midnight-pro,1,OK,
+06-european,minimal,1,OK,
+06-european,modern,1,OK,
+06-european,ocean-slate,1,OK,
+06-european,researcher,1,OK,
+06-european,technical,1,OK,
+06-european,violet-edge,1,OK,
+07-non-latin,academic,1,OK,needs the new server fonts; tested in a container
+07-non-latin,amber-strike,1,OK,needs the new server fonts; tested in a container
+07-non-latin,ats-plain,1,OK,needs the new server fonts; tested in a container
+07-non-latin,classic,1,OK,needs the new server fonts; tested in a container
+07-non-latin,creative,1,OK,needs the new server fonts; tested in a container
+07-non-latin,entry-level,1,OK,needs the new server fonts; tested in a container
+07-non-latin,europass,1,OK,needs the new server fonts; tested in a container
+07-non-latin,executive,1,OK,needs the new server fonts; tested in a container
+07-non-latin,golden-hour,1,OK,needs the new server fonts; tested in a container
+07-non-latin,healthcare,1,OK,needs the new server fonts; tested in a container
+07-non-latin,high-school,1,OK,needs the new server fonts; tested in a container
+07-non-latin,midnight-pro,1,OK,needs the new server fonts; tested in a container
+07-non-latin,minimal,1,OK,needs the new server fonts; tested in a container
+07-non-latin,modern,1,OK,needs the new server fonts; tested in a container
+07-non-latin,ocean-slate,1,OK,needs the new server fonts; tested in a container
+07-non-latin,researcher,1,OK,needs the new server fonts; tested in a container
+07-non-latin,technical,1,OK,needs the new server fonts; tested in a container
+07-non-latin,violet-edge,1,OK,needs the new server fonts; tested in a container
+08-pasted,academic,1,OK,needs the new server fonts; tested in a container
+08-pasted,amber-strike,1,OK,needs the new server fonts; tested in a container
+08-pasted,ats-plain,1,OK,needs the new server fonts; tested in a container; nearly empty last page: 2 lines
+08-pasted,classic,1,OK,needs the new server fonts; tested in a container; nearly empty last page: 2 lines
+08-pasted,creative,1,OK,needs the new server fonts; tested in a container
+08-pasted,entry-level,2,OK,needs the new server fonts; tested in a container
+08-pasted,europass,2,OK,needs the new server fonts; tested in a container
+08-pasted,executive,2,OK,needs the new server fonts; tested in a container
+08-pasted,golden-hour,1,OK,needs the new server fonts; tested in a container
+08-pasted,healthcare,1,OK,needs the new server fonts; tested in a container; nearly empty last page: 2 lines
+08-pasted,high-school,2,OK,needs the new server fonts; tested in a container
+08-pasted,midnight-pro,1,OK,needs the new server fonts; tested in a container
+08-pasted,minimal,1,OK,needs the new server fonts; tested in a container; nearly empty last page: 2 lines
+08-pasted,modern,1,OK,needs the new server fonts; tested in a container
+08-pasted,ocean-slate,1,OK,needs the new server fonts; tested in a container; nearly empty last page: 2 lines
+08-pasted,researcher,1,OK,needs the new server fonts; tested in a container; nearly empty last page: 2 lines
+08-pasted,technical,1,OK,needs the new server fonts; tested in a container; nearly empty last page: 2 lines
+08-pasted,violet-edge,1,OK,needs the new server fonts; tested in a container
+09-bare,academic,1,OK,
+09-bare,amber-strike,1,OK,
+09-bare,ats-plain,1,OK,
+09-bare,classic,1,OK,
+09-bare,creative,1,OK,
+09-bare,entry-level,1,OK,
+09-bare,europass,1,OK,
+09-bare,executive,1,OK,
+09-bare,golden-hour,1,OK,
+09-bare,healthcare,1,OK,
+09-bare,high-school,1,OK,
+09-bare,midnight-pro,1,OK,
+09-bare,minimal,1,OK,
+09-bare,modern,1,OK,
+09-bare,ocean-slate,1,OK,
+09-bare,researcher,1,OK,
+09-bare,technical,1,OK,
+09-bare,violet-edge,1,OK,
+10-options,academic,1,OK,"nearly empty last page: 3 lines; does not fit: 2 pages, asked for 1"
+10-options,amber-strike,1,OK,"nearly empty last page: 3 lines; does not fit: 2 pages, asked for 1"
+10-options,ats-plain,1,OK,"does not fit: 2 pages, asked for 1"
+10-options,classic,1,OK,"does not fit: 2 pages, asked for 1"
+10-options,creative,1,OK,
+10-options,entry-level,1,OK,"does not fit: 2 pages, asked for 1"
+10-options,europass,1,OK,"does not fit: 2 pages, asked for 1"
+10-options,executive,1,OK,"does not fit: 2 pages, asked for 1"
+10-options,golden-hour,1,OK,
+10-options,healthcare,1,OK,"does not fit: 2 pages, asked for 1"
+10-options,high-school,1,OK,"does not fit: 2 pages, asked for 1"
+10-options,midnight-pro,1,OK,
+10-options,minimal,1,OK,"does not fit: 2 pages, asked for 1"
+10-options,modern,1,OK,
+10-options,ocean-slate,1,OK,"nearly empty last page: 3 lines; does not fit: 2 pages, asked for 1"
+10-options,researcher,1,OK,"does not fit: 2 pages, asked for 1"
+10-options,technical,1,OK,
+10-options,violet-edge,1,OK,

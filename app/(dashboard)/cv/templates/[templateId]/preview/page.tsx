@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, notFound, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCvTemplates } from '@/hooks/useTemplates';
+import { usePreviewBlobUrl } from '@/hooks/usePreviewBlobUrl';
+import { DocumentPrintPreviewFrame } from '@/components/shared/DocumentPrintPreviewFrame';
 import { apiFetch } from '@/lib/api-fetch';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -130,6 +132,7 @@ export default function CVTemplatePreviewPage() {
   const [draft, setDraft] = useState<CVProfile | null>(null);
   const [accent, setAccent] = useState('#2563EB');
   const [previewHtml, setPreviewHtml] = useState<string>('');
+  const previewUrl = usePreviewBlobUrl(previewHtml);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [exporting, setExporting] = useState(false);
@@ -137,8 +140,6 @@ export default function CVTemplatePreviewPage() {
   const [settingDefault, setSettingDefault] = useState(false);
   const [showUpdateCoreModal, setShowUpdateCoreModal] = useState(false);
   const [draftActive, setDraftActive] = useState(false);
-  const previewContainerRef = useRef<HTMLDivElement>(null);
-  const [previewScale, setPreviewScale] = useState(0.5);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -156,17 +157,6 @@ export default function CVTemplatePreviewPage() {
       setSelectedCoreCvId((prev) => prev ?? coreVersions[0]?.id ?? null);
     }
   }, [isJobMode, draftActive, coreVersionsLoading, coreVersions]);
-
-  useEffect(() => {
-    const el = previewContainerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => {
-      const w = el.clientWidth;
-      if (w > 0) setPreviewScale(w / 794);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   const { data: templates = [], isLoading: templatesLoading } = useCvTemplates();
 
@@ -759,32 +749,11 @@ export default function CVTemplatePreviewPage() {
           <p className="mb-2 text-xs font-medium uppercase tracking-wide text-[var(--color-muted)]">
             Live preview (A4)
           </p>
-          <div
-            ref={previewContainerRef}
-            className="relative overflow-hidden rounded-lg border border-[var(--color-border)] bg-slate-100 shadow-inner"
-            style={{ aspectRatio: '210 / 297' }}
-          >
-            {previewBusy ? (
-              <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--color-preview-overlay)] text-sm text-[var(--color-muted)]">
-                Updating preview…
-              </div>
-            ) : null}
-            {previewHtml ? (
-              <div
-                className="absolute left-0 top-0 origin-top-left"
-                style={{ width: 794, height: 1123, transform: `scale(${previewScale})` }}
-              >
-                <iframe
-                  title="CV preview"
-                  className="pointer-events-none block max-w-none border-0"
-                  width={794}
-                  height={1123}
-                  srcDoc={previewHtml}
-                  sandbox="allow-same-origin allow-scripts"
-                />
-              </div>
+          <div className="max-h-[80vh] overflow-y-auto overflow-x-hidden rounded-lg border border-[var(--color-border)] bg-slate-100 shadow-inner">
+            {previewUrl || previewBusy ? (
+              <DocumentPrintPreviewFrame src={previewUrl} title="CV preview" isLoading={previewBusy} />
             ) : (
-              <div className="flex h-full min-h-[320px] items-center justify-center p-4 text-center text-sm text-[var(--color-muted)]">
+              <div className="flex min-h-[320px] items-center justify-center p-4 text-center text-sm text-[var(--color-muted)]">
                 Could not render preview.
               </div>
             )}

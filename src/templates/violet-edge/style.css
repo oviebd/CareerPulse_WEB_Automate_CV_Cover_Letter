@@ -1,272 +1,159 @@
+/* Violet Edge — violet banner joined to a right-hand sidebar, timeline main column */
 .tpl-violet-edge {
-  --accent-dark: #3d1a8e;
+  --side-w: 36%;
+  --side-bg: #3d1a8e;
   --accent-mid: #7c3aed;
-  --accent-light: #a78bfa;
-  --sidebar-text: #c4b5fd;
-  --body-text: #374151;
+  --accent-light: #b9a2fc;
   --heading-text: #3d1a8e;
+  --display: var(--cv-font, 'Space Grotesk', system-ui, sans-serif);
+  font-family: var(--cv-font, 'DM Sans', system-ui, sans-serif);
+  color: #374151;
 }
 
-.tpl-violet-edge.cv-page {
-  font-family: 'DM Sans', system-ui, sans-serif;
-  color: var(--body-text);
-  background: #fff;
+/* Sidebar on the right (mirrors the shared two-column shell) */
+.cv-two-col {
+  grid-template-columns: minmax(0, 1fr) var(--side-w);
+  /* The banner separates the columns from the page top; see creative/style.css */
+  margin-top: -6mm;
+}
+.cv-two-col > .cv-sidebar {
+  grid-column: 2;
+}
+.cv-two-col > .cv-main {
+  grid-column: 1;
+}
+.cv-main {
+  padding-left: 12mm;
+  padding-right: 8mm;
+}
+@media print {
+  .cv-page::before {
+    left: auto;
+    right: 0;
+  }
 }
 
-.tpl-violet-edge .violet-wrap {
-  min-height: 100vh;
-}
-
-.tpl-violet-edge .violet-banner {
-  display: grid;
-  grid-template-columns: 1fr auto;
+/* Banner */
+.violet-banner {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 16pt;
-  background: var(--accent-dark);
+  background: var(--side-bg);
   color: #fff;
-  padding: 20pt 20pt 28pt;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 80px) 100%, 0 100%);
+  padding: 11mm 12mm 9mm;
 }
-
-.tpl-violet-edge .violet-banner-name {
-  font-family: 'Space Grotesk', sans-serif;
+.violet-banner-name {
+  margin: 0;
+  font-family: var(--display);
   font-weight: 700;
-  font-size: 30px;
-  line-height: 1.1;
+  font-size: 23pt;
+  line-height: 1.15;
 }
-
-.tpl-violet-edge .violet-banner-title {
-  margin-top: 6pt;
-  font-size: 14px;
+.violet-banner-title {
+  margin-top: 3pt;
+  font-size: 11pt;
   color: var(--accent-light);
 }
-
-.tpl-violet-edge .violet-banner-photo {
-  justify-self: end;
-}
-
-.tpl-violet-edge .violet-banner-img {
-  width: 90px;
-  height: 90px;
+.cv-photo {
+  width: 70pt;
+  height: 70pt;
   border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid #fff;
-  display: block;
+  border: 2.25pt solid #fff;
 }
-
-.tpl-violet-edge .violet-banner-initial {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.cv-photo--initial {
   background: var(--accent-light);
-  color: var(--accent-dark);
-  font-weight: 700;
-  font-size: 28px;
+  color: var(--side-bg);
 }
 
-.tpl-violet-edge .violet-body {
-  display: grid;
-  grid-template-columns: 63% 37%;
-  align-items: start;
-  gap: 0;
+/* Sidebar */
+.cv-sidebar {
+  color: #ddd3fe;
 }
-
-.tpl-violet-edge .violet-main {
-  padding: 16pt 18pt 20pt;
-  min-width: 0;
-}
-
-.tpl-violet-edge .violet-h2 {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--heading-text);
-  margin: 0 0 8pt;
-  padding-left: 10px;
-  border-left: 2px solid var(--accent-mid);
-}
-
-.tpl-violet-edge .violet-sec {
-  margin-bottom: 12pt;
-}
-
-.tpl-violet-edge .violet-tl {
-  position: relative;
-  padding-left: 14px;
-}
-
-.tpl-violet-edge .violet-tl::before {
-  content: '';
-  position: absolute;
-  left: 3px;
-  top: 4px;
-  bottom: 4px;
-  width: 2px;
-  background: var(--accent-mid);
-  border-radius: 2px;
-}
-
-.tpl-violet-edge .violet-tl-item {
-  position: relative;
-  margin-bottom: 10pt;
-}
-
-.tpl-violet-edge .violet-tl-dot {
-  position: absolute;
-  left: -11px;
-  top: 4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #fff;
-  border: 2px solid var(--accent-mid);
-}
-
-.tpl-violet-edge .violet-exp-role {
-  font-weight: 700;
-  font-size: 14px;
-}
-
-.tpl-violet-edge .violet-exp-meta {
-  font-size: 11px;
-  color: #6b7280;
-  margin-top: 2pt;
-}
-
-.tpl-violet-edge .violet-proj-card {
-  background: #f5f3ff;
-  border-left: 6px solid var(--accent-mid);
-  padding: 8pt 10pt;
-  margin-bottom: 8pt;
-}
-
-.tpl-violet-edge .violet-proj-name {
-  font-weight: 700;
-}
-
-.tpl-violet-edge .violet-proj-tech {
-  margin-top: 6pt;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4pt;
-}
-
-.tpl-violet-edge .violet-tech-chip {
-  font-size: 8px;
-  padding: 2pt 6pt;
-  border-radius: 999px;
-  background: #ede9fe;
-  color: var(--accent-mid);
-  font-weight: 600;
-}
-
-.tpl-violet-edge .violet-cert-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6pt;
-}
-
-.tpl-violet-edge .violet-cert-badge {
-  font-size: 9px;
-  padding: 4pt 10pt;
-  border-radius: 999px;
-  background: #ede9fe;
-  color: var(--accent-dark);
-  font-weight: 600;
-}
-
-.tpl-violet-edge .violet-side {
-  background: var(--accent-dark);
-  color: var(--sidebar-text);
-  padding: 16pt 14pt 20pt;
-  min-height: calc(100vh - 120px);
-  align-self: stretch;
-}
-
-.tpl-violet-edge .violet-side-sec {
-  font-size: 10px;
+.cv-side-title {
+  font-size: 9pt;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent-light);
-  margin: 10pt 0 6pt;
 }
-
-.tpl-violet-edge .violet-side-body {
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-.tpl-violet-edge .violet-line {
-  margin-bottom: 4pt;
-}
-
-.tpl-violet-edge .violet-line a {
-  color: var(--sidebar-text);
-}
-
-.tpl-violet-edge .violet-skill-cat {
-  margin-bottom: 8pt;
-}
-
-.tpl-violet-edge .violet-skill-cat-name {
-  font-weight: 700;
-  font-size: 11px;
-  color: var(--sidebar-text);
-  margin-bottom: 3pt;
-}
-
-.tpl-violet-edge .violet-skill-list {
-  padding-left: 0;
-  list-style: none;
-  margin-bottom: 4pt;
-}
-
-.tpl-violet-edge .violet-skill-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 0;
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.tpl-violet-edge .violet-skill-row .skill-name {
-  font-weight: 400;
-  color: var(--sidebar-text);
-}
-
-.tpl-violet-edge .violet-dots {
-  letter-spacing: 1px;
-  white-space: nowrap;
-}
-
-.tpl-violet-edge .violet-dot {
-  color: #5b3aa0;
-  font-size: 9px;
-}
-
-.tpl-violet-edge .violet-dot.on {
+.cv-sidebar .cv-ico {
   color: var(--accent-light);
 }
-
-.tpl-violet-edge .violet-main .cv-section-title {
-  border: none;
+.cv-sidebar .skill-cat {
+  color: #fff;
+}
+.cv-sidebar .lang-prof {
+  color: var(--accent-light);
+}
+.cv-sidebar .tag {
+  background: #52309f;
+  border-color: #6a48b8;
+  color: #ede9fe;
+}
+.skill-dots {
+  display: inline-flex;
+  gap: 2.5pt;
+}
+.skill-dot {
+  width: 5pt;
+  height: 5pt;
+  border-radius: 50%;
+  background: #6243b0;
+}
+.skill-dot.on {
+  background: #cbb9fd;
 }
 
-.tpl-violet-edge .cv-section {
-  page-break-inside: avoid;
+/* Main */
+.violet-h2 {
+  font-family: var(--display);
+  font-size: 12pt;
+  font-weight: 700;
+  color: var(--heading-text);
+  padding-left: 7pt;
+  border-left: 2.25pt solid var(--accent-mid);
+}
+.cv-main .cv-role {
+  font-style: normal;
+  font-weight: 400;
+  color: #5b6472;
+}
+.proj-block {
+  background: #f5f3ff;
+  border-left: 3pt solid var(--accent-mid);
+  padding: 6pt 9pt;
+}
+.cv-tech-chip {
+  background: #ede9fe;
+  border-color: #ddd6fe;
+  color: #6d28d9;
 }
 
-@media print {
-  .tpl-violet-edge .violet-wrap,
-  .tpl-violet-edge .violet-side,
-  .tpl-violet-edge .violet-side-main {
-    min-height: 0;
-  }
-  .tpl-violet-edge .violet-main .cv-section {
-    page-break-inside: auto;
-    break-inside: auto;
-  }
+/* Timeline: each entry draws its own piece of the line, so it survives page breaks.
+   The line is a background, so a job split over two pages keeps it within the margins. */
+.cv-tl-item {
+  margin-bottom: 0;
+  padding: 0 0 9pt 14pt;
+  background: linear-gradient(var(--accent-mid), var(--accent-mid)) 3pt 0 / 1.25pt 100% no-repeat;
+}
+.cv-tl-item:first-child {
+  background-position-y: 6pt;
+}
+.cv-tl-item:last-child {
+  padding-bottom: 0;
+}
+.cv-tl-item > .cv-line {
+  position: relative;
+}
+.cv-tl-item > .cv-line::before {
+  content: '';
+  position: absolute;
+  left: -14pt;
+  top: 3.5pt;
+  width: 7.25pt;
+  height: 7.25pt;
+  border-radius: 50%;
+  background: #fff;
+  border: 1.5pt solid var(--accent-mid);
 }

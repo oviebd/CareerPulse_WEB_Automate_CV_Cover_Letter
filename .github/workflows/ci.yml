@@ -8,6 +8,9 @@ permissions:
   contents: read
 
 jobs:
+  print-check:
+    uses: ./.github/workflows/print-check.yml
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20

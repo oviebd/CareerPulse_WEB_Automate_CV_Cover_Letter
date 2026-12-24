@@ -1,6 +1,19 @@
-@page {
-  size: A4;
-  margin: 14mm 16mm;
+/* ── Page model ─────────────────────────────────────────────────────────────
+   pdfRenderer.ts injects `@page { margin: 0 }`: Chromium clips content at the
+   page margin, so colour can only reach the paper edge when there is none.
+
+   Text margins are therefore padding on the element that flows across pages
+   (.cv-flow, or the two columns), and `box-decoration-break: clone` repeats
+   that padding at every page break so page 2+ keeps its top/bottom margins.
+   Needs Chromium 130+.
+
+   Sidebar colour is a fixed panel that repeats on every printed page, because
+   a grid cell's own background stops where the content stops. A two-column
+   template only sets --side-w and --side-bg. */
+
+:root {
+  --page-x: 16mm;
+  --page-y: 14mm;
 }
 
 * {
@@ -21,22 +34,82 @@ body {
   line-height: 1.45;
   color: #1a1a2e;
   background: #fff;
+  /* Long emails, URLs and unbroken words wrap instead of leaving their column. */
+  overflow-wrap: anywhere;
 }
+
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 0.5pt;
+  text-underline-offset: 1.5pt;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
 
 .cv-header h1 {
   font-size: 22pt;
   font-weight: 700;
+  line-height: 1.2;
   margin: 0;
 }
 
 .cv-subtitle {
   font-size: 12pt;
-  color: #64748b;
-  margin-top: 4pt;
+  color: #5a677a;
+  line-height: 1.35;
+  margin-top: 2pt;
 }
+
+.cv-contact {
+  font-size: 9pt;
+  color: #475569;
+  margin-top: 6pt;
+}
+
+.cv-contact a {
+  text-decoration: none;
+}
+
+.cv-contact-item {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.cv-photo {
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.cv-photo--initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26pt;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: var(--cv-accent, #6366f1);
+}
+
+/* ── Sections ───────────────────────────────────────────────────────────── */
 
 .cv-section {
   margin-bottom: 12pt;
+}
+
+.cv-section > :last-child,
+.cv-section > :last-child > .cv-card:last-child,
+.cv-main > .cv-section:last-child,
+.cv-flow > .cv-section:last-child {
+  margin-bottom: 0;
+}
+
+.cv-section > h2 {
+  margin: 0 0 7pt;
+  line-height: 1.3;
+  break-after: avoid;
+  break-inside: avoid;
 }
 
 .cv-section-title {
@@ -44,28 +117,55 @@ body {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  margin: 16pt 0 8pt;
-  padding-bottom: 4pt;
+  padding-bottom: 3pt;
   border-bottom: 1pt solid #e2e8f0;
-  break-after: avoid;
-  page-break-after: avoid;
 }
 
-/* Entry header line: "Company    Mar 2021 – Present" must never run together */
+.cv-header + .cv-section {
+  margin-top: 12pt;
+}
+
+.cv-text {
+  margin: 0;
+  /* Keep the line breaks people type into multi-line fields. */
+  white-space: pre-line;
+}
+
+/* Arabic, Urdu and Hebrew sentences end on the left; the text stays in its column. */
+.cv-text,
+.cv-bullets li,
+.pub-row {
+  unicode-bidi: plaintext;
+  text-align: left;
+}
+
+/* ── Entries ────────────────────────────────────────────────────────────── */
+
+.cv-card {
+  margin-bottom: 8pt;
+}
+
+.cv-card > .cv-text,
+.eu-content-col > .cv-text {
+  margin-top: 2pt;
+}
+
+/* "Company        Mar 2021 – Present" */
 .cv-line {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 8pt;
+  gap: 10pt;
 }
 
 .cv-strong {
   font-weight: 700;
+  min-width: 0;
 }
 
 .cv-dates {
   font-size: 9pt;
-  color: #64748b;
+  color: #5a677a;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -74,300 +174,393 @@ body {
   font-style: italic;
   font-weight: 500;
   color: #334155;
-  margin-top: 1pt;
 }
 
 .cv-muted {
   font-size: 9pt;
-  color: #64748b;
+  color: #5a677a;
+}
+
+.cv-links {
+  font-size: 9pt;
+  margin-top: 3pt;
 }
 
 .cv-bullets {
-  margin: 6pt 0 0 14pt;
-  padding: 0;
-  font-size: 9pt;
+  margin: 4pt 0 0;
+  padding: 0 0 0 13pt;
+  font-size: 9.5pt;
 }
 
 .cv-bullets li {
   margin-bottom: 2pt;
 }
 
-/* Interest/tag pills — used wherever a flat list of short strings is rendered */
-.tag {
-  display: inline-block;
-  background: #f1f5f9;
-  color: #334155;
-  border: 0.5pt solid #e2e8f0;
-  border-radius: 999pt;
-  padding: 2pt 8pt;
-  margin: 0 4pt 4pt 0;
-  font-size: 8.5pt;
-  line-height: 1.3;
+.cv-bullets li:last-child {
+  margin-bottom: 0;
 }
 
-.cv-card {
-  page-break-inside: avoid;
-  margin-bottom: 10pt;
+.pub-list {
+  margin: 0;
+  padding: 0 0 0 16pt;
 }
 
-a {
-  color: inherit;
-  text-decoration: underline;
+.pub-row {
+  margin-bottom: 5pt;
+}
+
+.pub-row:last-child {
+  margin-bottom: 0;
+}
+
+/* As many per row as fit; an email that needs more room gets it. */
+.ref-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8pt 12pt;
+}
+
+.ref-grid > .ref-block {
+  flex: 1 1 140pt;
+  max-width: 100%;
+}
+
+.ref-grid .cv-card {
+  margin-bottom: 0;
+}
+
+/* ── Tags, chips, languages ─────────────────────────────────────────────── */
+
+.interest-tags,
+.cv-tech-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4pt;
 }
 
 .cv-tech-row {
   margin-top: 4pt;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3pt;
 }
 
+.tag,
 .cv-tech-chip {
-  display: inline-block;
-  font-size: 7.5pt;
-  line-height: 1.2;
-  padding: 2pt 5pt;
-  border-radius: 3pt;
   background: #f1f5f9;
   color: #334155;
   border: 0.5pt solid #e2e8f0;
-}
-
-.cv-photo--initial {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  color: #fff;
-  background: var(--cv-accent, #6366f1);
-}
-
-.watermark {
-  position: fixed;
-  bottom: 8mm;
-  right: 10mm;
-  font-size: 8pt;
-  color: #94a3b8;
-  z-index: 1000;
-}
-
-@media print {
-  /*
-   * Sections may split across pages so the next section can use leftover space.
-   * Cards (.cv-card) and compact blocks stay atomic — no mid-entry splits.
-   */
-  .cv-section {
-    page-break-inside: auto;
-    break-inside: auto;
-  }
-  .cv-card,
-  .exp-block,
-  .edu-block,
-  .proj-block,
-  .pub-row,
-  .golden-tl-item,
-  .violet-tl-item,
-  .amber-exp,
-  .ocean-exp,
-  .cv-bullets {
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-}
-
-@media screen {
-  body {
-    padding: 14mm 16mm;
-    max-width: 210mm;
-    margin: 0 auto;
-  }
-}
-
-/* Skill category labels are always bold for hierarchy */
-.skill-cat {
-  font-weight: 700;
-  margin-bottom: 2pt;
   line-height: 1.3;
 }
 
-/* Compact skills (classic, academic, minimal, healthcare, entry-level): one line per category */
-.skill-group--compact {
-  margin-bottom: 6pt;
-  page-break-inside: avoid;
-}
-.skill-group--compact .skill-cat {
-  font-size: 9pt;
-  font-weight: 700;
-  color: #475569;
-  margin-bottom: 2pt;
-  line-height: 1.3;
-}
-.skill-group--compact .skill-inline {
-  font-size: 9pt;
-  line-height: 1.45;
-  color: #334155;
-  text-align: left;
-  font-weight: 400;
-}
-.skill-group--compact .skill-inline-level {
+.tag {
+  border-radius: 999pt;
+  padding: 2pt 8pt;
   font-size: 8.5pt;
-  font-weight: 500;
-  color: #64748b;
 }
 
-/* Separate-line skills: category (bold), then "  • skill" (2 spaces, bullet, 1 space, name) */
-.skill-bullet-list {
-  list-style: none;
-  margin: 0 0 6pt;
-  padding-left: 0;
-  font-size: 9pt;
-  font-weight: 400;
-  color: #334155;
+.cv-tech-plain {
+  margin-top: 3pt;
 }
-.skill-bullet-list > li {
+
+.cv-nowrap {
+  white-space: nowrap;
+}
+
+.cv-tech-chip {
+  border-radius: 3pt;
+  padding: 1.5pt 5pt;
+  font-size: 8pt;
+}
+
+.lang-list {
   display: flex;
-  align-items: flex-start;
-  margin-bottom: 3pt;
-  padding-left: 0;
-  line-height: 1.35;
-  font-weight: 400;
-}
-.skill-bullet-list > li::before {
-  content: '\00a0\00a0•\00a0'; /* 2 spaces + bullet + 1 space */
-  flex-shrink: 0;
-}
-.skill-bullet-list .skill-row {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 4pt 6pt;
+  gap: 2pt 18pt;
+}
+
+.lang-prof {
+  font-size: 9pt;
+  color: #5a677a;
+}
+
+/* ── Skills ─────────────────────────────────────────────────────────────── */
+
+.skill-group {
+  margin-bottom: 7pt;
+}
+
+.skill-group:last-child {
   margin-bottom: 0;
 }
-/* Premium templates wrap skill content in non-.skill-row divs */
-.skill-bullet-list > li > div {
-  flex: 1;
-  min-width: 0;
+
+.skill-cat {
+  font-size: 9.5pt;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 2pt;
 }
 
-/* Shared two-column shell (unified CV templates; layout specifics per tpl-*.css) */
-.cv-two-col {
-  display: grid;
-  align-items: start;
-  width: 100%;
-}
-
-.cv-sidebar {
-  align-self: stretch;
-}
-
-/* Extend sidebar background to full page height in browser/screen view only.
-   Print and PDF use @media print where min-height is reset to 0 (below). */
-@media screen {
-  .cv-sidebar {
-    min-height: 100vh;
-  }
-}
-
-.cv-main {
-  min-width: 0;
-}
-
-.skill-category-block {
-  page-break-inside: avoid;
-}
-
-.skill-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4pt 6pt;
-  margin-bottom: 4pt;
-  font-size: 9pt;
-}
-
-.skill-name {
-  font-weight: 400;
+.skill-inline {
+  font-size: 9.5pt;
   color: #334155;
+}
+
+.skill-inline-level {
+  font-size: 8.5pt;
+  color: #5a677a;
+}
+
+.skill-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 9.5pt;
+}
+
+.skill-list li {
+  margin-bottom: 2.5pt;
+  line-height: 1.35;
+}
+
+.skill-list:not(.skill-list--rated) li {
+  position: relative;
+  padding-left: 9pt;
+}
+
+.skill-list:not(.skill-list--rated) li::before {
+  content: '';
+  position: absolute;
+  left: 1pt;
+  top: 0.6em;
+  width: 2.5pt;
+  height: 2.5pt;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Name left, level right, bar underneath across the full column. */
+.skill-list--rated li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 6pt;
+  margin-bottom: 5pt;
 }
 
 .skill-label {
   font-size: 8pt;
-  font-weight: 500;
-  color: #64748b;
+  color: #5a677a;
 }
 
 .skill-bar {
-  display: inline-block;
-  width: 72px;
-  height: 4px;
+  grid-column: 1 / -1;
+  display: block;
+  height: 3pt;
+  margin-top: 2pt;
+  border-radius: 2pt;
   background: #e2e8f0;
-  border-radius: 2px;
-  vertical-align: middle;
   overflow: hidden;
 }
 
 .skill-bar-fill {
   display: block;
   height: 100%;
+  border-radius: 2pt;
   background: var(--cv-accent, #6366f1);
-  border-radius: 2px;
 }
 
-.skill-level {
-  font-size: 10px;
-  color: #888;
-  margin-left: 4px;
+/* ── Two-column shell ───────────────────────────────────────────────────── */
+
+.cv-two-col {
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
+  align-items: stretch;
 }
 
-.skill-level-5 {
-  color: #222;
-  font-weight: 600;
+/* Placement is explicit so DOM order can follow reading order. */
+.cv-two-col > .cv-sidebar {
+  grid-column: 1;
+  grid-row: 1;
+  background: var(--side-bg);
 }
 
-.skill-level-4 {
-  color: #444;
+.cv-two-col > .cv-main {
+  grid-column: 2;
+  grid-row: 1;
 }
 
-.skill-level-3 {
-  color: #666;
+.cv-sidebar,
+.cv-main {
+  min-width: 0;
 }
 
-.skill-level-2,
-.skill-level-1 {
-  color: #999;
+.cv-sidebar {
+  font-size: 9pt;
 }
+
+.cv-sidebar .skill-list,
+.cv-sidebar .skill-cat {
+  font-size: 9pt;
+}
+
+.cv-sidebar .lang-list {
+  flex-direction: column;
+}
+
+.cv-sidebar .lang-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6pt;
+}
+
+.cv-sidebar .ref-grid {
+  display: block;
+}
+
+.cv-sidebar .ref-block + .ref-block {
+  margin-top: 8pt;
+}
+
+.cv-sidebar .ref-block .cv-nowrap {
+  white-space: normal;
+}
+
+/* Narrow column: dates go under the title instead of squeezing beside it. */
+.cv-sidebar .cv-line {
+  display: block;
+}
+
+.cv-sidebar .cv-dates {
+  display: block;
+  font-weight: 400;
+}
+
+.cv-ct {
+  display: flex;
+  align-items: flex-start;
+  gap: 5pt;
+  margin-bottom: 3.5pt;
+  line-height: 1.4;
+}
+
+.cv-ct > span {
+  min-width: 0;
+}
+
+.cv-ct a {
+  text-decoration: none;
+}
+
+.cv-ico {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  margin-top: 0.2em;
+}
+
+.watermark {
+  position: fixed;
+  bottom: 5mm;
+  right: 10mm;
+  font-size: 8pt;
+  color: #94a3b8;
+}
+
+/* ── Text margins (see "Page model") ─────────────────────────────────────── */
+
+.cv-flow,
+.cv-sidebar,
+.cv-main {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.cv-flow {
+  padding: var(--page-y) var(--page-x);
+}
+
+.cv-sidebar {
+  padding: var(--page-y) 8mm;
+}
+
+.cv-main {
+  padding: var(--page-y) 12mm var(--page-y) 8mm;
+}
+
+/* ── Screen preview ─────────────────────────────────────────────────────────
+   No viewport units here: the preview iframe is resized to measure its content,
+   so any vh-based height feeds back into the measurement as blank space. */
+
+@media screen {
+  body {
+    max-width: 794px;
+    margin: 0 auto;
+  }
+
+  /* Header bands stay above the columns pulled up under them. Screen only: a
+     stacked header is written last into the PDF, so scanners miss the name. */
+  .tpl-creative .cv-header,
+  .eu-header,
+  .violet-banner {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* ── Print ──────────────────────────────────────────────────────────────── */
 
 @media print {
-  .cv-two-col {
-    align-items: stretch;
+  .cv-page::before {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    width: var(--side-w, 0);
+    height: 100%;
+    background: var(--side-bg, none);
   }
-  .cv-sidebar,
-  .cv-main {
-    min-height: 0;
-    break-inside: auto;
-    page-break-inside: auto;
+
+  /* The repeating panel is already there; painting both leaves a hairline seam. */
+  .cv-two-col > .cv-sidebar {
+    background: none;
   }
-  .cv-sidebar .cv-section,
-  .skill-category-block,
-  .skill-group--compact {
-    page-break-inside: avoid;
+
+  /* Sections may split across pages; a single entry never does. */
+  .cv-card,
+  .pub-row,
+  .skill-group,
+  .cv-bullets li,
+  .cv-header,
+  .cv-ct,
+  .lang-list,
+  .interest-tags {
     break-inside: avoid;
   }
-}
 
-/* Custom section-heading classes used by the five premium templates —
-   same "don't orphan a heading at the bottom of a page" rule as
-   .cv-section-title, which these templates render instead of (not inside). */
-.amber-sec-title,
-.golden-main-hd,
-.ocean-h2,
-.violet-h2,
-.eu-sec-title,
-.midnight-side-sec,
-.golden-side-hd,
-.amber-side-hd {
-  break-after: avoid;
-  page-break-after: avoid;
+  /* …except a long job, which would leave a hole: it may split between bullets,
+     with its heading and at least two bullets on either side. */
+  .exp-block:has(li:nth-child(6)) {
+    break-inside: auto;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .exp-block .cv-line,
+  .exp-block .cv-strong,
+  .exp-block .cv-role,
+  .exp-block .cv-muted:not(.cv-tech-plain),
+  .exp-block .cv-bullets li:first-child,
+  .exp-block .cv-bullets li:nth-last-child(2) {
+    break-after: avoid;
+  }
+
+  .exp-block .cv-tech-row,
+  .exp-block .cv-tech-plain {
+    break-before: avoid;
+  }
+
+  .cv-text {
+    orphans: 3;
+    widows: 3;
+  }
 }

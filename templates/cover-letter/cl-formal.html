@@ -1,32 +1,36 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8" />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet" />
+<title>Cover letter</title>
+<!--fonts: Inter-->
 <style>
 :root { --primary-color: {{primary_color}}; }
-body { font-family: 'Inter', sans-serif; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 20mm 22mm; font-size: 11pt; line-height: 1.5; color: #0f172a; box-sizing: border-box; background: #fff; color-scheme: light; display: flex; flex-direction: column; justify-content: center; }
-.letterhead { border-bottom: 2px solid var(--primary-color); padding-bottom: 12px; margin-bottom: 22px; }
-.letterhead .name { font-size: 16pt; font-weight: 600; color: var(--primary-color); }
-.letterhead .contact { margin-top: 4px; font-size: 9.5pt; color: #64748b; }
-.date { margin-bottom: 18px; font-size: 10pt; }
-.recipient { margin-bottom: 20px; font-size: 10pt; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@page { size: A4; margin: 0; }
+body { font-family: 'Inter', sans-serif; margin: 0; font-size: 11pt; line-height: 1.5; color: #0f172a; background: #fff; color-scheme: light; overflow-wrap: anywhere; }
+@media screen { body { width: 210mm; min-height: 297mm; margin: 0 auto; } }
+/* Page margins live here, not in @page, and `clone` repeats them at every page
+   break — so the watermark and any edge-to-edge colour can use the paper margin. */
+.wrap { padding: 20mm 22mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.sig { margin-top: 20pt; break-inside: avoid; break-before: avoid; }
+.letter p { margin: 0 0 12pt; break-inside: avoid; unicode-bidi: plaintext; text-align: left; }
+.letter p:last-child { margin-bottom: 0; }
+div:empty, .recipient:not(:has(div:not(:empty))) { display: none; }
+.letterhead { border-bottom: 1.5pt solid var(--primary-color); padding-bottom: 9pt; margin-bottom: 18pt; }
+.letterhead .name { font-size: 17pt; font-weight: 600; line-height: 1.2; color: var(--primary-color); }
+.letterhead .contact { margin-top: 3pt; font-size: 9.5pt; color: #64748b; }
+.date { margin-bottom: 14pt; font-size: 10.5pt; }
+.recipient { margin-bottom: 16pt; font-size: 10.5pt; }
 .recipient .company { font-weight: 600; }
-.subject { font-weight: 600; margin-bottom: 18px; }
-.salutation { margin-bottom: 14px; }
-.sig { margin-top: 28px; }
-.recipient div:empty, .company:empty, .subject:empty, .contact:empty { display: none; }
-@media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.subject { font-weight: 600; margin-bottom: 14pt; }
+.salutation { margin-bottom: 11pt; }
 </style></head><body>
-<div class="letterhead">
-  <div class="name">{{applicant_name}}</div>
-  <div class="contact">{{contact_line}}</div>
-</div>
+<div class="wrap">
+<div class="letterhead"><div class="name">{{applicant_name}}</div><div class="contact">{{contact_line}}</div></div>
 <div class="date">{{date}}</div>
-<div class="recipient">
-  <div class="company">{{company_name}}</div>
-  <div>{{hiring_manager_name}}</div>
-</div>
+<div class="recipient"><div>{{hiring_manager_name}}</div><div class="company">{{company_name}}</div></div>
 <div class="subject">{{subject_line}}</div>
 <div class="salutation">{{salutation}}</div>
-<div>{{cover_letter_body}}</div>
+<div class="letter">{{cover_letter_body}}</div>
 <div class="sig">{{closing}}<br/><strong>{{applicant_name}}</strong></div>
+</div>
 </body></html>

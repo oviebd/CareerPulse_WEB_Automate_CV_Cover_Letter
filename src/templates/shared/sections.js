@@ -24,32 +24,49 @@
       .join(' ');
   }
 
+  var MONTHS = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  function str(v) {
+    return v == null ? '' : String(v).trim();
+  }
+
+  /** Non-blank strings only — the editor can hold empty rows while typing. */
+  function nonBlank(list) {
+    return (list || []).filter(function (x) {
+      return str(x) !== '';
+    });
+  }
+
+  /** Escape each part and join the non-empty ones, so no separator is left dangling. */
+  function joinEsc(parts, sep) {
+    return nonBlank(parts).map(esc).join(sep);
+  }
+
+  /** "2021-03" / "2021-03-15" -> "Mar 2021". Anything else ("2019", "Spring 2020", "2019-20") is kept as typed. */
   function formatYm(ym) {
-    if (!ym || typeof ym !== 'string') return '';
-    var m = ym.trim().match(/^(\d{4})-(\d{1,2})/);
-    if (!m) return esc(ym);
-    var months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
+    var s = str(ym);
+    var m = s.match(/^(\d{4})-(0?[1-9]|1[0-2])(?:$|[-T])/);
+    return m ? MONTHS[parseInt(m[2], 10) - 1] + ' ' + m[1] : s;
+  }
+
+  /** Full calendar date, e.g. date of birth: "1993-04-15" -> "15 April 1993". */
+  function formatFullDate(v) {
+    var s = str(v);
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return s;
+    var names = [
+      'January', 'February', 'March', 'April', 'May', 'June', 'July',
+      'August', 'September', 'October', 'November', 'December',
     ];
-    var mi = Math.min(12, Math.max(1, parseInt(m[2], 10))) - 1;
-    return months[mi] + ' ' + m[1];
+    var name = names[parseInt(m[2], 10) - 1];
+    return name ? parseInt(m[3], 10) + ' ' + name + ' ' + m[1] : s;
   }
 
   function range(start, end, cur) {
-    var a = formatYm(start);
-    var b = cur ? 'Present' : formatYm(end);
-    return esc(a) + ' – ' + esc(b);
+    return joinEsc([formatYm(start), cur ? 'Present' : formatYm(end)], ' – ');
   }
 
   function isEmpty(key, d) {
@@ -143,16 +160,6 @@
     return 3;
   }
 
-  function skillBarFromItem(it) {
-    var r = skillRatingFromItem(it);
-    var pct = RATING_PCT[r] != null ? RATING_PCT[r] : 60;
-    return (
-      '<span class="skill-bar"><span class="skill-bar-fill" style="width:' +
-      pct +
-      '%"></span></span>'
-    );
-  }
-
   var PREMIUM_IDS = {
     'amber-strike': true,
     'midnight-pro': true,
@@ -165,8 +172,11 @@
     return !!PREMIUM_IDS[id];
   }
 
+  /** Templates that list tags/technologies as plain comma-separated text instead of pills. */
+  var PLAIN_LIST_IDS = { 'ats-plain': true, academic: true, executive: true, researcher: true };
+
   function splitFullName(name) {
-    var n = String(name || '').trim();
+    var n = str(name);
     if (!n) return { first: '', last: '' };
     var p = n.split(/\s+/);
     if (p.length === 1) return { first: p[0], last: '' };
@@ -174,69 +184,70 @@
   }
 
   function nameInitial(name) {
-    var n = String(name || '').trim();
+    var n = str(name);
     return n ? n.charAt(0).toUpperCase() : '?';
   }
 
-  function linkDisplayUrl(href) {
-    var u = String(href || '').trim();
-    if (!u) return '';
-    try {
-      var url = new URL(u.indexOf('//') === -1 ? 'https://' + u : u);
-      var h = url.hostname.replace(/^www\./, '');
-      return h.length > 32 ? h.slice(0, 29) + '…' : h;
-    } catch (e) {
-      return u.length > 36 ? u.slice(0, 33) + '…' : u;
-    }
+  /**
+   * Inline SVG rather than glyphs such as ✉ ✆ ⌂ 🔗 ◎: the production image only
+   * ships Liberation fonts, where those characters render as empty boxes, and
+   * they also pollute the text an ATS extracts from the PDF.
+   */
+  var ICON_PATHS = {
+    mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 6 9 7 9-7"/>',
+    phone:
+      '<path d="M21 16.5v3a2 2 0 0 1-2.2 2A18 18 0 0 1 2.5 5.200 2 2 0 0 1 4.500 3h3a1.500 1.500 0 0 1 1.500 1.300l.6 3a1.500 1.500 0 0 1-.4 1.400L7.900 10a14 14 0 0 0 6.100 6.100l1.300-1.300a1.500 1.500 0 0 1 1.400-.4l3 .6A1.500 1.500 0 0 1 21 16.500Z"/>',
+    pin: '<path d="M12 22s7-6.500 7-12a7 7 0 1 0-14 0c0 5.500 7 12 7 12Z"/><circle cx="12" cy="10" r="2.500"/>',
+    home: '<path d="m3 11 9-8 9 8"/><path d="M5 10v11h14V10"/>',
+    link: '<path d="M10 14a5 5 0 0 0 7.500.5l3-3a5 5 0 0 0-7-7l-1.500 1.500"/><path d="M14 10a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.500-1.500"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    star: '<path d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8Z"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  };
+
+  function icon(name) {
+    return (
+      '<svg class="cv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      ICON_PATHS[name] +
+      '</svg>'
+    );
+  }
+
+  /** Users type "linkedin.com/in/me"; without a scheme the PDF link is dead. */
+  function linkHref(u) {
+    var s = str(u);
+    if (!s) return '';
+    if (/^(https?:\/\/|mailto:|tel:)/i.test(s)) return s;
+    if (/^(javascript|data|vbscript|file):/i.test(s)) return '';
+    return 'https://' + s.replace(/^\/+/, '');
+  }
+
+  /** Readable address for print: "linkedin.com/in/me", not just "linkedin.com". */
+  function linkDisplayUrl(u) {
+    var s = str(u)
+      .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+      .replace(/^www\./i, '')
+      .replace(/\/+$/, '');
+    return s.length > 48 ? s.slice(0, 47) + '…' : s;
+  }
+
+  function linkHtml(url, text) {
+    var href = linkHref(url);
+    var label = esc(str(text) || linkDisplayUrl(url));
+    return href ? '<a href="' + esc(href) + '">' + label + '</a>' : label;
   }
 
   function langProfLabel(p) {
     var m = {
       basic: 'Basic',
       conversational: 'Conversational',
+      intermediate: 'Intermediate',
+      advanced: 'Advanced',
+      fluent: 'Fluent',
       professional: 'Proficient',
       native: 'Native',
     };
-    var k = String(p || '').toLowerCase();
-    return m[k] || esc(p);
-  }
-
-  function skillFillPctFromItem(it) {
-    var r = skillRatingFromItem(it);
-    return RATING_PCT[r] != null ? RATING_PCT[r] : 60;
-  }
-
-  function contactBasicsBlock(p, lineClass, postalAddress) {
-    var h = '';
-    if (p.email)
-      h +=
-        '<div class="' +
-        lineClass +
-        '"><span class="plink-icon" aria-hidden="true">✉</span> ' +
-        esc(p.email) +
-        '</div>';
-    if (p.phone)
-      h +=
-        '<div class="' +
-        lineClass +
-        '"><span class="plink-icon" aria-hidden="true">✆</span> ' +
-        esc(p.phone) +
-        '</div>';
-    if (p.location)
-      h +=
-        '<div class="' +
-        lineClass +
-        '"><span class="plink-icon" aria-hidden="true">⌂</span> ' +
-        esc(p.location) +
-        '</div>';
-    if (postalAddress)
-      h +=
-        '<div class="' +
-        lineClass +
-        '"><span class="plink-icon" aria-hidden="true">⌂</span> ' +
-        esc(postalAddress) +
-        '</div>';
-    return h;
+    return m[str(p).toLowerCase()] || str(p);
   }
 
   function labelToNamedPersonalLinkKey(label) {
@@ -254,809 +265,459 @@
     return null;
   }
 
-  function otherPersonalLinksBlock(lk, lineClass) {
+  /** Every profile link the user entered, in one list: [{ label, url, named }]. */
+  function profileLinks(lk) {
     lk = lk || {};
-    var others = lk.other || [];
-    var h = '';
-    others.forEach(function (item) {
-      if (!item) return;
-      var url = item.url ? String(item.url).trim() : '';
-      if (!url) return;
-      if (labelToNamedPersonalLinkKey(item.label)) return;
-      var lbl =
-        item.label && String(item.label).trim()
-          ? item.label
-          : linkDisplayUrl(url);
-      h +=
-        '<div class="' +
-        lineClass +
-        '"><span class="plink-label">' +
-        esc(lbl) +
-        '</span> <a href="' +
-        esc(url) +
-        '">' +
-        esc(linkDisplayUrl(url)) +
-        '</a></div>';
+    var out = [];
+    [
+      ['linkedin', 'LinkedIn'],
+      ['github', 'GitHub'],
+      ['portfolio', 'Portfolio'],
+      ['website', 'Website'],
+      ['behance', 'Behance'],
+      ['dribbble', 'Dribbble'],
+      ['orcid', 'ORCID'],
+      ['googleScholar', 'Scholar'],
+      ['researchGate', 'ResearchGate'],
+    ].forEach(function (pr) {
+      if (str(lk[pr[0]])) out.push({ label: pr[1], url: str(lk[pr[0]]), named: true });
     });
-    return h;
-  }
-
-  function extraPersonalLinksBlock(lk, lineClass) {
-    lk = lk || {};
-    var pairs = [
-      ['linkedin', 'in', 'LinkedIn'],
-      ['github', 'GH', 'GitHub'],
-      ['portfolio', '◆', 'Portfolio'],
-      ['website', '🔗', 'Web'],
-      ['behance', 'Bē', 'Behance'],
-      ['dribbble', 'Dr', 'Dribbble'],
-      ['orcid', 'ID', 'ORCID'],
-      ['googleScholar', 'Sch', 'Scholar'],
-      ['researchGate', 'RG', 'ResearchGate'],
-    ];
-    var h = '';
-    pairs.forEach(function (pr) {
-      var key = pr[0];
-      var v = lk[key];
-      if (!v || !String(v).trim()) return;
-      h +=
-        '<div class="' +
-        lineClass +
-        '"><span class="plink-label">' +
-        esc(pr[2]) +
-        '</span> <a href="' +
-        esc(v) +
-        '">' +
-        esc(linkDisplayUrl(v)) +
-        '</a></div>';
+    (lk.other || []).forEach(function (item) {
+      if (!item || !str(item.url)) return;
+      var key = labelToNamedPersonalLinkKey(item.label);
+      // Already listed above — unless this is a second link of the same kind.
+      if (key && str(lk[key]) === str(item.url)) return;
+      out.push({ label: str(item.label), url: str(item.url), named: false });
     });
-    return h + otherPersonalLinksBlock(lk, lineClass);
+    return out;
   }
 
-  function technologiesRow(tech) {
-    if (!tech || !tech.length) return '';
-    var h = '<div class="cv-tech-row">';
-    tech.forEach(function (t) {
-      h += '<span class="cv-tech-chip">' + esc(t) + '</span>';
-    });
-    h += '</div>';
-    return h;
+  function linkWithLabel(l) {
+    return (l.named || !l.label ? '' : esc(l.label) + ': ') + linkHtml(l.url);
   }
 
-  function premiumMainByOrder(tpl, key, d, cfg) {
-    return renderMainSection(key, d, cfg, tpl);
-  }
-
-  function buildPremiumHtml(tpl, d, cfg, order) {
+  /** Contact rows for sidebars: icon + text, one per line. */
+  function sidebarContact(d, cfg) {
     var p = d.personal || {};
-    var lk = p.links || {};
-    var nm = splitFullName(p.fullName);
-    var photoAllowed = !d.sectionVisibility || d.sectionVisibility.photo !== false;
-    var showPh = cfg.showPhoto && d.meta && d.meta.showPhoto && photoAllowed;
-    var postalAddr =
-      d.postalAddress && !shouldSkip('address', d, cfg) ? d.postalAddress : '';
-
-    function amber() {
-      var h = '';
-      h += '<div class="cv-two-col cv-premium amber-grid">';
-      h += '<aside class="cv-sidebar amber-side">';
-      h += '<div class="amber-photo-stage">';
-      h += '<span class="amber-shape amber-shape-rect"></span>';
-      h += '<span class="amber-shape amber-shape-tri"></span>';
-      if (showPh && p.photo) {
-        h += '<img class="amber-photo" src="' + esc(p.photo) + '" alt="" />';
-      } else if (showPh) {
-        h +=
-          '<span class="amber-photo amber-photo--initial">' +
-          esc(nameInitial(p.fullName)) +
-          '</span>';
-      }
-      h += '</div>';
-      h += '<div class="amber-side-hd"><span class="amber-pill"></span>Contact</div>';
-      h += '<div class="amber-side-body">' + contactBasicsBlock(p, 'amber-line', postalAddr) + extraPersonalLinksBlock(lk, 'amber-line') + '</div>';
-      if (!shouldSkip('education', d, cfg)) {
-        h += '<div class="amber-side-hd"><span class="amber-pill"></span>Education</div><div class="amber-side-body">';
-        (d.education || []).forEach(function (e) {
-          h += '<div class="amber-edu">';
-          h += '<div class="amber-edu-inst">' + esc(e.institution) + '</div>';
-          h +=
-            '<div>' +
-            esc(e.degree) +
-            (e.field ? ' — ' + esc(e.field) : '') +
-            '</div>';
-          h +=
-            '<div class="amber-muted">' +
-            range(e.startDate, e.endDate, e.current) +
-            '</div></div>';
-        });
-        h += '</div>';
-      }
-      if (!shouldSkip('references', d, cfg)) {
-        h += '<div class="amber-side-hd"><span class="amber-pill"></span>References</div><div class="amber-side-body">';
-        (d.references || []).forEach(function (r) {
-          h += '<div class="amber-ref">';
-          h += esc(r.name) + '<br/>' + esc(r.role) + ', ' + esc(r.company);
-          if (r.email) h += '<br/>' + esc(r.email);
-          h += '</div>';
-        });
-        h += '</div>';
-      }
-      h += '</aside><main class="cv-main amber-main">';
-      h += '<header class="amber-main-head">';
-      h +=
-        '<h1 class="amber-name"><span class="amber-name-first">' +
-        esc(nm.first) +
-        '</span> <span class="amber-name-last">' +
-        esc(nm.last) +
-        '</span></h1>';
-      if (p.title) h += '<div class="amber-jobtitle">' + esc(p.title) + '</div>';
-      h += '</header>';
-      order.forEach(function (key) {
-        if (key === 'personal' || key === 'education' || key === 'references') return;
-        if (key === 'experience' && !shouldSkip('experience', d, cfg)) {
-          h +=
-            '<section class="cv-section amber-main-sec"><div class="amber-sec-title">Experience</div>';
-          (d.experience || []).forEach(function (e) {
-            h += '<div class="cv-card amber-exp">';
-            h += '<div class="amber-exp-line">';
-            h += '<span class="amber-exp-co">' + esc(e.company) + '</span>';
-            h +=
-              '<span class="amber-exp-date">' +
-              range(e.startDate, e.endDate, e.current) +
-              '</span></div>';
-            h += '<div class="amber-exp-role">' + esc(e.role) + '</div>';
-            if (e.location) h += '<div class="amber-exp-loc">' + esc(e.location) + '</div>';
-            if (e.bullets && e.bullets.length) {
-              h += '<ul class="cv-bullets amber-bullets">';
-              e.bullets.forEach(function (b) {
-                h += '<li>' + esc(b) + '</li>';
-              });
-              h += '</ul>';
-            }
-            h += technologiesRow(e.technologies);
-            h += '</div>';
-          });
-          h += '</section>';
-          return;
-        }
-        h += premiumMainByOrder(tpl, key, d, cfg);
-      });
-      h += '</main></div>';
-      return h;
+    function row(ic, inner) {
+      return '<div class="cv-ct">' + icon(ic) + '<span>' + inner + '</span></div>';
     }
-
-    function midnight() {
-      var h = '';
-      h += '<div class="cv-two-col cv-premium midnight-grid">';
-      h += '<aside class="cv-sidebar midnight-side">';
-      h += '<div class="midnight-photo-wrap">';
-      if (showPh && p.photo) {
-        h += '<img class="midnight-photo" src="' + esc(p.photo) + '" alt="" />';
-      } else if (showPh) {
-        h +=
-          '<span class="midnight-photo midnight-photo--initial">' +
-          esc(nameInitial(p.fullName)) +
-          '</span>';
-      }
-      h += '</div>';
-      h += '<div class="midnight-side-name">' + esc(p.fullName) + '</div>';
-      if (p.title) h += '<div class="midnight-side-title">' + esc(p.title) + '</div>';
-      h += '<div class="midnight-divider"></div>';
-      h += '<div class="midnight-side-sec">Contact</div>';
-      h += '<div class="midnight-side-body">' + contactBasicsBlock(p, 'midnight-line', postalAddr) + extraPersonalLinksBlock(lk, 'midnight-line') + '</div>';
-      if (!shouldSkip('skills', d, cfg)) {
-        h += '<div class="midnight-divider"></div><div class="midnight-side-sec">Skills</div><div class="midnight-side-body">';
-        var cfgList = {
-          id: cfg.id,
-          showSkillBars: false,
-          hideIfEmpty: cfg.hideIfEmpty || [],
-        };
-        h += renderSkillsBlock(d, cfgList, 'skills');
-        h += renderSkillsBlock(d, cfgList, 'tools');
-        h += '</div>';
-      }
-      if (!shouldSkip('languages', d, cfg)) {
-        h += '<div class="midnight-divider"></div><div class="midnight-side-sec">Languages</div>';
-        h += '<div class="midnight-lang-grid">';
-        (d.languages || []).forEach(function (l) {
-          h +=
-            '<div class="midnight-lang-cell"><span>' +
-            esc(l.name) +
-            '</span><span>' +
-            langProfLabel(l.proficiency) +
-            '</span></div>';
-        });
-        h += '</div>';
-      }
-      if (!shouldSkip('interests', d, cfg)) {
-        h += '<div class="midnight-divider"></div><div class="midnight-side-sec">Hobbies</div>';
-        h += renderInterests(d);
-      }
-      h += '</aside><main class="cv-main midnight-main">';
-      order.forEach(function (key) {
-        if (
-          key === 'personal' ||
-          key === 'skills' ||
-          key === 'languages' ||
-          key === 'interests'
-        )
-          return;
-        h += premiumMainByOrder(tpl, key, d, cfg);
-      });
-      h += '</main></div>';
-      return h;
-    }
-
-    function goldenSideHdr(icon, title) {
-      return (
-        '<div class="golden-side-hd"><span class="golden-side-ico">' +
-        esc(icon) +
-        '</span><span>' +
-        esc(title) +
-        '</span></div>'
-      );
-    }
-
-    function golden() {
-      var h = '';
-      h += '<div class="cv-two-col cv-premium golden-grid">';
-      h += '<aside class="cv-sidebar golden-side">';
-      h += '<div class="golden-photo-head">';
-      if (showPh && p.photo) {
-        h += '<img class="golden-photo" src="' + esc(p.photo) + '" alt="" />';
-      } else if (showPh) {
-        h +=
-          '<span class="golden-photo golden-photo--initial">' +
-          esc(nameInitial(p.fullName)) +
-          '</span>';
-      }
-      h += '</div>';
-      h += '<div class="golden-side-name">' + esc(p.fullName) + '</div>';
-      if (p.title) h += '<div class="golden-side-title">' + esc(p.title) + '</div>';
-      h += '<div class="golden-side-block">' + goldenSideHdr('◎', 'Contact') + '<div class="golden-side-txt">';
-      h += contactBasicsBlock(p, 'golden-line', postalAddr) + extraPersonalLinksBlock(lk, 'golden-line');
-      h += '</div></div>';
-      if (!shouldSkip('skills', d, cfg)) {
-        h += '<div class="golden-side-block">' + goldenSideHdr('◎', 'Skills') + '<div class="golden-skills">';
-        (d.skills || []).forEach(function (g) {
-          if (!g.items || !g.items.length) return;
-          var cat = (g.category || '').toLowerCase();
-          if (cat.indexOf('language') !== -1) return;
-          h += '<div class="skill-category-block golden-skill-cat">';
-          if (g.category) {
-            h += '<div class="skill-cat golden-skill-cat-name">' + esc(skillCatLabel(g.category)) + '</div>';
-          }
-          h += '<ul class="skill-bullet-list golden-skill-list">';
-          g.items.forEach(function (it) {
-            var name = typeof it === 'string' ? it : it.name;
-            var obj = typeof it === 'object' && it ? it : { name: String(name) };
-            h += '<li class="skill-item"><div class="golden-skill">';
-            if (cfg.showSkillBars) {
-              var pct = skillFillPctFromItem(obj);
-              var rr = skillRatingFromItem(obj);
-              h +=
-                '<div class="golden-skill-name">' +
-                esc(name) +
-                '<span class="skill-label"> ' +
-                esc(RATING_LABEL[rr] || '') +
-                '</span></div>';
-              h +=
-                '<div class="golden-sbar"><span class="golden-sbar-fill" style="width:' +
-                pct +
-                '%"></span></div>';
-            } else {
-              h += '<div class="golden-skill-name">' + esc(name) + '</div>';
-            }
-            h += '</div></li>';
-          });
-          h += '</ul></div>';
-        });
-        h += '</div></div>';
-      }
-      if (!shouldSkip('languages', d, cfg)) {
-        h += '<div class="golden-side-block">' + goldenSideHdr('◎', 'Languages') + '<div class="golden-side-txt">';
-        (d.languages || []).forEach(function (l) {
-          h +=
-            '<div>' +
-            esc(l.name) +
-            ' · ' +
-            langProfLabel(l.proficiency) +
-            '</div>';
-        });
-        h += '</div></div>';
-      }
-      h += '</aside><main class="cv-main golden-main">';
-      order.forEach(function (key) {
-        if (key === 'personal' || key === 'skills' || key === 'languages') return;
-        if (key === 'summary' && !shouldSkip('summary', d, cfg)) {
-          h +=
-            '<section class="cv-section golden-sec"><div class="golden-main-hd"><span class="golden-ico">◆</span><span>Profile</span></div><div class="golden-summary">' +
-            esc(d.summary || '') +
-            '</div></section>';
-          return;
-        }
-        if (key === 'experience' && !shouldSkip('experience', d, cfg)) {
-          h +=
-            '<section class="cv-section golden-sec"><div class="golden-main-hd"><span class="golden-ico">◆</span><span>Experience</span></div><div class="golden-tl">';
-          (d.experience || []).forEach(function (e) {
-            h += '<div class="golden-tl-item">';
-            h += '<span class="golden-tl-dot"></span><div class="golden-tl-body">';
-            h += '<div class="golden-exp-title">' + esc(e.role) + '</div>';
-            h +=
-              '<div class="golden-exp-meta">' +
-              esc(e.company) +
-              (e.location ? ' | ' + esc(e.location) : '') +
-              '</div>';
-            h += '<div class="golden-exp-date">' + range(e.startDate, e.endDate, e.current) + '</div>';
-            if (e.bullets && e.bullets.length) {
-              h += '<ul class="cv-bullets golden-bullets">';
-              e.bullets.forEach(function (b) {
-                h += '<li>' + esc(b) + '</li>';
-              });
-              h += '</ul>';
-            }
-            h += technologiesRow(e.technologies);
-            h += '</div></div>';
-          });
-          h += '</div></section>';
-          return;
-        }
-        if (key === 'education' && !shouldSkip('education', d, cfg)) {
-          h +=
-            '<section class="cv-section golden-sec"><div class="golden-main-hd"><span class="golden-ico">◆</span><span>Education</span></div>';
-          (d.education || []).forEach(function (e) {
-            h += '<div class="golden-edu cv-card">';
-            h += '<div class="golden-exp-title">' + esc(e.institution) + '</div>';
-            h +=
-              '<div>' +
-              esc(e.degree) +
-              (e.field ? ' — ' + esc(e.field) : '') +
-              '</div>';
-            h += '<div class="golden-exp-date">' + range(e.startDate, e.endDate, e.current) + '</div>';
-            h += '</div>';
-          });
-          h += '</section>';
-          return;
-        }
-        if (key === 'projects' && !shouldSkip('projects', d, cfg)) {
-          h +=
-            '<section class="cv-section golden-sec"><div class="golden-main-hd"><span class="golden-ico">◆</span><span>Portfolio</span></div>';
-          (d.projects || []).forEach(function (pr) {
-            h += '<div class="golden-proj cv-card">';
-            h += '<div class="golden-proj-name">' + esc(pr.name) + '</div>';
-            if (pr.description) h += '<div class="golden-proj-desc"><em>' + esc(pr.description) + '</em></div>';
-            if (pr.bullets && pr.bullets.length) {
-              h += '<ul class="cv-bullets golden-bullets">';
-              pr.bullets.forEach(function (b) {
-                h += '<li>' + esc(b) + '</li>';
-              });
-              h += '</ul>';
-            }
-            h += '</div>';
-          });
-          h += '</section>';
-          return;
-        }
-        if (key === 'interests' && !shouldSkip('interests', d, cfg)) {
-          h +=
-            '<section class="cv-section golden-sec"><div class="golden-main-hd"><span class="golden-ico">◆</span><span>Interests</span></div>';
-          h += '<div class="golden-pills">';
-          (d.interests || []).forEach(function (x) {
-            h += '<span class="golden-pill">' + esc(x) + '</span>';
-          });
-          h += '</div></section>';
-          return;
-        }
-        h += premiumMainByOrder(tpl, key, d, cfg);
-      });
-      h += '</main></div>';
-      return h;
-    }
-
-    function ocean() {
-      var h = '';
-      h += '<div class="cv-two-col cv-premium ocean-grid">';
-      h += '<aside class="cv-sidebar ocean-side">';
-      h += '<div class="ocean-photo-wrap">';
-      if (showPh && p.photo) {
-        h += '<img class="ocean-photo" src="' + esc(p.photo) + '" alt="" />';
-      } else if (showPh) {
-        h +=
-          '<span class="ocean-photo ocean-photo--initial">' +
-          esc(nameInitial(p.fullName)) +
-          '</span>';
-      }
-      h += '</div>';
-      h += '<div class="ocean-side-name">' + esc(p.fullName) + '</div>';
-      if (p.title) h += '<div class="ocean-side-title">' + esc(p.title) + '</div>';
-      h += '<div class="ocean-side-sec">Contact</div><div class="ocean-contact">';
-      if (p.email)
-        h +=
-          '<div class="ocean-crow"><span class="ocean-cico">✉</span><span>' +
-          esc(p.email) +
-          '</span></div>';
-      if (p.phone)
-        h +=
-          '<div class="ocean-crow"><span class="ocean-cico">✆</span><span>' +
-          esc(p.phone) +
-          '</span></div>';
-      if (p.location)
-        h +=
-          '<div class="ocean-crow"><span class="ocean-cico">⌂</span><span>' +
-          esc(p.location) +
-          '</span></div>';
-      if (postalAddr)
-        h +=
-          '<div class="ocean-crow"><span class="ocean-cico">⌂</span><span>' +
-          esc(postalAddr) +
-          '</span></div>';
-      var linkPairs = [
-        ['linkedin', '🔗', lk.linkedin],
-        ['github', '🔗', lk.github],
-        ['portfolio', '🔗', lk.portfolio],
-        ['website', '🔗', lk.website],
-      ];
-      linkPairs.forEach(function (lp) {
-        var u = lp[2];
-        if (!u || !String(u).trim()) return;
-        h +=
-          '<div class="ocean-crow"><span class="ocean-cico">' +
-          lp[1] +
-          '</span><a href="' +
-          esc(u) +
-          '">' +
-          esc(linkDisplayUrl(u)) +
-          '</a></div>';
-      });
-      (lk.other || []).forEach(function (item) {
-        if (!item) return;
-        var url = item.url ? String(item.url).trim() : '';
-        if (!url || labelToNamedPersonalLinkKey(item.label)) return;
-        var lbl =
-          item.label && String(item.label).trim()
-            ? item.label
-            : linkDisplayUrl(url);
-        h +=
-          '<div class="ocean-crow"><span class="ocean-cico">🔗</span><a href="' +
-          esc(url) +
-          '">' +
-          esc(lbl) +
-          '</a></div>';
-      });
-      h += '</div></aside><main class="cv-main ocean-main"><div class="ocean-topbar"></div>';
-      order.forEach(function (key) {
-        if (key === 'personal') return;
-        if (key === 'skills' && !shouldSkip('skills', d, cfg)) {
-          h +=
-            '<section class="cv-section ocean-sec"><h2 class="ocean-h2">Skills</h2><div class="ocean-skill-bars">';
-          (d.skills || []).forEach(function (g) {
-            if (!g.items || !g.items.length) return;
-            h +=
-              '<div class="skill-category-block ocean-skill-cat"><div class="ocean-skill-cat-name skill-cat">' +
-              esc(skillCatLabel(g.category || '')) +
-              '</div>';
-            h += '<ul class="skill-bullet-list ocean-skill-list">';
-            g.items.forEach(function (it) {
-              var name = typeof it === 'string' ? it : it.name;
-              var obj = typeof it === 'object' && it ? it : { name: String(name) };
-              h += '<li class="skill-item"><div class="ocean-skill-row">';
-              if (cfg.showSkillBars) {
-                var pct = skillFillPctFromItem(obj);
-                var rr = skillRatingFromItem(obj);
-                h += '<div class="ocean-skill-hd"><span class="skill-name">' + esc(name) + '</span>';
-                h += '<span class="skill-label">' + esc(RATING_LABEL[rr] || '') + '</span></div>';
-                h +=
-                  '<div class="ocean-sbar"><span class="ocean-sbar-fill" style="width:' +
-                  pct +
-                  '%"></span></div>';
-              } else {
-                h += '<div class="ocean-skill-hd"><span class="skill-name">' + esc(name) + '</span></div>';
-              }
-              h += '</div></li>';
-            });
-            h += '</ul></div>';
-          });
-          h += '</div></section>';
-          return;
-        }
-        if (key === 'experience' && !shouldSkip('experience', d, cfg)) {
-          h += '<section class="cv-section ocean-sec"><h2 class="ocean-h2">Experience</h2>';
-          (d.experience || []).forEach(function (e, idx) {
-            if (idx) h += '<div class="ocean-exp-rule"></div>';
-            h += '<div class="ocean-exp cv-card">';
-            h +=
-              '<div class="ocean-exp-line"><span class="ocean-role">' +
-              esc(e.role) +
-              '</span><span class="ocean-exp-date">' +
-              range(e.startDate, e.endDate, e.current) +
-              '</span></div>';
-            h += '<div class="ocean-comp">' + esc(e.company) + '</div>';
-            if (e.bullets && e.bullets.length) {
-              h += '<ul class="cv-bullets">';
-              e.bullets.forEach(function (b) {
-                h += '<li>' + esc(b) + '</li>';
-              });
-              h += '</ul>';
-            }
-            h += technologiesRow(e.technologies);
-            h += '</div>';
-          });
-          h += '</section>';
-          return;
-        }
-        if (key === 'education' && !shouldSkip('education', d, cfg)) {
-          h += '<section class="cv-section ocean-sec"><h2 class="ocean-h2">Education</h2>';
-          (d.education || []).forEach(function (e) {
-            h += '<div class="ocean-edu cv-card">';
-            h += '<div class="ocean-edu-inst">' + esc(e.institution) + '</div>';
-            h +=
-              '<div class="ocean-edu-deg">' +
-              esc(e.degree) +
-              (e.field ? ' — ' + esc(e.field) : '') +
-              '</div>';
-            h += '<div class="ocean-muted">' + range(e.startDate, e.endDate, e.current) + '</div>';
-            h += '</div>';
-          });
-          h += '</section>';
-          return;
-        }
-        if (key === 'certifications' && !shouldSkip('certifications', d, cfg)) {
-          h += '<section class="cv-section ocean-sec"><h2 class="ocean-h2">Certifications</h2>';
-          (d.certifications || []).forEach(function (c) {
-            h += '<div class="ocean-cert cv-card"><span class="ocean-cert-dot"></span>';
-            h += esc(c.name) + ' — ' + esc(c.issuer) + ' · ' + esc(c.date);
-            h += '</div>';
-          });
-          h += '</section>';
-          return;
-        }
-        h += premiumMainByOrder(tpl, key, d, cfg);
-      });
-      h += '</main></div>';
-      return h;
-    }
-
-    function violet() {
-      var h = '';
-      h += '<div class="cv-premium violet-wrap">';
-      h += '<header class="violet-banner">';
-      h += '<div class="violet-banner-text">';
-      h +=
-        '<div class="violet-banner-name">' +
-        esc(p.fullName) +
-        '</div>';
-      if (p.title) h += '<div class="violet-banner-title">' + esc(p.title) + '</div>';
-      h += '</div>';
-      h += '<div class="violet-banner-photo">';
-      if (showPh && p.photo) {
-        h += '<img src="' + esc(p.photo) + '" alt="" class="violet-banner-img" />';
-      } else if (showPh) {
-        h +=
-          '<span class="violet-banner-img violet-banner-initial">' +
-          esc(nameInitial(p.fullName)) +
-          '</span>';
-      }
-      h += '</div></header>';
-      h += '<div class="violet-body">';
-      h += '<main class="violet-main">';
-      order.forEach(function (key) {
-        if (
-          key === 'personal' ||
-          key === 'skills' ||
-          key === 'languages' ||
-          key === 'interests'
-        )
-          return;
-        if (key === 'experience' && !shouldSkip('experience', d, cfg)) {
-          h +=
-            '<section class="cv-section violet-sec"><h2 class="violet-h2">Experience</h2><div class="violet-tl">';
-          (d.experience || []).forEach(function (e) {
-            h += '<div class="violet-tl-item"><div class="violet-tl-dot"></div><div class="violet-tl-content">';
-            h += '<div class="violet-exp-role">' + esc(e.role) + '</div>';
-            h +=
-              '<div class="violet-exp-meta">' +
-              esc(e.company) +
-              ' · ' +
-              range(e.startDate, e.endDate, e.current) +
-              '</div>';
-            if (e.bullets && e.bullets.length) {
-              h += '<ul class="cv-bullets">';
-              e.bullets.forEach(function (b) {
-                h += '<li>' + esc(b) + '</li>';
-              });
-              h += '</ul>';
-            }
-            h += technologiesRow(e.technologies);
-            h += '</div></div>';
-          });
-          h += '</div></section>';
-          return;
-        }
-        if (key === 'projects' && !shouldSkip('projects', d, cfg)) {
-          h += '<section class="cv-section violet-sec"><h2 class="violet-h2">Projects</h2>';
-          (d.projects || []).forEach(function (pr) {
-            h += '<div class="violet-proj-card cv-card">';
-            h += '<div class="violet-proj-name">' + esc(pr.name) + '</div>';
-            if (pr.description) h += '<p>' + esc(pr.description) + '</p>';
-            if (pr.technologies && pr.technologies.length) {
-              h += '<div class="violet-proj-tech">';
-              pr.technologies.forEach(function (t) {
-                h += '<span class="violet-tech-chip">' + esc(t) + '</span>';
-              });
-              h += '</div>';
-            }
-            h += '</div>';
-          });
-          h += '</section>';
-          return;
-        }
-        if (key === 'certifications' && !shouldSkip('certifications', d, cfg)) {
-          h += '<section class="cv-section violet-sec"><h2 class="violet-h2">Certifications</h2><div class="violet-cert-row">';
-          (d.certifications || []).forEach(function (c) {
-            h +=
-              '<span class="violet-cert-badge">' +
-              esc(c.name) +
-              '</span>';
-          });
-          h += '</div></section>';
-          return;
-        }
-        h += premiumMainByOrder(tpl, key, d, cfg);
-      });
-      h += '</main><aside class="violet-side">';
-      h += '<div class="violet-side-sec">Contact</div><div class="violet-side-body">';
-      h += contactBasicsBlock(p, 'violet-line', postalAddr) + extraPersonalLinksBlock(lk, 'violet-line');
-      h += '</div>';
-      if (!shouldSkip('skills', d, cfg)) {
-        h += '<div class="violet-side-sec">Skills</div><div class="violet-side-body">';
-        (d.skills || []).forEach(function (g) {
-          if (!g.items || !g.items.length) return;
-          h += '<div class="skill-category-block violet-skill-cat">';
-          if (g.category) {
-            h += '<div class="skill-cat violet-skill-cat-name">' + esc(skillCatLabel(g.category)) + '</div>';
-          }
-          h += '<ul class="skill-bullet-list violet-skill-list">';
-          g.items.forEach(function (it) {
-            var name = typeof it === 'string' ? it : it.name;
-            var obj = typeof it === 'object' && it ? it : { name: String(name) };
-            h += '<li class="skill-item"><div class="violet-skill-row">';
-            h += '<span class="skill-name">' + esc(name) + '</span>';
-            if (cfg.showSkillBars) {
-              var n = skillRatingFromItem(obj);
-              h += '<span class="violet-dots" aria-label="' + n + ' of 5">';
-              var j;
-              for (j = 0; j < 5; j++) {
-                h += '<span class="' + (j < n ? 'violet-dot on' : 'violet-dot') + '">●</span>';
-              }
-              h += '</span>';
-            }
-            h += '</div></li>';
-          });
-          h += '</ul></div>';
-        });
-        h += '</div>';
-      }
-      if (!shouldSkip('languages', d, cfg)) {
-        h += '<div class="violet-side-sec">Languages</div><div class="violet-side-body">';
-        (d.languages || []).forEach(function (l) {
-          h +=
-            '<div>' +
-            esc(l.name) +
-            ' · ' +
-            langProfLabel(l.proficiency) +
-            '</div>';
-        });
-        h += '</div>';
-      }
-      if (!shouldSkip('interests', d, cfg)) {
-        h += '<div class="violet-side-sec">Interests</div><div class="violet-side-body">';
-        (d.interests || []).forEach(function (x) {
-          h += '<div>· ' + esc(x) + '</div>';
-        });
-        h += '</div>';
-      }
-      h += '</aside></div></div>';
-      return h;
-    }
-
-    if (tpl === 'amber-strike') return amber();
-    if (tpl === 'midnight-pro') return midnight();
-    if (tpl === 'golden-hour') return golden();
-    if (tpl === 'ocean-slate') return ocean();
-    if (tpl === 'violet-edge') return violet();
-    return '';
+    var h = '';
+    if (str(p.email)) h += row('mail', esc(p.email));
+    if (str(p.phone)) h += row('phone', esc(p.phone));
+    if (str(p.location)) h += row('pin', esc(p.location));
+    if (str(d.postalAddress) && !shouldSkip('address', d, cfg)) h += row('home', esc(d.postalAddress));
+    profileLinks(p.links).forEach(function (l) {
+      h += row('link', linkWithLabel(l));
+    });
+    return h;
   }
 
-  /** Single-column layouts: one comma-separated line per category (saves vertical space). */
-  function skillsInlineByCategory(cfg) {
-    var id = cfg && cfg.id;
+  /** Separator travels with the item before it, so a wrapped line never starts with "·". */
+  function contactRow(items) {
+    if (!items.length) return '';
     return (
-      id === 'classic' ||
-      id === 'academic' ||
-      id === 'minimal' ||
-      id === 'healthcare' ||
-      id === 'entry-level'
+      '<div class="cv-contact-row">' +
+      items
+        .map(function (it, i) {
+          return (
+            '<span class="cv-contact-item">' + it + (i < items.length - 1 ? ' ·' : '') + '</span>'
+          );
+        })
+        .join(' ') +
+      '</div>'
     );
   }
 
-  function renderSkillsBlock(d, cfg, filterCat) {
-    var groups = d.skills || [];
-    var html = '';
-    var compact = skillsInlineByCategory(cfg);
-    groups.forEach(function (g) {
-      var cat = (g.category || '').toLowerCase();
-      if (filterCat === 'tools' && cat.indexOf('tool') === -1) return;
-      if (filterCat === 'languages' && cat.indexOf('language') === -1) return;
-      if (filterCat === 'skills' && (cat === 'languages' || cat === 'tools')) return;
-      if (!g.items || !g.items.length) return;
-      if (compact) {
-        html += '<div class="skill-group skill-group--compact skill-category-block">';
-        html += '<div class="skill-cat">' + esc(skillCatLabel(g.category)) + '</div>';
-        html += '<div class="skill-inline">';
-        var parts = [];
-        g.items.forEach(function (it) {
-          var name = typeof it === 'string' ? it : it.name;
-          var piece = esc(name);
-          if (cfg.showSkillBars && it && typeof it === 'object') {
-            var rc = skillRatingFromItem(it);
-            piece +=
-              ' <span class="skill-inline-level">(' + esc(RATING_LABEL[rc] || '') + ')</span>';
-          }
-          parts.push(piece);
-        });
-        html += parts.join(', ');
-        html += '</div></div>';
-        return;
-      }
-      html += '<div class="skill-group skill-category-block">';
-      html += '<div class="skill-cat">' + esc(skillCatLabel(g.category)) + '</div>';
-      html += '<ul class="skill-bullet-list">';
-      g.items.forEach(function (it) {
-        var name = typeof it === 'string' ? it : it.name;
-        var rr = skillRatingFromItem(it && typeof it === 'object' ? it : { name: name });
-        html += '<li class="skill-item">';
-        html += '<div class="skill-row">';
-        html += '<span class="skill-name">' + esc(name) + '</span>';
-        if (cfg.showSkillBars) {
-          html += '<span class="skill-label">' + esc(RATING_LABEL[rr] || '') + '</span>';
-          html += skillBarFromItem(it && typeof it === 'object' ? it : { name: String(name) });
+  function wantsPhoto(d, cfg) {
+    var allowed = !d.sectionVisibility || d.sectionVisibility.photo !== false;
+    return !!(cfg.showPhoto && d.meta && d.meta.showPhoto && allowed);
+  }
+
+  /** Photo, or an initial when the slot is on but no photo was uploaded; '' when the slot is off. */
+  function photoHtml(d, cfg, cls) {
+    if (!wantsPhoto(d, cfg)) return '';
+    var p = d.personal || {};
+    if (p.photo) return '<img class="' + cls + '" src="' + esc(p.photo) + '" alt="" />';
+    return (
+      '<span class="' + cls + ' cv-photo--initial" aria-hidden="true">' +
+      esc(nameInitial(p.fullName)) +
+      '</span>'
+    );
+  }
+
+  // ── Building blocks shared by every template ──────────────────────────────
+
+  var HEADING_CLASS = {
+    'amber-strike': 'amber-sec-title',
+    'golden-hour': 'golden-main-hd',
+    'ocean-slate': 'ocean-h2',
+    'violet-edge': 'violet-h2',
+    europass: 'eu-sec-title',
+  };
+
+  /** One heading style per template — every section goes through here. */
+  function section(cfg, key, fallback, inner, extraClass) {
+    var label = (cfg.labelOverrides || {})[key] || fallback;
+    return (
+      '<section class="cv-section cv-sec-' + key + (extraClass ? ' ' + extraClass : '') + '">' +
+      '<h2 class="' + (HEADING_CLASS[cfg.id] || 'cv-section-title') + '">' +
+      esc(label) +
+      '</h2>' +
+      inner +
+      '</section>'
+    );
+  }
+
+  function bulletsHtml(bullets) {
+    var list = nonBlank(bullets);
+    if (!list.length) return '';
+    return (
+      '<ul class="cv-bullets">' +
+      list
+        .map(function (b) {
+          return '<li>' + esc(b) + '</li>';
+        })
+        .join('') +
+      '</ul>'
+    );
+  }
+
+  function textHtml(s) {
+    return str(s) ? '<p class="cv-text">' + esc(str(s)) + '</p>' : '';
+  }
+
+  function mutedHtml(s) {
+    return s ? '<div class="cv-muted">' + s + '</div>' : '';
+  }
+
+  function technologiesRow(tech, cfg) {
+    var list = nonBlank(tech);
+    if (!list.length) return '';
+    if (PLAIN_LIST_IDS[cfg.id]) {
+      return '<div class="cv-muted cv-tech-plain">Technologies: ' + joinEsc(list, ', ') + '</div>';
+    }
+    return (
+      '<div class="cv-tech-row">' +
+      list
+        .map(function (t) {
+          return '<span class="cv-tech-chip">' + esc(t) + '</span>';
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+
+  /** "Title ........ dates" line; collapses cleanly when either side is empty. */
+  function lineHtml(titleHtml, datesHtml) {
+    if (!titleHtml && !datesHtml) return '';
+    return (
+      '<div class="cv-line"><span class="cv-strong">' + titleHtml + '</span>' +
+      (datesHtml ? '<span class="cv-dates">' + datesHtml + '</span>' : '') +
+      '</div>'
+    );
+  }
+
+  function roleHtml(s) {
+    return s ? '<div class="cv-role">' + s + '</div>' : '';
+  }
+
+  function card(inner, cls) {
+    return '<div class="cv-card' + (cls ? ' ' + cls : '') + '">' + inner + '</div>';
+  }
+
+  function placeOf(e) {
+    var loc = str(e.location);
+    return e.remote && !/remote/i.test(loc) ? joinEsc([loc, 'Remote'], ' · ') : esc(loc);
+  }
+
+  function degreeOf(e) {
+    return joinEsc([e.degree, e.field], ' — ');
+  }
+
+  function educationDetails(e, cfg) {
+    var h = '';
+    if (str(e.gpa)) h += mutedHtml('GPA: ' + esc(e.gpa));
+    if (cfg.educationDetail !== 'academic') return h;
+    if (str(e.thesis)) h += mutedHtml('Thesis: ' + esc(e.thesis));
+    if (str(e.advisor)) h += mutedHtml('Advisor: ' + esc(e.advisor));
+    if (nonBlank(e.coursework).length) h += mutedHtml('Coursework: ' + joinEsc(e.coursework, ', '));
+    if (nonBlank(e.honors).length) h += mutedHtml('Honors: ' + joinEsc(e.honors, ', '));
+    return h;
+  }
+
+  // ── Skills ────────────────────────────────────────────────────────────────
+
+  /** Single-column layouts: one comma-separated line per category (saves vertical space). */
+  var INLINE_SKILL_IDS = {
+    classic: true,
+    academic: true,
+    minimal: true,
+    healthcare: true,
+    'entry-level': true,
+    'ats-plain': true,
+    'high-school': true,
+    researcher: true,
+    europass: true,
+  };
+
+  function ratingVisual(cfg, r) {
+    if (cfg.id !== 'violet-edge') {
+      return (
+        '<span class="skill-label">' + RATING_LABEL[r] + '</span>' +
+        '<span class="skill-bar"><span class="skill-bar-fill" style="width:' + RATING_PCT[r] + '%"></span></span>'
+      );
+    }
+    var dots = '';
+    for (var j = 1; j <= 5; j++) dots += '<i class="skill-dot' + (j <= r ? ' on' : '') + '"></i>';
+    return '<span class="skill-dots" role="img" aria-label="' + r + ' of 5">' + dots + '</span>';
+  }
+
+  /**
+   * Every category the user entered is rendered exactly once, in their order.
+   * (Categories used to be routed by name, which dropped "Tools" from sidebars
+   * and printed names like "Programming Languages" twice.)
+   */
+  function skillsHtml(d, cfg) {
+    var rated = !!cfg.showSkillBars;
+    return (d.skills || [])
+      .map(function (g) {
+        var items = (g.items || [])
+          .map(function (it) {
+            return it && typeof it === 'object' ? it : { name: it };
+          })
+          .filter(function (it) {
+            return str(it.name);
+          });
+        if (!items.length) return '';
+        var cat = str(g.category)
+          ? '<div class="skill-cat">' + esc(skillCatLabel(str(g.category))) + '</div>'
+          : '';
+        if (INLINE_SKILL_IDS[cfg.id]) {
+          return (
+            '<div class="skill-group skill-group--inline">' + cat + '<div class="skill-inline">' +
+            items
+              .map(function (it) {
+                return (
+                  esc(it.name) +
+                  (rated
+                    ? ' <span class="skill-inline-level">(' + RATING_LABEL[skillRatingFromItem(it)] + ')</span>'
+                    : '')
+                );
+              })
+              .join(', ') +
+            '</div></div>'
+          );
         }
-        html += '</div></li>';
-      });
-      html += '</ul></div>';
-    });
-    return html;
+        return (
+          '<div class="skill-group">' + cat +
+          '<ul class="skill-list' + (rated ? ' skill-list--rated' : '') + '">' +
+          items
+            .map(function (it) {
+              return (
+                '<li><span class="skill-name">' + esc(it.name) + '</span>' +
+                (rated ? ratingVisual(cfg, skillRatingFromItem(it)) : '') +
+                '</li>'
+              );
+            })
+            .join('') +
+          '</ul></div>'
+        );
+      })
+      .join('');
   }
 
-  function renderLanguages(d) {
-    var html = '<div class="lang-list">';
-    (d.languages || []).forEach(function (l) {
-      html +=
-        '<div class="lang-row">' +
-        esc(l.name) +
-        ' · ' +
-        esc(l.proficiency) +
-        '</div>';
-    });
-    html += '</div>';
-    return html;
+  // ── Sections ──────────────────────────────────────────────────────────────
+
+  /** Role-first templates lead with the job title; the rest lead with the employer. */
+  var ROLE_FIRST_IDS = { 'golden-hour': true, 'ocean-slate': true, 'violet-edge': true };
+  var TIMELINE_IDS = { 'golden-hour': true, 'violet-edge': true };
+
+  function experienceHtml(d, cfg) {
+    var timeline = TIMELINE_IDS[cfg.id];
+    var cards = (d.experience || [])
+      .map(function (e) {
+        var dates = range(e.startDate, e.endDate, e.current);
+        var head;
+        if (ROLE_FIRST_IDS[cfg.id]) {
+          var where = joinEsc([e.company], '');
+          var place = placeOf(e);
+          head =
+            lineHtml(esc(str(e.role) || str(e.company)), dates) +
+            roleHtml(
+              (str(e.role) ? where : '') + (str(e.role) && where && place ? ' · ' : '') + place
+            );
+        } else {
+          head =
+            lineHtml(esc(str(e.company) || str(e.role)), dates) +
+            roleHtml(str(e.company) ? esc(e.role) : '') +
+            mutedHtml(placeOf(e));
+        }
+        return card(
+          head + bulletsHtml(e.bullets) + technologiesRow(e.technologies, cfg),
+          'exp-block' + (timeline ? ' cv-tl-item' : '')
+        );
+      })
+      .join('');
+    return timeline ? '<div class="cv-tl">' + cards + '</div>' : cards;
   }
 
-  function renderCertSidebar(d) {
-    var html = '';
-    (d.certifications || []).forEach(function (c) {
-      html +=
-        '<div class="cert-pill">' +
-        esc(c.name) +
-        '</div>';
-    });
-    return html;
+  function educationHtml(d, cfg) {
+    return (d.education || [])
+      .map(function (e) {
+        return card(
+          lineHtml(esc(str(e.institution) || str(e.degree)), range(e.startDate, e.endDate, e.current)) +
+            (str(e.institution) && degreeOf(e) ? '<div class="cv-degree">' + degreeOf(e) + '</div>' : '') +
+            educationDetails(e, cfg),
+          'edu-block'
+        );
+      })
+      .join('');
   }
 
-  function renderInterests(d) {
+  function projectsHtml(d, cfg) {
+    return (d.projects || [])
+      .map(function (p) {
+        var links = (p.links || []).filter(function (l) {
+          return l && str(l.url);
+        });
+        return card(
+          lineHtml(esc(p.name), range(p.startDate, p.endDate, p.current)) +
+            roleHtml(esc(p.role)) +
+            textHtml(p.description) +
+            bulletsHtml(p.bullets) +
+            technologiesRow(p.technologies, cfg) +
+            (links.length
+              ? '<div class="cv-links">' +
+                links
+                  .map(function (l) {
+                    var generic = !str(l.label) || /^link$/i.test(str(l.label));
+                    return (generic ? '' : esc(l.label) + ': ') + linkHtml(l.url);
+                  })
+                  .join(' · ') +
+                '</div>'
+              : ''),
+          'proj-block'
+        );
+      })
+      .join('');
+  }
+
+  /** Published is the normal case and needs no label. */
+  var PUB_STATUS = { 'in-press': 'In press', 'under-review': 'Under review' };
+
+  function publicationsHtml(d, cfg) {
+    var numbered = cfg.publicationStyle === 'numbered';
+    return (
+      '<ol class="pub-list' + (numbered ? ' pub-list--numbered' : '') + '">' +
+      (d.publications || [])
+        .map(function (p) {
+          var bits = [];
+          var authors = joinEsc(p.authors, ', ');
+          var year = str(p.year) ? '(' + esc(p.year) + ')' : '';
+          var lead = [authors, year].filter(Boolean).join(' ');
+          if (lead) bits.push(lead.replace(/\.$/, ''));
+          if (str(p.title)) bits.push(esc(str(p.title).replace(/\.$/, '')));
+          var venue = str(p.journal) ? '<em>' + esc(p.journal) + '</em>' : '';
+          var vol = esc(p.volume) + (str(p.issue) ? '(' + esc(p.issue) + ')' : '');
+          venue = [venue, vol, p.pages ? '<span class="cv-nowrap">' + esc(p.pages) + '</span>' : ''].filter(Boolean).join(', ');
+          if (venue) bits.push(venue);
+          if (PUB_STATUS[p.status]) {
+            bits.push('<span class="cv-nowrap">' + PUB_STATUS[p.status] + '</span>');
+          }
+          if (str(p.doi)) bits.push('DOI:&nbsp;' + esc(p.doi));
+          else if (str(p.url)) bits.push(linkHtml(p.url));
+          return '<li class="pub-row">' + bits.join('. ') + '</li>';
+        })
+        .join('') +
+      '</ol>'
+    );
+  }
+
+  function researchHtml(d) {
+    return (d.research || [])
+      .map(function (r) {
+        return card(
+          lineHtml(esc(r.title), range(r.startDate, r.endDate, r.current)) +
+            roleHtml(joinEsc([r.role, r.institution], ' · ')) +
+            textHtml(r.description) +
+            (str(r.funding) ? mutedHtml('Funding: ' + esc(r.funding)) : '')
+        );
+      })
+      .join('');
+  }
+
+  function certificationsHtml(d) {
+    return (d.certifications || [])
+      .map(function (c) {
+        return card(
+          lineHtml(esc(c.name), esc(formatYm(c.date))) +
+            mutedHtml(
+              [
+                esc(c.issuer),
+                str(c.credentialId) ? 'ID ' + esc(c.credentialId) : '',
+                str(c.expiry) ? 'Valid until ' + esc(formatYm(c.expiry)) : '',
+                str(c.url) ? linkHtml(c.url) : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            ),
+          'cert-block'
+        );
+      })
+      .join('');
+  }
+
+  function awardsHtml(d) {
+    return (d.awards || [])
+      .map(function (a) {
+        return card(
+          lineHtml(esc(a.title), esc(formatYm(a.date))) +
+            mutedHtml(esc(a.issuer)) +
+            textHtml(a.description)
+        );
+      })
+      .join('');
+  }
+
+  function volunteerHtml(d) {
+    return (d.volunteer || [])
+      .map(function (v) {
+        return card(
+          lineHtml(esc(v.organization), range(v.startDate, v.endDate, v.current)) +
+            roleHtml(esc(v.role)) +
+            textHtml(v.description)
+        );
+      })
+      .join('');
+  }
+
+  function languagesHtml(d) {
+    return (
+      '<div class="lang-list">' +
+      (d.languages || [])
+        .filter(function (l) {
+          return l && str(l.name);
+        })
+        .map(function (l) {
+          var prof = langProfLabel(l.proficiency);
+          return (
+            '<div class="lang-row"><span class="lang-name">' + esc(l.name) + '</span>' +
+            (prof ? ' <span class="lang-prof">' + esc(prof) + '</span>' : '') +
+            '</div>'
+          );
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+
+  function interestsHtml(d, cfg) {
+    var list = nonBlank(d.interests);
+    if (PLAIN_LIST_IDS[cfg.id]) return '<div>' + joinEsc(list, ', ') + '</div>';
     return (
       '<div class="interest-tags">' +
-      (d.interests || [])
+      list
         .map(function (x) {
           return '<span class="tag">' + esc(x) + '</span>';
         })
@@ -1065,381 +726,65 @@
     );
   }
 
-  function sidebarSlot(key, d, cfg) {
-    if (key === 'skills' || key === 'tools') {
-      if (shouldSkip('skills', d, cfg)) return '';
-    } else if (shouldSkip(key, d, cfg)) {
-      return '';
-    }
-    if (key === 'skills') {
-      var block = renderSkillsBlock(d, cfg, 'skills');
-      if (cfg.id === 'creative') block += renderSkillsBlock(d, cfg, 'tools');
-      return block;
-    }
-    if (key === 'tools') return renderSkillsBlock(d, cfg, 'tools');
-    if (key === 'languages') {
-      if (!d.languages || !d.languages.length) return '';
-      return '<div class="cv-section"><div class="cv-section-title">Languages</div>' +
-        renderLanguages(d) +
-        '</div>';
-    }
-    if (key === 'certifications') {
-      if (!d.certifications || !d.certifications.length) return '';
-      return '<div class="cv-section"><div class="cv-section-title">Certifications</div>' +
-        renderCertSidebar(d) +
-        '</div>';
-    }
-    if (key === 'interests') {
-      if (!d.interests || !d.interests.length) return '';
-      return '<div class="cv-section"><div class="cv-section-title">Interests</div>' +
-        renderInterests(d) +
-        '</div>';
-    }
-    return '';
+  /** Kept on one line; only an address too long for the column may wrap. */
+  function refEmailHtml(email) {
+    var h = esc(email);
+    return mutedHtml(h && email.length <= 50 ? '<span class="cv-nowrap">' + h + '</span>' : h);
   }
 
-  function sectionLabel(cfg, key, fallback) {
-    var overrides = cfg.labelOverrides || {};
-    return overrides[key] || fallback;
+  function referencesHtml(d) {
+    return (
+      '<div class="ref-grid">' +
+      (d.references || [])
+        .map(function (r) {
+          return card(
+            '<div class="cv-strong">' + esc(r.name) + '</div>' +
+              mutedHtml(joinEsc([r.role, r.company], ', ')) +
+              refEmailHtml(str(r.email)) +
+              mutedHtml(esc(r.phone)) +
+              mutedHtml(esc(r.relationship)),
+            'ref-block'
+          );
+        })
+        .join('') +
+      '</div>'
+    );
   }
 
-  function educationExtraHtml(e, cfg) {
-    if (cfg.educationDetail !== 'academic') return '';
-    var h = '';
-    if (e.thesis) h += '<div class="cv-muted">Thesis: ' + esc(e.thesis) + '</div>';
-    if (e.advisor) h += '<div class="cv-muted">Advisor: ' + esc(e.advisor) + '</div>';
-    if (e.coursework && e.coursework.length) {
-      h += '<div class="cv-muted">Coursework: ' + esc(e.coursework.join(', ')) + '</div>';
-    }
-    if (e.honors && e.honors.length) {
-      h += '<div class="cv-muted">Honors: ' + esc(e.honors.join(', ')) + '</div>';
-    }
-    return h;
+  function customHtml(d, cfg) {
+    return (d.custom || [])
+      .map(function (cs) {
+        var items = (cs.items || [])
+          .map(function (it) {
+            return card(
+              lineHtml(esc(it.heading), esc(formatYm(it.date))) +
+                roleHtml(esc(it.subheading)) +
+                textHtml(it.description) +
+                bulletsHtml(it.bullets)
+            );
+          })
+          .join('');
+        return items ? section(cfg, 'custom', str(cs.title) || 'Additional', items) : '';
+      })
+      .join('');
   }
 
   function headerBlock(d, cfg) {
     var p = d.personal || {};
-    var photoAllowed = !d.sectionVisibility || d.sectionVisibility.photo !== false;
-    var wantHeadshot =
-      cfg.showPhoto && d.meta && d.meta.showPhoto && photoAllowed;
-    var showPhoto = wantHeadshot && p.photo;
-    var showInitial = wantHeadshot && !p.photo;
-    var html = '<header class="cv-header">';
-    if (showPhoto) {
-      html +=
-        '<img class="cv-photo" src="' +
-        esc(p.photo) +
-        '" alt="" />';
-    } else if (showInitial) {
-      html +=
-        '<span class="cv-photo cv-photo--initial" aria-hidden="true">' +
-        esc(nameInitial(p.fullName)) +
-        '</span>';
-    }
-    html += '<div class="cv-header-text">';
-    html += '<h1>' + esc(p.fullName) + '</h1>';
-    if (p.title) html += '<div class="cv-subtitle">' + esc(p.title) + '</div>';
-    html += '<div class="cv-contact">';
-    var parts = [];
-    if (p.email) parts.push(esc(p.email));
-    if (p.phone) parts.push(esc(p.phone));
-    if (p.location) parts.push(esc(p.location));
-    if (d.postalAddress && !shouldSkip('address', d, cfg))
-      parts.push(esc(d.postalAddress));
-    var lk = p.links || {};
-    if (lk.linkedin)
-      parts.push(
-        '<a href="' +
-          esc(lk.linkedin) +
-          '">LinkedIn</a>'
-      );
-    if (lk.github)
-      parts.push('<a href="' + esc(lk.github) + '">GitHub</a>');
-    if (lk.portfolio)
-      parts.push('<a href="' + esc(lk.portfolio) + '">Portfolio</a>');
-    if (lk.website)
-      parts.push('<a href="' + esc(lk.website) + '">Website</a>');
-    if (lk.orcid)
-      parts.push('<a href="' + esc(lk.orcid) + '">ORCID</a>');
-    if (lk.googleScholar)
-      parts.push('<a href="' + esc(lk.googleScholar) + '">Scholar</a>');
-    if (lk.researchGate)
-      parts.push('<a href="' + esc(lk.researchGate) + '">ResearchGate</a>');
-    (lk.other || []).forEach(function (item) {
-      if (!item) return;
-      var url = item.url ? String(item.url).trim() : '';
-      if (!url || labelToNamedPersonalLinkKey(item.label)) return;
-      var lbl =
-        item.label && String(item.label).trim()
-          ? item.label
-          : linkDisplayUrl(url);
-      parts.push('<a href="' + esc(url) + '">' + esc(lbl) + '</a>');
-    });
-    html += parts.join(' · ');
-    html += '</div></div></header>';
-    return html;
-  }
-
-  function sectionPersonal(d, cfg) {
-    if (shouldSkip('personal', d, cfg)) return '';
-    return headerBlock(d, cfg);
-  }
-
-  function sectionSummary(d, cfg, tpl) {
-    if (shouldSkip('summary', d, cfg)) return '';
-    var title = sectionLabel(cfg, 'summary', tpl === 'high-school' ? 'Objective' : 'Summary');
+    var basics = [];
+    if (str(p.email)) basics.push(esc(p.email));
+    if (str(p.phone)) basics.push(esc(p.phone));
+    if (str(p.location)) basics.push(esc(p.location));
+    if (str(d.postalAddress) && !shouldSkip('address', d, cfg)) basics.push(esc(d.postalAddress));
+    var contact = contactRow(basics) + contactRow(profileLinks(p.links).map(linkWithLabel));
     return (
-      '<section class="cv-section"><div class="cv-section-title">' + title + '</div><div class="cv-summary">' +
-      esc(d.summary || '') +
-      '</div></section>'
+      '<header class="cv-header">' +
+      photoHtml(d, cfg, 'cv-photo') +
+      '<div class="cv-header-text"><h1>' + esc(p.fullName) + '</h1>' +
+      (str(p.title) ? '<div class="cv-subtitle">' + esc(p.title) + '</div>' : '') +
+      (contact ? '<div class="cv-contact">' + contact + '</div>' : '') +
+      '</div></header>'
     );
-  }
-
-  function sectionExperience(d, cfg, tpl) {
-    if (shouldSkip('experience', d, cfg)) return '';
-    var html =
-      '<section class="cv-section"><div class="cv-section-title">' +
-      sectionLabel(cfg, 'experience', tpl === 'healthcare' ? 'Clinical experience' : 'Experience') +
-      '</div>';
-    (d.experience || []).forEach(function (e) {
-      html += '<div class="cv-card exp-block">';
-      html += '<div class="cv-line"><span class="cv-strong">' + esc(e.company) + '</span>';
-      html +=
-        '<span class="cv-dates">' +
-        range(e.startDate, e.endDate, e.current) +
-        '</span></div>';
-      html += '<div class="cv-role">' + esc(e.role) + '</div>';
-      if (e.location)
-        html += '<div class="cv-muted">' + esc(e.location) + '</div>';
-      if (e.bullets && e.bullets.length) {
-        html += '<ul class="cv-bullets">';
-        e.bullets.forEach(function (b) {
-          html += '<li>' + esc(b) + '</li>';
-        });
-        html += '</ul>';
-      }
-      html += technologiesRow(e.technologies);
-      html += '</div>';
-    });
-    html += '</section>';
-    return html;
-  }
-
-  function sectionEducation(d, cfg) {
-    if (shouldSkip('education', d, cfg)) return '';
-    var html = '<section class="cv-section"><div class="cv-section-title">Education</div>';
-    (d.education || []).forEach(function (e) {
-      html += '<div class="cv-card edu-block">';
-      html += '<div class="cv-line"><span class="cv-strong">' + esc(e.institution) + '</span>';
-      html +=
-        '<span class="cv-dates">' +
-        range(e.startDate, e.endDate, e.current) +
-        '</span></div>';
-      html +=
-        '<div>' +
-        esc(e.degree) +
-        (e.field ? ' — ' + esc(e.field) : '') +
-        '</div>';
-      if (e.gpa) html += '<div class="cv-muted">GPA: ' + esc(e.gpa) + '</div>';
-      html += educationExtraHtml(e, cfg);
-      html += '</div>';
-    });
-    html += '</section>';
-    return html;
-  }
-
-  function sectionSkillsMain(d, cfg) {
-    if (shouldSkip('skills', d, cfg)) return '';
-    var html = '<section class="cv-section"><div class="cv-section-title">Skills</div>';
-    html += renderSkillsBlock(d, cfg, 'skills');
-    html += renderSkillsBlock(d, cfg, 'tools');
-    var langs = d.skills && d.skills.filter(function (g) {
-      return (g.category || '').toLowerCase().indexOf('language') !== -1;
-    });
-    if (langs && langs.length) {
-      langs.forEach(function (g) {
-        html += '<div class="skill-plain"><span class="skill-cat">' + esc(skillCatLabel(g.category)) + '</span>: ';
-        html += (g.items || [])
-          .map(function (it) {
-            return esc(typeof it === 'string' ? it : it.name);
-          })
-          .join(', ');
-        html += '</div>';
-      });
-    }
-    html += '</section>';
-    return html;
-  }
-
-  function sectionProjects(d, cfg) {
-    if (shouldSkip('projects', d, cfg)) return '';
-    var html = '<section class="cv-section"><div class="cv-section-title">Projects</div>';
-    (d.projects || []).forEach(function (p) {
-      html += '<div class="cv-card proj-block">';
-      html += '<div class="cv-strong">' + esc(p.name) + '</div>';
-      if (p.description) html += '<p>' + esc(p.description) + '</p>';
-      html += technologiesRow(p.technologies);
-      if (p.links && p.links.length) {
-        p.links.forEach(function (l) {
-          html +=
-            '<div><a href="' +
-            esc(l.url) +
-            '">' +
-            esc(l.label) +
-            '</a></div>';
-        });
-      }
-      html += '</div>';
-    });
-    html += '</section>';
-    return html;
-  }
-
-  function sectionPublications(d, cfg, tpl) {
-    if (shouldSkip('publications', d, cfg)) return '';
-    var pubs = d.publications || [];
-    var html = '<section class="cv-section"><div class="cv-section-title">Publications</div>';
-    if (tpl === 'researcher') {
-      html += '<ol class="pub-list">';
-      pubs.forEach(function (p, i) {
-        var authors = p.authors && p.authors.length ? p.authors.join(', ') : '';
-        var vol = p.volume ? ', ' + esc(p.volume) : '';
-        var issue = p.issue ? '(' + esc(p.issue) + ')' : '';
-        var pages = p.pages ? ', ' + esc(p.pages) : '';
-        html += '<li class="pub-row">';
-        html += '[' + (i + 1) + '] ';
-        if (authors) html += esc(authors) + ' ';
-        if (p.year) html += '(' + esc(p.year) + '). ';
-        html += esc(p.title) + '. <em>' + esc(p.journal) + '</em>' + vol + issue + pages + '.';
-        if (p.doi) html += ' DOI: ' + esc(p.doi);
-        html += '</li>';
-      });
-      html += '</ol>';
-    } else {
-      html += '<ol class="pub-list">';
-      pubs.forEach(function (p) {
-        html += '<li class="pub-row">';
-        if (tpl === 'academic') {
-          html += esc(p.authors && p.authors.length ? p.authors.join(', ') : '') + ' ';
-        }
-        html += esc(p.title) + '. <em>' + esc(p.journal) + '</em> (' + esc(p.year) + ').';
-        if (p.doi) html += ' DOI: ' + esc(p.doi);
-        html += '</li>';
-      });
-      html += '</ol>';
-    }
-    html += '</section>';
-    return html;
-  }
-
-  function sectionResearch(d, cfg) {
-    if (shouldSkip('research', d, cfg)) return '';
-    var html = '<section class="cv-section"><div class="cv-section-title">Research</div>';
-    (d.research || []).forEach(function (r) {
-      html += '<div class="cv-card">';
-      html += '<div class="cv-strong">' + esc(r.title) + '</div>';
-      html += '<div>' + esc(r.institution) + ' · ' + esc(r.role) + '</div>';
-      html += '<p>' + esc(r.description) + '</p>';
-      html += '</div>';
-    });
-    html += '</section>';
-    return html;
-  }
-
-  function sectionCertifications(d, cfg, tpl) {
-    if (shouldSkip('certifications', d, cfg)) return '';
-    var html =
-      '<section class="cv-section"><div class="cv-section-title">' +
-      sectionLabel(
-        cfg,
-        'certifications',
-        tpl === 'healthcare' ? 'Licenses & certifications' : 'Certifications'
-      ) +
-      '</div>';
-    (d.certifications || []).forEach(function (c) {
-      html += '<div class="cv-card">';
-      if (tpl === 'healthcare') {
-        html += '<span class="lic-badge">' + esc(c.name) + '</span> ';
-        html += esc(c.issuer) + ' · ' + esc(c.date);
-      } else {
-        html += '<span class="cv-strong">' + esc(c.name) + '</span> — ' + esc(c.issuer);
-        html += ' · ' + esc(c.date);
-      }
-      html += '</div>';
-    });
-    html += '</section>';
-    return html;
-  }
-
-  function sectionAwards(d, cfg) {
-    if (shouldSkip('awards', d, cfg)) return '';
-    var html = '<section class="cv-section"><div class="cv-section-title">Awards</div>';
-    (d.awards || []).forEach(function (a) {
-      html += '<div class="cv-card">' + esc(a.title) + ' — ' + esc(a.issuer) + ' (' + esc(a.date) + ')</div>';
-    });
-    html += '</section>';
-    return html;
-  }
-
-  function sectionVolunteer(d, cfg) {
-    if (shouldSkip('volunteer', d, cfg)) return '';
-    var html = '<section class="cv-section"><div class="cv-section-title">Volunteer</div>';
-    (d.volunteer || []).forEach(function (v) {
-      html += '<div class="cv-card">';
-      html += '<div class="cv-strong">' + esc(v.organization) + '</div>';
-      html += '<div>' + esc(v.role) + '</div>';
-      html += '<p>' + esc(v.description) + '</p>';
-      html += '</div>';
-    });
-    html += '</section>';
-    return html;
-  }
-
-  function sectionLanguagesMain(d, cfg) {
-    if (shouldSkip('languages', d, cfg)) return '';
-    return (
-      '<section class="cv-section"><div class="cv-section-title">Languages</div>' +
-      renderLanguages(d) +
-      '</section>'
-    );
-  }
-
-  function sectionReferences(d, cfg) {
-    if (shouldSkip('references', d, cfg)) return '';
-    var html = '<section class="cv-section"><div class="cv-section-title">References</div>';
-    d.references.forEach(function (r) {
-      html += '<div class="cv-card">';
-      html += esc(r.name) + ', ' + esc(r.role) + ' — ' + esc(r.company);
-      if (r.email) html += '<br/>' + esc(r.email);
-      html += '</div>';
-    });
-    html += '</section>';
-    return html;
-  }
-
-  function sectionCustom(d, cfg) {
-    if (shouldSkip('custom', d, cfg)) return '';
-    var html = '';
-    (d.custom || []).forEach(function (cs) {
-      html += '<section class="cv-section"><div class="cv-section-title">' + esc(cs.title) + '</div>';
-      (cs.items || []).forEach(function (it) {
-        html += '<div class="cv-card">';
-        html += '<div class="cv-strong">' + esc(it.heading) + '</div>';
-        if (it.subheading) html += '<div>' + esc(it.subheading) + '</div>';
-        if (it.date) html += '<div class="cv-muted">' + esc(it.date) + '</div>';
-        if (it.description) html += '<p>' + esc(it.description) + '</p>';
-        if (it.bullets && it.bullets.length) {
-          html += '<ul class="cv-bullets">';
-          it.bullets.forEach(function (b) {
-            html += '<li>' + esc(b) + '</li>';
-          });
-          html += '</ul>';
-        }
-        html += '</div>';
-      });
-      html += '</section>';
-    });
-    return html;
   }
 
   /**
@@ -1490,236 +835,312 @@
     return out;
   }
 
-  function renderMainSection(key, d, cfg, tpl) {
+  function renderMainSection(key, d, cfg) {
+    if (shouldSkip(key, d, cfg)) return '';
+    var golden = cfg.id === 'golden-hour';
     switch (key) {
       case 'personal':
-        return sectionPersonal(d, cfg);
+        return headerBlock(d, cfg);
       case 'summary':
-        return sectionSummary(d, cfg, tpl);
+        if (isEmpty('summary', d)) return '';
+        return section(cfg, key, golden ? 'Profile' : 'Summary',
+          '<p class="cv-summary cv-text">' + esc(str(d.summary)) + '</p>');
       case 'experience':
-        return sectionExperience(d, cfg, tpl);
+        return section(cfg, key, 'Experience', experienceHtml(d, cfg));
       case 'education':
-        return sectionEducation(d, cfg);
+        return section(cfg, key, 'Education', educationHtml(d, cfg));
       case 'skills':
-        return sectionSkillsMain(d, cfg);
+        return section(cfg, key, 'Skills', '<div class="skill-groups">' + skillsHtml(d, cfg) + '</div>');
       case 'projects':
-        return sectionProjects(d, cfg);
+        return section(cfg, key, golden ? 'Portfolio' : 'Projects', projectsHtml(d, cfg));
       case 'publications':
-        return sectionPublications(d, cfg, tpl);
+        return section(cfg, key, 'Publications', publicationsHtml(d, cfg));
       case 'research':
-        return sectionResearch(d, cfg);
+        return section(cfg, key, 'Research', researchHtml(d));
       case 'certifications':
-        return sectionCertifications(d, cfg, tpl);
+        return section(cfg, key, 'Certifications', certificationsHtml(d));
       case 'awards':
-        return sectionAwards(d, cfg);
+        return section(cfg, key, 'Awards', awardsHtml(d));
       case 'volunteer':
-        return sectionVolunteer(d, cfg);
+        return section(cfg, key, 'Volunteer', volunteerHtml(d));
       case 'languages':
-        return sectionLanguagesMain(d, cfg);
+        return section(cfg, key, 'Languages', languagesHtml(d));
       case 'references':
-        return sectionReferences(d, cfg);
-      case 'custom':
-        return sectionCustom(d, cfg);
+        return section(cfg, key, 'References', referencesHtml(d));
       case 'interests':
-        if (cfg.layout === 'two-column') return '';
-        if (shouldSkip('interests', d, cfg)) return '';
-        return (
-          '<section class="cv-section"><div class="cv-section-title">Interests</div>' +
-          renderInterests(d) +
-          '</section>'
-        );
+        return section(cfg, key, 'Interests', interestsHtml(d, cfg));
+      case 'custom':
+        return customHtml(d, cfg);
       default:
         return '';
     }
   }
 
-  var STRUCTURED_IDS = { europass: true };
-
-  function isStructuredTpl(id) {
-    return !!STRUCTURED_IDS[id];
+  /** All sections in order except the ones a template already placed elsewhere. */
+  function mainSections(order, placed, d, cfg) {
+    return order
+      .filter(function (key) {
+        return placed.indexOf(key) === -1;
+      })
+      .map(function (key) {
+        return renderMainSection(key, d, cfg);
+      })
+      .join('');
   }
+
+  // ── Premium two-column templates ──────────────────────────────────────────
+
+  function buildPremiumHtml(tpl, d, cfg, order) {
+    var p = d.personal || {};
+
+    /** Sidebar block; '' when the section is hidden or empty. */
+    function side(key, title, inner, ic) {
+      if (key !== 'contact' && shouldSkip(key, d, cfg)) return '';
+      if (!inner) return '';
+      return (
+        '<section class="cv-section cv-side-sec">' +
+        '<h2 class="cv-side-title">' + (ic ? '<span class="cv-side-ico">' + icon(ic) + '</span>' : '') +
+        esc(title) + '</h2>' + inner + '</section>'
+      );
+    }
+
+    function photo(cls) {
+      var ph = photoHtml(d, cfg, 'cv-photo');
+      return ph ? '<div class="' + cls + '">' + ph + '</div>' : '';
+    }
+
+    function nameBlock() {
+      return (
+        '<h1 class="cv-side-name">' + esc(p.fullName) + '</h1>' +
+        (str(p.title) ? '<div class="cv-side-role">' + esc(p.title) + '</div>' : '')
+      );
+    }
+
+    function columns(sideHtml, mainHtml, mainFirst) {
+      var a = '<aside class="cv-sidebar">' + sideHtml + '</aside>';
+      var m = '<main class="cv-main">' + mainHtml + '</main>';
+      return '<div class="cv-two-col">' + (mainFirst ? m + a : a + m) + '</div>';
+    }
+
+    var contact = sidebarContact(d, cfg);
+
+    if (tpl === 'amber-strike') {
+      var nm = splitFullName(p.fullName);
+      return columns(
+        photo('amber-photo-stage') +
+          side('contact', 'Contact', contact) +
+          side('education', 'Education', educationHtml(d, cfg)) +
+          side('references', 'References', referencesHtml(d)),
+        '<header class="amber-main-head"><h1 class="amber-name">' + esc(nm.first) +
+          (nm.last ? ' <span class="amber-name-last">' + esc(nm.last) + '</span>' : '') + '</h1>' +
+          (str(p.title) ? '<div class="amber-jobtitle">' + esc(p.title) + '</div>' : '') +
+          '</header>' +
+          mainSections(order, ['personal', 'education', 'references'], d, cfg),
+        true
+      );
+    }
+
+    if (tpl === 'midnight-pro') {
+      return columns(
+        photo('midnight-photo-wrap') +
+          '<div class="midnight-id">' + nameBlock() + '</div>' +
+          side('contact', 'Contact', contact) +
+          side('skills', 'Skills', skillsHtml(d, cfg)) +
+          side('languages', 'Languages', languagesHtml(d)) +
+          side('interests', 'Hobbies', interestsHtml(d, cfg)),
+        mainSections(order, ['personal', 'skills', 'languages', 'interests'], d, cfg)
+      );
+    }
+
+    if (tpl === 'golden-hour') {
+      return columns(
+        photo('golden-photo-head') +
+          '<div class="golden-id">' + nameBlock() + '</div>' +
+          side('contact', 'Contact', contact, 'user') +
+          side('skills', 'Skills', skillsHtml(d, cfg), 'star') +
+          side('languages', 'Languages', languagesHtml(d), 'globe'),
+        mainSections(order, ['personal', 'skills', 'languages'], d, cfg)
+      );
+    }
+
+    if (tpl === 'ocean-slate') {
+      return columns(
+        photo('ocean-photo-wrap') + nameBlock() + side('contact', 'Contact', contact),
+        '<div class="ocean-topbar"></div>' + mainSections(order, ['personal'], d, cfg)
+      );
+    }
+
+    // violet-edge
+    return (
+      '<header class="violet-banner"><div class="violet-banner-text">' +
+      '<h1 class="violet-banner-name">' + esc(p.fullName) + '</h1>' +
+      (str(p.title) ? '<div class="violet-banner-title">' + esc(p.title) + '</div>' : '') +
+      '</div>' + photoHtml(d, cfg, 'cv-photo') + '</header>' +
+      columns(
+        side('contact', 'Contact', contact) +
+          side('skills', 'Skills', skillsHtml(d, cfg)) +
+          side('languages', 'Languages', languagesHtml(d)) +
+          side('interests', 'Interests', interestsHtml(d, cfg)),
+        mainSections(order, ['personal', 'skills', 'languages', 'interests'], d, cfg)
+      )
+    );
+  }
+
+  // ── Europass ──────────────────────────────────────────────────────────────
 
   function buildEuropassHtml(d, cfg, order) {
     var p = d.personal || {};
-    var lk = p.links || {};
-    var photoAllowed = !d.sectionVisibility || d.sectionVisibility.photo !== false;
-    var showPh = cfg.showPhoto && d.meta && d.meta.showPhoto && photoAllowed;
 
-    var html = '';
-    html += '<div class="eu-page">';
-
-    /* Header */
-    html += '<header class="eu-header">';
-    html += '<div class="eu-header-text">';
-    html += '<div class="eu-label">Curriculum Vitae</div>';
-    html += '<h1 class="eu-name">' + esc(p.fullName || '') + '</h1>';
-    if (p.title) html += '<div class="eu-jobtitle">' + esc(p.title) + '</div>';
-    html += '</div>';
-    if (showPh && p.photo) {
-      html += '<img class="eu-photo" src="' + esc(p.photo) + '" alt="" />';
+    function infoRow(label, valueHtml) {
+      return valueHtml
+        ? '<tr><td class="eu-info-label">' + esc(label) + '</td><td>' + valueHtml + '</td></tr>'
+        : '';
     }
-    html += '</header>';
 
-    /* Personal info block */
-    html += '<section class="eu-section eu-personal-info">';
-    html += '<div class="eu-sec-title">Personal Information</div>';
-    html += '<table class="eu-info-table">';
-    if (p.email) html += '<tr><td class="eu-info-label">Email</td><td>' + esc(p.email) + '</td></tr>';
-    if (p.phone) html += '<tr><td class="eu-info-label">Phone</td><td>' + esc(p.phone) + '</td></tr>';
-    if (p.location) html += '<tr><td class="eu-info-label">Address</td><td>' + esc(p.location) + '</td></tr>';
-    if (d.postalAddress && !shouldSkip('address', d, cfg))
-      html += '<tr><td class="eu-info-label">Postal Address</td><td>' + esc(d.postalAddress) + '</td></tr>';
-    if (p.dateOfBirth) html += '<tr><td class="eu-info-label">Date of birth</td><td>' + esc(p.dateOfBirth) + '</td></tr>';
-    if (p.nationality) html += '<tr><td class="eu-info-label">Nationality</td><td>' + esc(p.nationality) + '</td></tr>';
-    if (lk.linkedin) html += '<tr><td class="eu-info-label">LinkedIn</td><td><a href="' + esc(lk.linkedin) + '">' + esc(linkDisplayUrl(lk.linkedin)) + '</a></td></tr>';
-    if (lk.website) html += '<tr><td class="eu-info-label">Website</td><td><a href="' + esc(lk.website) + '">' + esc(linkDisplayUrl(lk.website)) + '</a></td></tr>';
-    if (lk.github) html += '<tr><td class="eu-info-label">GitHub</td><td><a href="' + esc(lk.github) + '">' + esc(linkDisplayUrl(lk.github)) + '</a></td></tr>';
-    html += '</table>';
-    html += '</section>';
+    function timelineRow(dates, inner, cls) {
+      return (
+        '<div class="eu-timeline-row cv-card' + (cls ? ' ' + cls : '') + '"><div class="eu-date-col">' + dates +
+        '</div><div class="eu-content-col">' + inner + '</div></div>'
+      );
+    }
 
-    /* Render all other sections in order */
-    order.forEach(function (key) {
-      if (key === 'personal') return;
-
-      if (key === 'summary' && !shouldSkip('summary', d, cfg)) {
-        html += '<section class="eu-section">';
-        html += '<div class="eu-sec-title">Summary</div>';
-        html += '<div class="cv-summary">' + esc(d.summary || '') + '</div>';
-        html += '</section>';
-        return;
-      }
-
-      if (key === 'experience' && !shouldSkip('experience', d, cfg)) {
-        html += '<section class="eu-section">';
-        html += '<div class="eu-sec-title">Work Experience</div>';
-        (d.experience || []).forEach(function (e) {
-          html += '<div class="eu-timeline-row cv-card">';
-          html += '<div class="eu-date-col">' + range(e.startDate, e.endDate, e.current) + '</div>';
-          html += '<div class="eu-content-col">';
-          html += '<div class="eu-role-title">' + esc(e.role) + '</div>';
-          html += '<div class="eu-org">' + esc(e.company);
-          if (e.location) html += ' · ' + esc(e.location);
-          html += '</div>';
-          if (e.bullets && e.bullets.length) {
-            html += '<ul class="cv-bullets">';
-            e.bullets.forEach(function (b) { html += '<li>' + esc(b) + '</li>'; });
-            html += '</ul>';
-          }
-          html += '</div></div>';
-        });
-        html += '</section>';
-        return;
-      }
-
-      if (key === 'education' && !shouldSkip('education', d, cfg)) {
-        html += '<section class="eu-section">';
-        html += '<div class="eu-sec-title">Education and Training</div>';
-        (d.education || []).forEach(function (e) {
-          html += '<div class="eu-timeline-row cv-card">';
-          html += '<div class="eu-date-col">' + range(e.startDate, e.endDate, e.current) + '</div>';
-          html += '<div class="eu-content-col">';
-          html += '<div class="eu-role-title">' + esc(e.degree) + (e.field ? ' — ' + esc(e.field) : '') + '</div>';
-          html += '<div class="eu-org">' + esc(e.institution) + '</div>';
-          if (e.thesis) html += '<div class="eu-muted">Thesis: ' + esc(e.thesis) + '</div>';
-          if (e.advisor) html += '<div class="eu-muted">Advisor: ' + esc(e.advisor) + '</div>';
-          if (e.gpa) html += '<div class="eu-muted">GPA: ' + esc(e.gpa) + '</div>';
-          html += '</div></div>';
-        });
-        html += '</section>';
-        return;
-      }
-
-      if (key === 'languages' && !shouldSkip('languages', d, cfg)) {
-        html += '<section class="eu-section">';
-        html += '<div class="eu-sec-title">Language Skills</div>';
-        var hasCefr = (d.languages || []).some(function (l) { return l.cefr; });
-        if (hasCefr) {
-          html += '<table class="eu-cefr-table">';
-          html += '<thead><tr>';
-          html += '<th class="eu-lang-col">Language</th>';
-          html += '<th>Listening</th><th>Reading</th><th>Spoken</th><th>Writing</th><th>Overall</th>';
-          html += '</tr></thead><tbody>';
-          (d.languages || []).forEach(function (l) {
-            html += '<tr>';
-            html += '<td class="eu-lang-name">' + esc(l.name) + '</td>';
-            var isNative = String(l.proficiency || '').toLowerCase() === 'native';
-            if (l.cefr) {
-              html += '<td>' + esc(l.cefr.listening || '') + '</td>';
-              html += '<td>' + esc(l.cefr.reading || '') + '</td>';
-              html += '<td>' + esc(l.cefr.spoken || '') + '</td>';
-              html += '<td>' + esc(l.cefr.writing || '') + '</td>';
-              html += '<td>' + esc(langProfLabel(l.proficiency)) + '</td>';
-            } else if (isNative) {
-              html += '<td colspan="5" class="eu-lang-native">Native language</td>';
-            } else {
-              html += '<td colspan="4">—</td>';
-              html += '<td>' + esc(langProfLabel(l.proficiency)) + '</td>';
+    function cefrTable() {
+      return (
+        '<table class="eu-cefr-table"><thead><tr><th class="eu-lang-col">Language</th>' +
+        '<th>Listening</th><th>Reading</th><th>Spoken</th><th>Writing</th><th>Overall</th>' +
+        '</tr></thead><tbody>' +
+        d.languages
+          .map(function (l) {
+            var c = l.cefr || {};
+            var h = '<tr><td class="eu-lang-name">' + esc(l.name) + '</td>';
+            if (!l.cefr && str(l.proficiency).toLowerCase() === 'native') {
+              return h + '<td colspan="5" class="eu-lang-native">Native language</td></tr>';
             }
-            html += '</tr>';
-          });
-          html += '</tbody></table>';
-        } else {
-          html += renderLanguages(d);
-        }
-        html += '</section>';
-        return;
+            ['listening', 'reading', 'spoken', 'writing'].forEach(function (k) {
+              h += '<td>' + (esc(c[k]) || '–') + '</td>';
+            });
+            return h + '<td>' + esc(langProfLabel(l.proficiency)) + '</td></tr>';
+          })
+          .join('') +
+        '</tbody></table>'
+      );
+    }
+
+    function euSection(key) {
+      if (shouldSkip(key, d, cfg)) return '';
+      if (key === 'experience') {
+        return section(cfg, key, 'Work Experience',
+          d.experience
+            .map(function (e) {
+              var place = placeOf(e);
+              return timelineRow(
+                range(e.startDate, e.endDate, e.current),
+                '<div class="cv-strong">' + esc(e.role) + '</div>' +
+                  roleHtml([esc(e.company), place].filter(Boolean).join(' · ')) +
+                  bulletsHtml(e.bullets) +
+                  technologiesRow(e.technologies, cfg),
+                'exp-block'
+              );
+            })
+            .join(''));
       }
+      if (key === 'education') {
+        return section(cfg, key, 'Education and Training',
+          d.education
+            .map(function (e) {
+              return timelineRow(
+                range(e.startDate, e.endDate, e.current),
+                '<div class="cv-strong">' + degreeOf(e) + '</div>' +
+                  roleHtml(esc(e.institution)) +
+                  educationDetails(e, cfg)
+              );
+            })
+            .join(''));
+      }
+      if (key === 'languages') {
+        var hasCefr = d.languages.some(function (l) {
+          return l.cefr;
+        });
+        return section(cfg, key, 'Language Skills', hasCefr ? cefrTable() : languagesHtml(d));
+      }
+      return renderMainSection(key, d, cfg);
+    }
 
-      html += renderMainSection(key, d, cfg, 'europass');
-    });
+    var info =
+      infoRow('Email', esc(p.email)) +
+      infoRow('Phone', esc(p.phone)) +
+      infoRow('Address', esc(p.location)) +
+      (shouldSkip('address', d, cfg) ? '' : infoRow('Postal address', esc(d.postalAddress))) +
+      infoRow('Date of birth', esc(formatFullDate(p.dateOfBirth))) +
+      infoRow('Nationality', esc(p.nationality)) +
+      profileLinks(p.links)
+        .map(function (l) {
+          return infoRow(l.label || 'Link', linkHtml(l.url));
+        })
+        .join('');
 
-    html += '</div>';
-    return html;
+    return (
+      '<header class="eu-header"><div class="eu-header-text">' +
+      '<div class="eu-label">Curriculum Vitae</div>' +
+      '<h1 class="eu-name">' + esc(p.fullName) + '</h1>' +
+      (str(p.title) ? '<div class="eu-jobtitle">' + esc(p.title) + '</div>' : '') +
+      '</div>' + photoHtml(d, cfg, 'eu-photo') + '</header>' +
+      '<div class="cv-flow">' +
+      (info ? section(cfg, 'info', 'Personal Information', '<table class="eu-info-table">' + info + '</table>') : '') +
+      order
+        .filter(function (key) {
+          return key !== 'personal';
+        })
+        .map(euSection)
+        .join('') +
+      '</div>'
+    );
   }
+
+  // ── Entry point ───────────────────────────────────────────────────────────
 
   function render() {
     var d = window.__CV_DATA__;
     var cfg = window.__TEMPLATE_CONFIG__;
-    var tpl = cfg.id;
     var root = document.getElementById('cv-root');
     if (!root || !d) return;
+    var tpl = cfg.id;
 
     document.body.className = 'cv-page tpl-' + tpl;
-    if (d.meta && d.meta.colorScheme && !isPremiumTpl(tpl) && !isStructuredTpl(tpl)) {
+    if (d.meta && d.meta.colorScheme && !isPremiumTpl(tpl) && tpl !== 'europass' && tpl !== 'ats-plain') {
       document.documentElement.style.setProperty('--cv-accent', d.meta.colorScheme);
     }
 
-    var catalog = cfg.sectionOrder || [];
-    var savedRaw =
-      d.meta && d.meta.sectionOrder && d.meta.sectionOrder.length
-        ? d.meta.sectionOrder
-        : [];
-    var order = mergeSectionOrderWithCatalog(savedRaw, catalog);
+    var saved = (d.meta && d.meta.sectionOrder) || [];
+    var order = mergeSectionOrderWithCatalog(saved, cfg.sectionOrder || []);
+    var html;
 
-    var html = '';
-
-    if (isStructuredTpl(tpl)) {
-      html += buildEuropassHtml(d, cfg, order);
+    if (tpl === 'europass') {
+      html = buildEuropassHtml(d, cfg, order);
     } else if (isPremiumTpl(tpl)) {
-      html += buildPremiumHtml(tpl, d, cfg, order);
+      html = buildPremiumHtml(tpl, d, cfg, order);
     } else if (cfg.layout === 'two-column') {
-      html += '<div class="cv-two-col">';
-      html += '<aside class="cv-sidebar">';
-      (cfg.sidebarSections || []).forEach(function (sk) {
-        html += sidebarSlot(sk, d, cfg);
-      });
-      html += '</aside><main class="cv-main">';
-      order.forEach(function (key) {
-        if ((cfg.sidebarSections || []).indexOf(key) !== -1) return;
-        html += renderMainSection(key, d, cfg, tpl);
-      });
-      html += '</main></div>';
+      var sideKeys = cfg.sidebarSections || [];
+      // Creative's header is a full-width band; elsewhere it heads the main column.
+      var band = tpl === 'creative';
+      // Main column first in the DOM so extracted text starts with the name,
+      // not the skills sidebar; CSS grid puts the sidebar back on the left.
+      html =
+        (band ? renderMainSection('personal', d, cfg) : '') +
+        '<div class="cv-two-col"><main class="cv-main">' +
+        mainSections(order, band ? sideKeys.concat('personal') : sideKeys, d, cfg) +
+        '</main><aside class="cv-sidebar">' +
+        sideKeys
+          .map(function (key) {
+            return renderMainSection(key, d, cfg);
+          })
+          .join('') +
+        '</aside></div>';
     } else {
-      order.forEach(function (key) {
-        html += renderMainSection(key, d, cfg, tpl);
-      });
+      html = '<div class="cv-flow">' + mainSections(order, [], d, cfg) + '</div>';
     }
 
-    if (d.watermark) {
-      html +=
-        '<div class="watermark">Created with CareerPulse</div>';
-    }
-
+    if (d.watermark) html += '<div class="watermark">Created with CareerPulse</div>';
     root.innerHTML = html;
   }
 

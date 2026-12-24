@@ -117,6 +117,7 @@ export function getSampleCVData(accentColor = '#2563EB'): CVData {
         links: [{ label: 'GitHub', url: 'https://github.com/example/tokens' }],
         start_date: '2023-01',
         end_date: null,
+        is_current: true,
       },
     ],
     certifications: [

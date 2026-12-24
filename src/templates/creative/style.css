@@ -1,42 +1,34 @@
-/* Creative — bold header band + photo hero for Designers/Artists/Writers */
+/* Creative — full-width header band + photo, for Designers/Artists/Writers */
+.tpl-creative {
+  --side-w: 34%;
+  --side-bg: #f5f0ff;
+}
 .cv-page {
-  font-family: var(--cv-font, 'Poppins', 'Inter', system-ui, sans-serif);
+  font-family: var(--cv-font, 'Inter', system-ui, sans-serif);
 }
+.cv-header {
+  display: flex;
+  align-items: center;
+  gap: 16pt;
+  padding: 11mm 12mm 10mm 8mm;
+  background: linear-gradient(120deg, var(--cv-accent, #7c3aed), #8b5cf6);
+}
+.cv-header h1,
+.cv-header .cv-subtitle,
+.cv-header .cv-contact {
+  color: #fff;
+}
+.cv-header h1 {
+  font-size: 25pt;
+}
+/* The band separates the columns from the page top; a full page margin on top
+   of that would leave a hole, so pull the first page up a little. */
 .cv-two-col {
-  display: grid;
-  grid-template-columns: 34% 1fr;
-  gap: 18pt;
-  position: relative;
-  z-index: 1;
+  margin-top: -6mm;
 }
-.cv-sidebar {
-  background: linear-gradient(180deg, #faf5ff 0%, #fff 55%);
-  padding: 14pt;
-  border-radius: 12pt;
-}
-.cv-sidebar .cv-section-title {
+.cv-section-title {
   color: var(--cv-accent, #7c3aed);
-  border-bottom-color: #ddd6fe;
-}
-.cv-main .cv-header {
-  padding: 14pt 16pt;
-  margin: -14mm -16mm 14pt -16mm;
-  background: linear-gradient(120deg, var(--cv-accent, #7c3aed), #a78bfa);
-  color: #fff;
-  position: relative;
-  z-index: 1;
-}
-.cv-main .cv-header h1 {
-  color: #fff;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-}
-.cv-main .cv-subtitle {
-  color: #ede9fe;
-}
-.cv-main .cv-section-title {
-  color: var(--cv-accent, #7c3aed);
-  border-bottom-color: #ddd6fe;
+  border-bottom-color: #d6c8fb;
 }
 .cv-role {
   color: var(--cv-accent, #7c3aed);
@@ -44,49 +36,19 @@
   font-weight: 600;
 }
 .cv-photo {
-  width: 88pt;
-  height: 88pt;
+  width: 76pt;
+  height: 76pt;
   border-radius: 50%;
-  object-fit: cover;
-  box-shadow: 0 4pt 12pt rgba(124, 58, 237, 0.25);
+  border: 2.5pt solid rgba(255, 255, 255, 0.85);
 }
-.skill-bar {
-  display: inline-block;
-  width: 64px;
-  height: 5px;
-  background: #ede9fe;
-  border-radius: 3px;
-  margin-left: 4pt;
+.cv-photo--initial {
+  background: rgba(255, 255, 255, 0.2);
 }
-.skill-bar-fill {
-  display: block;
-  height: 100%;
-  background: var(--cv-accent, #7c3aed);
-  border-radius: 3px;
+.cv-sidebar .skill-bar {
+  background: #e0d5fb;
 }
 .cv-sidebar .tag {
-  background: #ede9fe;
-  border-color: #ddd6fe;
+  background: #fff;
+  border-color: #d6c8fb;
   color: var(--cv-accent, #7c3aed);
-}
-
-/* Fixed layer repeats the sidebar tint on every printed page so page 2+
-   doesn't show a blank strip where the grid's own (content-sized) sidebar
-   box has already ended. Print-only: in the screen/editor preview the body
-   is centered with its own max-width, so a viewport-fixed layer would not
-   line up with it. */
-@media print {
-  .tpl-creative.cv-page {
-    position: relative;
-  }
-  .tpl-creative.cv-page::before {
-    content: '';
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 74.4mm;
-    height: 100%;
-    background: #faf5ff;
-    z-index: 0;
-  }
 }

@@ -26,6 +26,8 @@ import { useOptimiseDraftStore } from '@/stores/useOptimiseDraftStore';
 import { useOptimiseEditDraftStore } from '@/stores/useOptimiseEditDraftStore';
 import { CoverLetterPrintPreviewFrame } from '@/components/cover-letter/CoverLetterPrintPreviewFrame';
 import { DocumentPrintPreviewFrame } from '@/components/shared/DocumentPrintPreviewFrame';
+import { usePreviewBlobUrl } from '@/hooks/usePreviewBlobUrl';
+import { createPreviewBlobUrl } from '@/lib/preview-html-client';
 import { ExportMenu } from '@/components/shared/ExportMenu';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useRequirePremium } from '@/hooks/useRequirePremium';
@@ -215,8 +217,7 @@ export default function OptimiseResultPage() {
           return;
         }
         if (!cancelled) {
-          const blob = new Blob([text], { type: 'text/html;charset=utf-8' });
-          const url = URL.createObjectURL(blob);
+          const url = createPreviewBlobUrl(text);
           setClPreviewUrl((prev) => {
             if (prev?.startsWith('blob:')) URL.revokeObjectURL(prev);
             return url;
@@ -790,21 +791,8 @@ function CvPreviewPane({
   busy: boolean;
   error: string | null;
 }) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewUrl = usePreviewBlobUrl(html);
 
-  useEffect(() => {
-    if (!html) {
-      setPreviewUrl((prev) => {
-        if (prev?.startsWith('blob:')) URL.revokeObjectURL(prev);
-        return null;
-      });
-      return;
-    }
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [html]);
 
   return (
     <div className="relative max-h-[min(70vh,720px)] overflow-y-auto overflow-x-hidden rounded-xl border border-[var(--color-border)] bg-slate-100 p-3">

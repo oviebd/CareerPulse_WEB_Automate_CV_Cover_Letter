@@ -33,7 +33,7 @@ CVEditor.tsx → refreshPreview()
         ↓
 POST /api/cv/preview-html  { template_id, accent_color, cv }
         ↓
-Server: renderUnifiedHtml(cvData)
+Server: renderPagedPreviewHtml(cvData) = renderUnifiedHtml(cvData) + paginate.js
   → reads src/templates/{id}/index.html
   → inlines base.css + style.css
   → injects window.__CV_DATA__ JSON
@@ -47,7 +47,15 @@ CVEditor creates Blob URL → sets iframe.src
 Browser executes sections.js inside iframe
         ↓
 sections.js fills #cv-root with template HTML
+        ↓
+paginate.js splits it into pages
 ```
+
+`src/templates/shared/paginate.js` lays the document out in columns the size of a page. Chromium breaks columns with the same rules as printed pages, so the preview breaks where the PDF does. It applies the print styles and the page footer, shortens the CV when needed (below), then sets `data-page-count` on `<html>`, which `DocumentPrintPreviewFrame` reads for the page count and page navigation. Cover letter previews use it too. The `GET …&sample=1` thumbnails are one continuous sheet.
+
+**Shortening a CV.** `TIGHTEN_STEPS` in `previewPages.ts` lists the CSS steps, from slightly smaller type to closer spacing and margins; the last step takes 10pt text to 9pt, and smaller text in proportion. "Fit to N pages" goes through all of them. Without it, only the first two are tried, and only when they save a last page that holds only one or two short sections. `paginate.js` picks the step and `generateCVPdf()` asks it, so the preview and the PDF always agree.
+
+**Long jobs.** A job with six bullets or more (four in High School) may split over two pages, with its heading and at least two bullets on either side. Other entries stay whole.
 
 ### PDF Export (Puppeteer)
 
@@ -57,6 +65,7 @@ POST /api/export  { type: 'cv', template_id, ... }
 generateCVPdf(cvData)
         ↓
 renderUnifiedHtml(cvData)  ← same function as above
+  + the shortening step the preview picks, if any
         ↓
 Puppeteer: page.setContent(html) → page.pdf()
         ↓
@@ -239,13 +248,13 @@ export function renderUnifiedHtml(cvData: CVData): string {
   // 4. Resolve template config
   const cfg = TEMPLATE_CONFIGS[tid];
 
-  // 5. Build and inject Google Fonts link
-  const fontHref = `https://fonts.googleapis.com/css2?family=${fontParam}:wght@300;400;500;600;700&display=swap`;
-  html = html.replace(/<link id="gf" href="[^"]*"/, `<link id="gf" href="${fontHref}"`);
+  // 5. Replace <!--fonts: …--> with @font-face rules for /template-fonts/*.woff2
+  html = linkTemplateFonts(html, userFont ? [userFont] : []);
 
   // 6. Inline all CSS (page rule + base.css + template style.css)
-  const pageRule = `@page { size: ${pageSize}; margin: 14mm 16mm; }`;
-  const inlineCss = `<style>\n${pageRule}\n${baseCss}\n${styleCss}\n</style>`;
+  // --cv-font is only set when the user picked a font other than the default (Inter)
+  const pageRule = `@page { size: ${pageSize}; margin: 0; }`;
+  const inlineCss = `<style>\n${pageRule}\n${fontRule}\n${baseCss}\n${styleCss}\n</style>`;
   html = html.replace('</head>', `${inlineCss}\n</head>`);
 
   // 7. Inject CV data and renderer script before </body>
@@ -268,9 +277,7 @@ export function renderUnifiedHtml(cvData: CVData): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>CV</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link id="gf" href="" rel="stylesheet" />  <!-- href replaced at render time -->
+  <!--fonts: Inter-->  <!-- fonts the template uses, comma-separated -->
 </head>
 <body>
   <div id="cv-root"></div>  <!-- sections.js fills this -->
@@ -281,6 +288,14 @@ export function renderUnifiedHtml(cvData: CVData): string {
 The renderer targets two injection points:
 - `</head>` → receives the `<style>` block
 - `</body>` → receives the three `<script>` tags
+
+### Fonts
+
+Fonts are stored in the repo; nothing is loaded from Google when rendering.
+
+- `public/template-fonts/` holds the `.woff2` files and licences, `src/templates/fonts.json` lists them.
+- Previews load them from `/template-fonts/`. For PDFs, `embedTemplateFonts()` inlines only the character sets the document uses.
+- To add a font: add it to `scripts/fetch-template-fonts.ts`, run `npx tsx scripts/fetch-template-fonts.ts`, and commit the result. To offer it in the editor, also add it to `CV_FONT_OPTIONS`.
 
 ### `sections.js` Execution (`src/templates/shared/sections.js:1361`)
 
@@ -552,7 +567,7 @@ CustomSection {
 
 ### Layer Order (applied in this order inside the final `<style>` block)
 
-1. `@page { size: A4/Letter; margin: 14mm 16mm; }` — page setup
+1. `@page { size: A4/Letter; margin: 0; }` — page setup (margins are padding, see [Print-First Design](#print-first-design))
 2. `src/templates/shared/base.css` — shared foundation
 3. `src/templates/{id}/style.css` — template-specific overrides
 
@@ -568,21 +583,20 @@ CustomSection {
 | `.cv-tech-row` | Flex container for tech chips |
 | `.cv-photo--initial` | Fallback avatar when no photo (uses `--cv-accent`) |
 | `.watermark` | Fixed bottom-right watermark for free tier |
-| `.skill-group--compact` | Single-line skill category (used by single-column templates) |
-| `.skill-group--compact .skill-cat` | Category label (9pt, 600 weight) |
-| `.skill-group--compact .skill-inline` | Comma-separated skill names inline |
+| `.cv-flow` | Text margins of single-column templates, repeated on every page |
+| `.skill-inline` / `.skill-list` | Comma-separated / one-per-line skills |
 | `.cv-two-col` | Grid container for two-column layouts |
-| `.cv-sidebar` | Sidebar column (`align-self: stretch`) |
-| `.cv-main` | Main column (`min-width: 0`) |
-| `.skill-level-{1-5}` | Color intensity per rating (dark to light) |
-| `@media screen` | Adds padding/max-width for browser preview |
-| `@media print` | Resets min-height, allows sections to span pages |
+| `.cv-sidebar`, `.cv-main` | The two columns, each with its own repeated page margins |
+| `@media screen` | Limits the preview to 794px (A4 at 96 dpi); no `vh` units |
+| `@media print` | Repeating sidebar panel and page-break rules |
 
 ### CSS Variables (Standard Templates)
 
 ```css
 --cv-accent   /* set to d.meta.colorScheme by sections.js; default #6366f1 */
---cv-font     /* set by template style.css if it wants to lock a font */
+--cv-font     /* the user's font; unset = the template's own typeface */
+--side-w      /* two-column templates: sidebar width */
+--side-bg     /* two-column templates: sidebar colour */
 ```
 
 Standard templates use `var(--cv-accent, #fallback)` for any accent color. The user's chosen accent is injected at runtime via `document.documentElement.style.setProperty('--cv-accent', ...)`.
@@ -615,19 +629,13 @@ Standard templates override `.cv-*` classes inside their `style.css`. Premium te
 
 ### Print-First Design
 
-All sizing uses `pt` units (print points). The `@page` rule controls print margins. Puppeteer uses `preferCSSPageSize: true` to respect this rule when generating PDFs.
+All sizing uses `pt` units (print points). `@page` has **no margin**, because Chromium clips colour at the page margin. Instead:
 
-```css
-/* From base.css */
-@media print {
-  .cv-section { page-break-inside: auto; }      /* sections can span pages */
-  .cv-card,
-  .exp-block,
-  .edu-block,
-  .proj-block,
-  .pub-row { page-break-inside: avoid; }         /* entries stay on one page */
-}
-```
+- Text margins are padding on `.cv-flow`, `.cv-sidebar` and `.cv-main`, with `box-decoration-break: clone` so page 2+ gets them too (needs Chromium 130+).
+- The sidebar colour is a `position: fixed` panel, which Chromium repeats on every printed page. Templates only set `--side-w` and `--side-bg`.
+- Entries (`.cv-card`, `.pub-row`, `.skill-group`) and headings never split across pages; sections may.
+
+After changing a template, run `npm run render-gallery`. It prints every CV and cover letter with several datasets to `tmp/gallery/` and fails on missing text, overlaps, text outside the margins, blank pages, stranded headings, network requests, and previews that break pages differently from the PDF. CI runs it on every pull request and before every deploy (`.github/workflows/print-check.yml`) and keeps the PDFs as the `template-gallery` artifact.
 
 ---
 
@@ -736,7 +744,7 @@ src/templates/my-template/
 └── style.css     ← your template-specific styles
 ```
 
-`index.html` is always this exact content:
+`index.html` is always this content; list every font `style.css` uses in the `fonts` comment:
 
 ```html
 <!DOCTYPE html>
@@ -745,9 +753,7 @@ src/templates/my-template/
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>CV</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link id="gf" href="" rel="stylesheet" />
+  <!--fonts: Inter-->
 </head>
 <body>
   <div id="cv-root"></div>
@@ -1022,6 +1028,9 @@ In `templateConfig.ts`, set `templateAccent` to the brand color shown in the tem
 | `src/templates/{id}/style.css` | Template-specific CSS overrides |
 | `src/templates/shared/base.css` | Foundation styles shared by all templates (page setup, print rules, `.cv-*` classes) |
 | `src/templates/shared/sections.js` | Universal renderer IIFE — reads `window.__CV_DATA__` and `window.__TEMPLATE_CONFIG__`, fills `#cv-root` |
+| `src/templates/shared/paginate.js` | Splits on-screen previews into pages; never part of the PDF |
+| `src/services/previewPages.ts` | `withPreviewPages()` — adds `paginate.js` to preview HTML |
+| `src/services/templateFonts.ts` | `linkTemplateFonts()` for previews, `embedTemplateFonts()` for PDFs |
 | `src/config/templateConfig.ts` | Template registry: `TemplateConfig` interface, `TEMPLATE_CONFIGS`, `ALL_TEMPLATE_IDS`, `VISIBLE_TEMPLATE_IDS` |
 | `src/types/cv.types.ts` | TypeScript types: `TemplateId`, `CVData`, `CVMeta`, `PersonalInfo`, `WorkExperience`, all sub-types |
 | `src/services/pdfRenderer.ts` | `renderUnifiedHtml()` (builds the HTML), `generateCVPdf()`, `generateCVPreview()`, Puppeteer browser wrapper |

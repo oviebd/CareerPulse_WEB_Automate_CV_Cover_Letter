@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyCVData } from '@/src/utils/cvDefaults';
+import { createEmptyCVData, migrateLegacyCVData } from '@/src/utils/cvDefaults';
+import { universalToProfilePayload } from '@/lib/cv-universal-bridge';
 import {
   cvDataToFormSlices,
   formSlicesToCvData,
@@ -56,5 +57,39 @@ describe('cv-form-slices extra profile links', () => {
     const links = cvDataToFormSlices(cv).links;
     expect(links).toHaveLength(2);
     expect(links.map((l) => l.label).sort()).toEqual(['ORCID', 'Portfolio']);
+  });
+});
+
+describe('cv-form-slices keeps what the editor cannot infer', () => {
+  function edit(cv: ReturnType<typeof createEmptyCVData>) {
+    return formSlicesToCvData(cv, cvDataToFormSlices(cv), design);
+  }
+
+  it('keeps every language level through an edit', () => {
+    const cv = createEmptyCVData();
+    const levels = ['native', 'fluent', 'advanced', 'intermediate', 'basic'] as const;
+    cv.languages = levels.map((proficiency) => ({ name: proficiency, proficiency }));
+    expect(edit(cv).languages.map((l) => l.proficiency)).toEqual(levels);
+  });
+
+  it('keeps "still going" on education and projects through edit, save and load', () => {
+    const cv = createEmptyCVData();
+    cv.education = [
+      { id: 'e1', institution: 'X', degree: 'BSc', field: '', startDate: '2024-09', endDate: '', current: true },
+    ];
+    cv.projects = [
+      { id: 'p1', name: 'Y', role: '', description: '', bullets: [], technologies: [], links: [], startDate: '2023-05', current: true, featured: false },
+    ];
+    cv.research = [
+      { id: 'r1', title: 'Z', institution: '', role: '', startDate: '2022-01', endDate: '', current: true, description: '' },
+    ];
+    cv.volunteer = [
+      { id: 'v1', organization: 'V', role: '', startDate: '2021-01', endDate: '', current: true, description: '' },
+    ];
+    const loaded = migrateLegacyCVData(universalToProfilePayload(edit(cv)));
+    expect(loaded.education[0].current).toBe(true);
+    expect(loaded.projects[0].current).toBe(true);
+    expect(loaded.research[0].current).toBe(true);
+    expect(loaded.volunteer[0].current).toBe(true);
   });
 });

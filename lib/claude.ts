@@ -87,6 +87,9 @@ IMPORTANT — Link extraction rules:
 • Also scan the visible text for bare URLs (e.g. "github.com/user/repo") and classify them the same way.
 • Do NOT duplicate a link across both dedicated fields and links[].
 
+IMPORTANT — Dates:
+• Set "is_current" to true only when the CV says the entry is ongoing (e.g. "Present", "Current", "now"). If the end date is simply missing, leave "is_current" false and "end_date" null.
+
 IMPORTANT — Skills extraction rules:
 • Only extract skills that are explicitly listed on the CV (skills section or clear skill/tool lists). Do NOT invent skills from every technology mention in experience bullets.
 • Prefer technical skills, tools, and spoken/programming languages. Omit vague soft skills (e.g. "team player", "hard working", "communication") unless the CV has a dedicated soft-skills list.
@@ -107,9 +110,9 @@ Schema:
   "links": [{"id":"uuid","label":"Portfolio|Website|Behance|Dribbble|Twitter|Blog|npm|...","url":""}],
   "summary": string,
   "experience": [{"id":"uuid","company":"","title":"","location":"","start_date":"YYYY-MM","end_date":"YYYY-MM or null","is_current":false,"bullets":[],"description":""}],
-  "education": [{"id":"uuid","institution":"","degree":"","field_of_study":"","start_date":"YYYY-MM","end_date":"YYYY-MM or null","gpa":null,"description":""}],
+  "education": [{"id":"uuid","institution":"","degree":"","field_of_study":"","start_date":"YYYY-MM","end_date":"YYYY-MM or null","is_current":false,"gpa":null,"description":""}],
   "skills": [{"id":"uuid","category":"Technical|Tools|Languages|Soft","items":[{"id":"uuid","name":"","rating":3}]}],
-  "projects": [{"id":"uuid","name":"","description":"","tech_stack":[],"links":[{"label":"GitHub|Live Demo|npm|...","url":""}],"start_date":null,"end_date":null}],
+  "projects": [{"id":"uuid","name":"","description":"","tech_stack":[],"links":[{"label":"GitHub|Live Demo|npm|...","url":""}],"start_date":null,"end_date":null,"is_current":false}],
   "certifications": [{"id":"uuid","name":"","issuer":"","issue_date":"YYYY-MM","expiry_date":null,"links":[{"label":"Credential|Badge|Verify|...","url":""}]}],
   "languages": [{"id":"uuid","language":"","proficiency":"native|fluent|advanced|intermediate|basic"}],
   "awards": [{"id":"uuid","title":"","issuer":"","date":"YYYY-MM","description":""}]

@@ -1,29 +1,27 @@
 /* Minimal — sparse executive layout, C-Suite/VP */
-.cv-page {
-  font-family: var(--cv-font, 'Inter', system-ui, sans-serif);
-}
 .cv-header h1 {
   font-size: 28pt;
   font-weight: 300;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
 }
 .cv-subtitle {
-  color: #64748b;
   font-weight: 300;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+}
+.cv-section {
+  margin-bottom: 16pt;
+}
+.cv-header + .cv-section {
+  margin-top: 18pt;
 }
 .cv-section-title {
   border: none;
+  padding-bottom: 0;
   text-transform: none;
   font-size: 10pt;
-  letter-spacing: 0.2em;
+  font-weight: 600;
+  letter-spacing: 0.16em;
   color: #64748b;
-  margin: 20pt 0 8pt;
-}
-/* No divider between the company/date line and the role beneath it —
-   entries read as a single quiet block, not boxed cards. */
-.cv-line {
-  margin-bottom: 1pt;
 }
 .cv-role {
   font-style: normal;
@@ -31,5 +29,5 @@
   color: #475569;
 }
 .cv-strong {
-  font-weight: 500;
+  font-weight: 600;
 }

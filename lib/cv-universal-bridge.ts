@@ -10,6 +10,7 @@ import type {
 } from '@/types';
 import type { CVProfile } from '@/types';
 import type { CVData, Education, WorkExperience } from '@/src/types/cv.types';
+import { toEditorProficiency } from '@/lib/cv-form-slices';
 import { migrateLegacyCVData } from '@/src/utils/cvDefaults';
 import { generateId } from '@/lib/utils';
 import {
@@ -90,7 +91,8 @@ function universalEducationToEntries(
     degree: e.degree,
     field_of_study: e.field,
     start_date: e.startDate,
-    end_date: e.endDate || null,
+    end_date: e.current ? null : e.endDate || null,
+    is_current: Boolean(e.current),
     gpa: e.gpa ?? null,
     description: null,
   }));
@@ -121,7 +123,8 @@ function universalProjectsToEntries(
     links: (p.links ?? []) as EntryLink[],
     url: p.links?.[0]?.url ?? null,
     start_date: p.startDate ?? null,
-    end_date: p.endDate ?? null,
+    end_date: p.current ? null : p.endDate ?? null,
+    is_current: Boolean(p.current),
   }));
 }
 
@@ -145,14 +148,7 @@ function universalLangsToEntries(
   return (langs ?? []).map((l, i) => ({
     id: `lang-${i}`,
     language: l.name,
-    proficiency:
-      l.proficiency === 'native'
-        ? 'native'
-        : l.proficiency === 'basic'
-          ? 'basic'
-          : l.proficiency === 'conversational'
-            ? 'intermediate'
-            : 'fluent',
+    proficiency: toEditorProficiency(l.proficiency),
     ...(l.cefr ? { cefr: l.cefr } : {}),
   }));
 }

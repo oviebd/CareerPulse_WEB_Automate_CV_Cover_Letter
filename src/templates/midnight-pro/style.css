@@ -1,197 +1,84 @@
+/* Midnight Pro — navy sidebar with identity block, blue accent */
 .tpl-midnight-pro {
-  --accent: #4f8ef7;
-  --sidebar-bg: #1b2137;
-  --sidebar-text: #a8b4cf;
-  --body-text: #333;
+  --side-w: 35%;
+  --side-bg: #1b2137;
+  --accent: #6ea3f9;
+  --rule: #38456a;
   --heading-text: #1b2137;
+  color: #333;
 }
 
-.tpl-midnight-pro.cv-page {
-  font-family: Inter, system-ui, sans-serif;
-  color: var(--body-text);
-  background: #fff;
+/* Sidebar */
+.cv-sidebar {
+  color: #c3cce0;
 }
-
-.tpl-midnight-pro .midnight-grid {
-  grid-template-columns: 36% 1fr;
-  gap: 0;
-  min-height: 100vh;
-}
-
-.tpl-midnight-pro .midnight-side {
-  background: var(--sidebar-bg);
-  color: var(--sidebar-text);
-  padding: 20pt 16pt;
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-.tpl-midnight-pro .midnight-photo-wrap {
+.midnight-photo-wrap {
   display: flex;
   justify-content: center;
-  margin-bottom: 12pt;
+  margin-bottom: 10pt;
 }
-
-.tpl-midnight-pro .midnight-photo {
-  width: 120px;
-  height: 120px;
+.cv-photo {
+  width: 88pt;
+  height: 88pt;
   border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid var(--accent);
+  border: 2.25pt solid var(--accent);
 }
-
-.tpl-midnight-pro .midnight-photo--initial {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.cv-photo--initial {
   background: var(--accent);
   color: #1b2137;
-  font-weight: 700;
-  font-size: 32px;
 }
-
-.tpl-midnight-pro .midnight-side-name {
+.midnight-id {
+  text-align: center;
+  margin-bottom: 14pt;
+}
+.cv-side-name {
+  margin: 0;
   color: #fff;
   font-weight: 700;
-  font-size: 24px;
+  font-size: 18pt;
   line-height: 1.2;
 }
-
-.tpl-midnight-pro .midnight-side-title {
+.cv-side-role {
   color: var(--accent);
-  font-size: 13px;
+  font-size: 10pt;
   font-style: italic;
-  margin-top: 6pt;
+  line-height: 1.35;
+  margin-top: 3pt;
 }
-
-.tpl-midnight-pro .midnight-divider {
-  height: 1px;
-  background: #2e3a56;
-  margin: 14pt 0 10pt;
-}
-
-.tpl-midnight-pro .midnight-side-sec {
+.cv-side-title {
   color: #fff;
+  font-size: 9pt;
   font-weight: 700;
-  font-size: 11px;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  text-align: left;
-  border-bottom: 1px solid #2e3a56;
-  padding-bottom: 6pt;
-  margin-bottom: 8pt;
+  padding-bottom: 4pt;
+  border-bottom: 0.75pt solid var(--rule);
+}
+.cv-side-sec {
+  margin-bottom: 14pt;
+}
+.cv-sidebar .cv-ico {
+  color: var(--accent);
+}
+.cv-sidebar .skill-cat {
+  color: #fff;
+}
+.cv-sidebar .lang-prof {
+  color: #9aa7c4;
+}
+.cv-sidebar .tag {
+  background: #2b3556;
+  border-color: var(--rule);
+  color: #dbe4f7;
 }
 
-.tpl-midnight-pro .midnight-side-body {
-  text-align: left;
-  margin-bottom: 4pt;
-}
-
-.tpl-midnight-pro .midnight-line {
-  margin-bottom: 4pt;
-  word-break: break-word;
-}
-
-.tpl-midnight-pro .midnight-line a {
-  color: var(--sidebar-text);
-}
-
-.tpl-midnight-pro .midnight-lang-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6pt 10pt;
-  text-align: left;
-  font-size: 11px;
-}
-
-.tpl-midnight-pro .midnight-lang-cell span:last-child {
-  color: #cbd5e1;
-  display: block;
-  font-size: 10px;
-}
-
-.tpl-midnight-pro .midnight-main {
-  padding: 18pt 16pt;
-}
-
-.tpl-midnight-pro .midnight-main .cv-section-title {
-  font-size: 18px;
-  font-weight: 700;
+/* Main */
+.cv-section-title {
+  font-size: 12.5pt;
   color: var(--heading-text);
-  text-transform: uppercase;
   letter-spacing: 0.04em;
-  border-bottom: 1px solid #e5e5e5;
-  padding-bottom: 6pt;
+  border-bottom-color: #d5d9e3;
 }
-
-.tpl-midnight-pro .midnight-main .skill-group .skill-cat {
+.cv-main .cv-strong {
   color: var(--heading-text);
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-/* Sidebar sits on a dark background — skill names/labels must use the
-   light sidebar palette, not the base (dark-on-light) defaults. */
-.tpl-midnight-pro .midnight-side .skill-group .skill-cat,
-.tpl-midnight-pro .midnight-side .skill-cat {
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.tpl-midnight-pro .midnight-side .skill-bullet-list,
-.tpl-midnight-pro .midnight-main .skill-bullet-list {
-  color: inherit;
-}
-
-.tpl-midnight-pro .midnight-side .skill-bullet-list .skill-name,
-.tpl-midnight-pro .midnight-main .skill-bullet-list .skill-name {
-  font-weight: 400;
-}
-
-.tpl-midnight-pro .midnight-side .skill-name {
-  color: var(--sidebar-text);
-}
-
-.tpl-midnight-pro .midnight-side .skill-label {
-  color: #7d8bab;
-}
-
-.tpl-midnight-pro .midnight-side .skill-bar {
-  background: #2e3a56;
-}
-
-.tpl-midnight-pro .midnight-main .exp-block .cv-strong {
-  font-size: 14px;
-}
-
-.tpl-midnight-pro .midnight-main .cv-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 8pt;
-}
-
-.tpl-midnight-pro .interest-tags .tag {
-  background: #f1f5f9;
-  color: var(--heading-text);
-}
-
-.tpl-midnight-pro .cv-section {
-  page-break-inside: avoid;
-}
-
-@media print {
-  .tpl-midnight-pro .midnight-grid,
-  .tpl-midnight-pro .midnight-side {
-    min-height: 0;
-  }
-  .tpl-midnight-pro .midnight-main .cv-section {
-    page-break-inside: auto;
-    break-inside: auto;
-  }
 }

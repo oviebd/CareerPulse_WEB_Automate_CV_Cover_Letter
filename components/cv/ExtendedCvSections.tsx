@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
 import type { CustomSection, Publication, Research, Volunteer } from '@/types';
 import { CV_FORM_CARD as FORM_CARD, CV_FORM_GRID_GAP } from '@/lib/cv-editor-styles';
+import { OngoingCheckbox } from '@/components/cv/OngoingCheckbox';
 import { RemoveEntryButton } from '@/components/cv/RemoveEntryButton';
 import { cn, generateId, moveIndexInArray } from '@/lib/utils';
 import { ListReorderArrows } from '@/components/cv/ListReorderArrows';
@@ -221,6 +222,7 @@ export function ResearchSection({ research, onChange }: ResearchProps) {
               label="End (month)"
               type="month"
               value={r.endDate?.slice(0, 7) ?? ''}
+              disabled={Boolean(r.current)}
               onChange={(e) => {
                 const n = [...research];
                 n[i] = { ...r, endDate: e.target.value };
@@ -238,6 +240,15 @@ export function ResearchSection({ research, onChange }: ResearchProps) {
               }}
             />
           </div>
+          <OngoingCheckbox
+            label="This research is ongoing"
+            checked={Boolean(r.current)}
+            onChange={(on) => {
+              const n = [...research];
+              n[i] = { ...r, current: on, endDate: on ? '' : r.endDate };
+              onChange(n);
+            }}
+          />
           <Textarea
             className="mt-3"
             label="Description"
@@ -330,6 +341,7 @@ export function VolunteerSection({ volunteer, onChange }: VolProps) {
               label="End (month)"
               type="month"
               value={v.endDate?.slice(0, 7) ?? ''}
+              disabled={Boolean(v.current)}
               onChange={(e) => {
                 const n = [...volunteer];
                 n[i] = { ...v, endDate: e.target.value };
@@ -337,6 +349,15 @@ export function VolunteerSection({ volunteer, onChange }: VolProps) {
               }}
             />
           </div>
+          <OngoingCheckbox
+            label="I still volunteer here"
+            checked={Boolean(v.current)}
+            onChange={(on) => {
+              const n = [...volunteer];
+              n[i] = { ...v, current: on, endDate: on ? '' : v.endDate };
+              onChange(n);
+            }}
+          />
           <Textarea
             className="mt-3"
             label="Description"

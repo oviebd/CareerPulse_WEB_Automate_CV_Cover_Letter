@@ -132,6 +132,8 @@ export interface Project {
   links: { label: string; url: string }[];
   startDate?: string;
   endDate?: string;
+  /** Still going: prints "Present" as the end date. */
+  current?: boolean;
   featured: boolean;
 }
 
@@ -157,6 +159,7 @@ export interface Research {
   role: string;
   startDate: string;
   endDate: string;
+  current?: boolean;
   description: string;
   funding?: string;
 }
@@ -185,6 +188,7 @@ export interface Volunteer {
   role: string;
   startDate: string;
   endDate: string;
+  current?: boolean;
   description: string;
 }
 
@@ -192,7 +196,15 @@ export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'Native';
 
 export interface Language {
   name: string;
-  proficiency: 'basic' | 'conversational' | 'professional' | 'native';
+  /** The editor's five levels, plus 'conversational' and 'professional' from older data. */
+  proficiency:
+    | 'basic'
+    | 'intermediate'
+    | 'conversational'
+    | 'advanced'
+    | 'fluent'
+    | 'professional'
+    | 'native';
   cefr?: {
     listening?: CefrLevel;
     reading?: CefrLevel;

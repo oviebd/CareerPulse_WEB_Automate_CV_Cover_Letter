@@ -1,45 +1,52 @@
-/* Technical — mono accents for skills/projects, Software/DevOps/Data */
-.cv-page {
-  font-family: var(--cv-font, 'Inter', system-ui, sans-serif);
-}
-.cv-two-col {
-  display: grid;
-  grid-template-columns: 30% 1fr;
-  gap: 14pt;
-  position: relative;
-  z-index: 1;
+/* Technical — dark sidebar, mono accents, for Software/DevOps/Data */
+.tpl-technical {
+  --side-w: 32%;
+  --side-bg: #0f172a;
+  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
 }
 .cv-sidebar {
-  background: #0f172a;
   color: #e2e8f0;
-  padding: 12pt;
-  border-radius: 6pt;
-  font-size: 9pt;
 }
 .cv-sidebar .cv-section-title {
   color: #5eead4;
   border-bottom-color: #334155;
 }
-.cv-sidebar .cv-muted {
-  color: #94a3b8;
-}
+.cv-sidebar .cv-muted,
+.cv-sidebar .cv-dates,
+.cv-sidebar .lang-prof,
 .cv-sidebar .skill-label {
-  color: #7d8bab;
+  color: #94a3b8;
 }
 .cv-sidebar .skill-bar {
   background: #334155;
 }
-/* The base .skill-name chip is light-bg/dark-text (for the main column);
-   on the dark sidebar it needs its own dark-teal-bg/light-text treatment,
-   not just a text-color override (light text alone would sit on the chip's
-   light background and be unreadable). */
+.cv-sidebar .skill-bar-fill {
+  background: #2dd4bf;
+}
 .cv-sidebar .skill-name {
+  font-family: var(--mono);
+  font-size: 8.5pt;
+}
+/* Without levels, skills are chips that flow side by side. */
+.skill-list:not(.skill-list--rated) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4pt;
+}
+.skill-list:not(.skill-list--rated) li {
+  margin: 0;
+  padding: 1.5pt 5pt;
   background: #134e4a;
-  border-color: #0f766e;
+  border: 0.5pt solid #0f766e;
+  border-radius: 3pt;
   color: #5eead4;
 }
-.cv-main .cv-header h1 {
-  font-family: ui-monospace, 'SFMono-Regular', monospace;
+.skill-list:not(.skill-list--rated) li::before {
+  display: none;
+}
+.cv-header h1 {
+  font-family: var(--mono);
+  font-size: 20pt;
   color: var(--cv-accent, #0f766e);
 }
 .cv-main .cv-section-title {
@@ -51,46 +58,7 @@
   font-weight: 600;
   color: var(--cv-accent, #0f766e);
 }
-.cv-tech {
-  font-size: 9pt;
-  color: #0f766e;
-  margin-top: 4pt;
-}
-.tag,
-.cv-tech {
-  font-family: ui-monospace, 'SFMono-Regular', monospace;
-}
-.cv-sidebar .tag {
-  background: #134e4a;
-  border-color: #0f766e;
-  color: #5eead4;
-}
-.skill-name {
-  display: inline-block;
-  background: #ecfeff;
-  border: 1pt solid #99f6e4;
-  border-radius: 4pt;
-  padding: 2pt 6pt;
-  margin: 2pt 4pt 2pt 0;
-  font-size: 8.5pt;
-  font-weight: 400;
-  font-family: ui-monospace, 'SFMono-Regular', monospace;
-}
-
-/* Fixed layer repeats the dark sidebar on every printed page past page 1.
-   Print-only — see creative/style.css for why. */
-@media print {
-  .tpl-technical.cv-page {
-    position: relative;
-  }
-  .tpl-technical.cv-page::before {
-    content: '';
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 68mm;
-    height: 100%;
-    background: #0f172a;
-    z-index: 0;
-  }
+.cv-tech-chip {
+  font-family: var(--mono);
+  font-size: 7.5pt;
 }

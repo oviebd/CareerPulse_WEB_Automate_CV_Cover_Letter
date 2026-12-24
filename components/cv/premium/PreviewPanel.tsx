@@ -6,7 +6,7 @@ import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Tooltip } from '@/components/ui/tooltip';
 import {
   DocumentPrintPreviewFrame,
-  DOCUMENT_PREVIEW_A4_HEIGHT,
+  type DocumentPreviewMetrics,
 } from '@/components/shared/DocumentPrintPreviewFrame';
 import { cn } from '@/lib/utils';
 
@@ -73,27 +73,47 @@ function PreviewContent({
   fitPagesTarget?: 1 | 2 | null;
 }) {
   const [pageCount, setPageCount] = useState(1);
+  const [pageStride, setPageStride] = useState(0);
+  const frameRef = useRef<HTMLDivElement>(null);
 
-  const scrollToPage = useCallback(
-    (page: number) => {
-      const el = scrollRef.current;
-      if (!el) return;
-      const pages = Math.max(1, pageCount);
-      const clamped = Math.min(Math.max(1, page), pages);
-      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
-      if (pages <= 1 || maxScroll <= 0) {
-        el.scrollTop = 0;
-        return;
-      }
-      el.scrollTop = ((clamped - 1) / (pages - 1)) * maxScroll;
-    },
-    [pageCount, scrollRef]
-  );
+  /** Distance from the top of the scroll area to the top of page 1. */
+  const firstPageTop = () => {
+    const el = scrollRef.current;
+    const frame = frameRef.current;
+    if (!el || !frame) return 0;
+    return frame.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+  };
 
+  const goToPage = (page: number) => {
+    const next = Math.min(Math.max(1, page), pageCount);
+    onPageChange(next);
+    scrollRef.current?.scrollTo({
+      top: next === 1 ? 0 : firstPageTop() + (next - 1) * pageStride,
+    });
+  };
+
+  /** Keep the page number in step with manual scrolling: the page at mid-height counts. */
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el || !pageStride) return;
+    const middle = el.scrollTop + el.clientHeight / 2 - firstPageTop();
+    const page = Math.min(Math.max(1, Math.floor(middle / pageStride) + 1), pageCount);
+    if (page !== currentPage) onPageChange(page);
+  };
+
+  // Shortening the CV can remove the page being viewed.
   useEffect(() => {
-    if (!previewSrc) return;
-    scrollToPage(currentPage);
-  }, [previewSrc, currentPage, scrollToPage, zoom, pageCount]);
+    if (currentPage > pageCount) onPageChange(pageCount);
+  }, [currentPage, pageCount, onPageChange]);
+
+  const onMetricsChange = useCallback(
+    (metrics: DocumentPreviewMetrics) => {
+      setPageCount(metrics.pageCount);
+      setPageStride(metrics.pageStride);
+      onPageCountChange(metrics.pageCount);
+    },
+    [onPageCountChange]
+  );
 
   const showMultiPage = pageCount > 1;
 
@@ -133,6 +153,7 @@ function PreviewContent({
 
       <div
         ref={scrollRef}
+        onScroll={onScroll}
         className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pr-1"
       >
         <div className="relative w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-preview-well)] p-3 shadow-inner">
@@ -145,18 +166,16 @@ function PreviewContent({
             </div>
           ) : null}
           {previewSrc ? (
-            <DocumentPrintPreviewFrame
-              src={previewSrc}
-              title="CV live preview"
-              isLoading={previewBusy}
-              zoom={zoom}
-              injectOverrides={injectCVPreviewOverrides}
-              onMetricsChange={({ contentHeight }) => {
-                const pages = Math.max(1, Math.ceil(contentHeight / DOCUMENT_PREVIEW_A4_HEIGHT));
-                setPageCount(pages);
-                onPageCountChange(pages);
-              }}
-            />
+            <div ref={frameRef}>
+              <DocumentPrintPreviewFrame
+                src={previewSrc}
+                title="CV live preview"
+                isLoading={previewBusy}
+                zoom={zoom}
+                injectOverrides={injectCVPreviewOverrides}
+                onMetricsChange={onMetricsChange}
+              />
+            </div>
           ) : (
             <div className="flex min-h-[200px] items-center justify-center p-8 text-sm text-[var(--color-muted)]">
               Preview unavailable
@@ -166,14 +185,14 @@ function PreviewContent({
         {previewSrc && !previewBusy ? (
           <p className="mt-2 px-1 text-center text-[11px] text-[var(--color-muted)]">
             {showMultiPage
-              ? `Long CV — about ${pageCount} page${pageCount > 1 ? 's' : ''}. Scroll the preview or use Previous / Next.`
-              : 'Scroll to see the full preview if content is long.'}
+              ? `${pageCount} pages, split as in the PDF. Scroll or use Previous / Next.`
+              : 'Fits on 1 page.'}
           </p>
         ) : null}
         {fitPagesTarget && pageCount > fitPagesTarget ? (
           <p className="mt-1 px-1 text-center text-[11px] font-medium text-amber-600">
-            Over target — fitting to {fitPagesTarget} page{fitPagesTarget > 1 ? 's' : ''} but
-            currently {pageCount}.
+            Too long for {fitPagesTarget} page{fitPagesTarget > 1 ? 's' : ''}, even at the smallest
+            text size. Shorten it to fit.
           </p>
         ) : null}
       </div>
@@ -183,7 +202,7 @@ function PreviewContent({
           type="button"
           disabled={currentPage <= 1}
           className="flex items-center gap-1 rounded-btn border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 transition duration-200 hover:bg-[var(--color-control-bg-hover)] disabled:cursor-not-allowed disabled:opacity-30"
-          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+          onClick={() => goToPage(currentPage - 1)}
         >
           Previous
         </button>
@@ -194,7 +213,7 @@ function PreviewContent({
           type="button"
           disabled={currentPage >= pageCount}
           className="flex items-center gap-1 rounded-btn border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 transition duration-200 hover:bg-[var(--color-control-bg-hover)] disabled:cursor-not-allowed disabled:opacity-30"
-          onClick={() => onPageChange(Math.min(pageCount, currentPage + 1))}
+          onClick={() => goToPage(currentPage + 1)}
         >
           Next
         </button>

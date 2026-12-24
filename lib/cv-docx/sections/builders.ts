@@ -17,7 +17,7 @@ import {
   subline,
   timelineExperienceBlock,
 } from '../primitives';
-import { dateRange, sectionTitleFor } from '../utils';
+import { dateRange, formatYm, sectionTitleFor } from '../utils';
 import { labelToNamedPersonalLinkKey } from '@/lib/profile-links';
 
 const RATING_LABELS = ['', 'Beginner', 'Basic', 'Intermediate', 'Advanced', 'Professional'];
@@ -236,7 +236,7 @@ export function buildProjects(ctx: SectionContext): DocxBlock[] {
   if (!(cvData.projects ?? []).length) return [];
   const out: DocxBlock[] = [sectionHeading(theme, title(ctx, 'projects'))];
   for (const p of cvData.projects ?? []) {
-    out.push(entryHeader(theme, p.name, dateRange(p.startDate, p.endDate)));
+    out.push(entryHeader(theme, p.name, dateRange(p.startDate, p.endDate, p.current)));
     if (p.role) out.push(subline(theme, p.role));
     if (p.description) out.push(bodyParagraph(theme, p.description));
     for (const b of p.bullets ?? []) out.push(bullet(theme, b));
@@ -254,6 +254,12 @@ export function buildProjects(ctx: SectionContext): DocxBlock[] {
   return out;
 }
 
+/** Same labels as sections.js; published needs none. */
+const PUB_STATUS: Record<string, string | undefined> = {
+  'in-press': 'In press',
+  'under-review': 'Under review',
+};
+
 export function buildPublications(ctx: SectionContext): DocxBlock[] {
   const { cvData, theme } = ctx;
   if (!(cvData.publications ?? []).length) return [];
@@ -264,7 +270,7 @@ export function buildPublications(ctx: SectionContext): DocxBlock[] {
     const prefix =
       theme.publicationStyle === 'numbered' ? `[${idx}] ` : '';
     out.push(entryHeader(theme, `${prefix}${p.title}`, p.year));
-    const bits = [(p.authors ?? []).join(', '), p.journal, p.year]
+    const bits = [(p.authors ?? []).join(', '), p.journal, p.year, PUB_STATUS[p.status]]
       .filter(Boolean)
       .join('. ');
     if (bits) out.push(subline(theme, bits));
@@ -279,7 +285,7 @@ export function buildResearch(ctx: SectionContext): DocxBlock[] {
   if (!(cvData.research ?? []).length) return [];
   const out: DocxBlock[] = [sectionHeading(theme, title(ctx, 'research'))];
   for (const r of cvData.research ?? []) {
-    out.push(entryHeader(theme, r.title, dateRange(r.startDate, r.endDate)));
+    out.push(entryHeader(theme, r.title, dateRange(r.startDate, r.endDate, r.current)));
     const who = [r.role, r.institution].filter(Boolean).join(' · ');
     if (who) out.push(subline(theme, who));
     if (r.description) out.push(bodyParagraph(theme, r.description));
@@ -296,11 +302,11 @@ export function buildCertifications(ctx: SectionContext): DocxBlock[] {
     : sectionHeading(theme, title(ctx, 'certifications'));
   const out: DocxBlock[] = [heading];
   for (const c of cvData.certifications ?? []) {
-    out.push(entryHeader(theme, c.name, c.date));
-    const sub = [c.issuer, c.date].filter(Boolean).join(' · ');
-    if (sub) out.push(subline(theme, sub));
+    out.push(entryHeader(theme, c.name, formatYm(c.date)));
+    if (c.issuer) out.push(subline(theme, c.issuer));
     if (c.credentialId) out.push(subline(theme, `Credential ID: ${c.credentialId}`));
-    if (c.expiry) out.push(subline(theme, `Valid until: ${c.expiry}`));
+    if (c.expiry) out.push(subline(theme, `Valid until: ${formatYm(c.expiry)}`));
+    if (c.url) out.push(subline(theme, [hyperlinkRun(theme, c.url)]));
   }
   return out;
 }
@@ -310,7 +316,7 @@ export function buildAwards(ctx: SectionContext): DocxBlock[] {
   if (!(cvData.awards ?? []).length) return [];
   const out: DocxBlock[] = [sectionHeading(theme, title(ctx, 'awards'))];
   for (const a of cvData.awards ?? []) {
-    out.push(entryHeader(theme, a.title, a.date));
+    out.push(entryHeader(theme, a.title, formatYm(a.date)));
     if (a.issuer) out.push(subline(theme, a.issuer));
     if (a.description) out.push(bodyParagraph(theme, a.description));
   }
@@ -323,7 +329,7 @@ export function buildVolunteer(ctx: SectionContext): DocxBlock[] {
   const out: DocxBlock[] = [sectionHeading(theme, title(ctx, 'volunteer'))];
   for (const v of cvData.volunteer ?? []) {
     out.push(
-      entryHeader(theme, v.organization, dateRange(v.startDate, v.endDate))
+      entryHeader(theme, v.organization, dateRange(v.startDate, v.endDate, v.current))
     );
     if (v.role) out.push(subline(theme, v.role));
     if (v.description) out.push(bodyParagraph(theme, v.description));
@@ -405,7 +411,7 @@ export function buildReferences(ctx: SectionContext): DocxBlock[] {
 export function buildCustom(cs: CustomSection, theme: DocxTheme): DocxBlock[] {
   const out: DocxBlock[] = [sectionHeading(theme, cs.title)];
   for (const it of cs.items ?? []) {
-    out.push(entryHeader(theme, it.heading, it.date ?? ''));
+    out.push(entryHeader(theme, it.heading, formatYm(it.date)));
     if (it.subheading) out.push(subline(theme, it.subheading));
     if (it.description) out.push(bodyParagraph(theme, it.description));
     for (const b of it.bullets ?? []) out.push(bullet(theme, b));

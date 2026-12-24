@@ -65,7 +65,27 @@ describe('renderCoverLetterPageHtml XSS/HTML injection', () => {
       '#2563EB'
     );
     const html = renderCoverLetterPageHtml(TEMPLATE, vars, 'free');
-    expect(html).toContain('Line one<br/>Line two');
+    expect(html).toContain('<p>Line one<br/>Line two</p>');
+  });
+
+  it('turns blank lines into separate paragraphs', () => {
+    const vars = buildCoverLetterVariables(
+      null,
+      { content: 'First\r\n\r\nSecond\n\n\nThird\n', company_name: 'Acme', job_title: 'Engineer' },
+      '#2563EB'
+    );
+    const html = renderCoverLetterPageHtml(TEMPLATE, vars, 'free');
+    expect(html).toContain('<p>First</p><p>Second</p><p>Third</p>');
+  });
+
+  it('keeps "$" sequences in user text', () => {
+    const vars = buildCoverLetterVariables(
+      null,
+      { content: "Saved $$1M, $& and $'", company_name: 'Acme', job_title: 'Engineer' },
+      '#2563EB'
+    );
+    const html = renderCoverLetterPageHtml(TEMPLATE, vars, 'free');
+    expect(html).toContain('Saved $$1M, $&amp; and $&#39;');
   });
 });
 
@@ -91,5 +111,21 @@ describe('buildCoverLetterVariables salutation', () => {
       '#2563EB'
     );
     expect(vars.salutation).toBe('Dear Jordan Blake,');
+  });
+});
+
+describe('buildCoverLetterVariables closing', () => {
+  const closing = (templateId: string, hiring_manager_name?: string) =>
+    buildCoverLetterVariables(
+      null,
+      { content: 'Body', company_name: 'Acme', job_title: 'Engineer', hiring_manager_name },
+      '#2563EB',
+      { templateId }
+    ).closing;
+
+  it('uses "Yours sincerely" in the formal template only when the recipient is named', () => {
+    expect(closing('cl-formal', 'Jordan Blake')).toBe('Yours sincerely,');
+    expect(closing('cl-formal')).toBe('Yours faithfully,');
+    expect(closing('cl-modern', 'Jordan Blake')).toBe('Sincerely,');
   });
 });

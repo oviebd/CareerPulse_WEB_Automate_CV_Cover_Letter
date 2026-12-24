@@ -55,6 +55,10 @@ const nextConfig = {
         headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
       },
       {
+        source: '/template-fonts/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000' }],
+      },
+      {
         source: '/api/me',
         headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
       },

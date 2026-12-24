@@ -64,13 +64,13 @@ function CoverLetterSampleThumb({
 
   return (
     <div
-      ref={wrapRef}
       className={cn(
         'relative aspect-[210/297] w-full overflow-hidden bg-[var(--color-document-paper-well)] p-2',
         className
       )}
     >
       <div
+        ref={wrapRef}
         className="relative h-full w-full overflow-hidden rounded-sm bg-[var(--color-document-paper)]"
         style={{ boxShadow: 'var(--shadow-document-paper)' }}
       >

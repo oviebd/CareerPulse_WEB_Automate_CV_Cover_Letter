@@ -153,11 +153,17 @@ function mapLangProf(
   p: string | undefined
 ): import('../types/cv.types').Language['proficiency'] {
   const x = (p ?? 'professional').toLowerCase();
-  if (x === 'native') return 'native';
-  if (x === 'fluent' || x === 'advanced' || x === 'professional') return 'professional';
-  if (x === 'intermediate' || x === 'conversational') return 'conversational';
-  if (x === 'basic') return 'basic';
-  return 'professional';
+  switch (x) {
+    case 'native':
+    case 'fluent':
+    case 'advanced':
+    case 'intermediate':
+    case 'conversational':
+    case 'basic':
+      return x;
+    default:
+      return 'professional';
+  }
 }
 
 /** Coerce legacy flat / partial shapes into universal `CVData` without dropping fields. */
@@ -331,7 +337,7 @@ export function migrateLegacyCVData(legacyData: unknown): CVData {
       field: str(r.field ?? r.field_of_study),
       startDate: str(r.startDate ?? r.start_date),
       endDate: str(r.endDate ?? r.end_date ?? ''),
-      current: Boolean(r.current),
+      current: Boolean(r.current ?? r.is_current),
       gpa: r.gpa ? str(r.gpa) : undefined,
       thesis: r.thesis ? str(r.thesis) : thesisFromDesc || undefined,
       advisor: r.advisor ? str(r.advisor) : undefined,
@@ -410,6 +416,7 @@ export function migrateLegacyCVData(legacyData: unknown): CVData {
       links,
       startDate: r.startDate ? str(r.startDate) : str(r.start_date) || undefined,
       endDate: r.endDate ? str(r.endDate) : str(r.end_date) || undefined,
+      current: Boolean(r.current ?? r.is_current),
       featured: Boolean(r.featured),
     };
   });
@@ -436,6 +443,9 @@ export function migrateLegacyCVData(legacyData: unknown): CVData {
       year: str(r.year),
       doi: r.doi ? str(r.doi) : undefined,
       url: r.url ? str(r.url) : undefined,
+      volume: r.volume ? str(r.volume) : undefined,
+      issue: r.issue ? str(r.issue) : undefined,
+      pages: r.pages ? str(r.pages) : undefined,
       type: (r.type as Publication['type']) ?? 'journal',
       status: (r.status as Publication['status']) ?? 'published',
     };
@@ -462,6 +472,7 @@ export function migrateLegacyCVData(legacyData: unknown): CVData {
       role: str(r.role),
       startDate: str(r.startDate),
       endDate: str(r.endDate),
+      current: Boolean(r.current),
       description: str(r.description),
       funding: r.funding ? str(r.funding) : undefined,
     };
@@ -530,6 +541,7 @@ export function migrateLegacyCVData(legacyData: unknown): CVData {
       role: str(r.role),
       startDate: str(r.startDate),
       endDate: str(r.endDate),
+      current: Boolean(r.current),
       description: str(r.description),
     };
   });
@@ -693,7 +705,7 @@ function normalizeUniversalEducation(raw: unknown): CVData['education'] {
       field: str(row.field ?? row.field_of_study),
       startDate: str(row.startDate ?? row.start_date),
       endDate: str(row.endDate ?? row.end_date ?? ''),
-      current: Boolean(row.current),
+      current: Boolean(row.current ?? row.is_current),
       gpa: row.gpa != null ? str(row.gpa) : undefined,
       thesis: row.thesis ? str(row.thesis) : undefined,
       advisor: row.advisor ? str(row.advisor) : undefined,

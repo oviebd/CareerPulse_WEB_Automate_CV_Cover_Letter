@@ -369,6 +369,8 @@ export interface EducationEntry {
   field_of_study: string;
   start_date: string;
   end_date: string | null;
+  /** Still studying: prints "Present" as the end date. */
+  is_current?: boolean;
   gpa: string | null;
   description: string | null;
 }
@@ -384,6 +386,8 @@ export interface ProjectEntry {
   url?: string | null;
   start_date: string | null;
   end_date: string | null;
+  /** Still going: prints "Present" as the end date. */
+  is_current?: boolean;
 }
 
 export interface CertificationEntry {
