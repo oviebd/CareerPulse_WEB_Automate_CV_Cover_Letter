@@ -1,0 +1,16 @@
+/* Folio — numbered sections, big light numerals, contact set beside the name */
+.cv-page { font-family: var(--cv-font, 'Manrope', system-ui, sans-serif); /* Manrope otherwise swaps ' for a curly quote in the PDF text */ font-variant-ligatures: no-contextual; color: #2a2d33; --ink: oklch(from var(--cv-accent, #2563eb) min(l, 0.52) c h); }
+.cv-header .cv-header-text { display: grid; grid-template-columns: minmax(0, 1fr) 58mm; grid-template-rows: 1fr auto; column-gap: 8mm; align-items: end; padding-bottom: 11pt; border-bottom: 0.75pt solid #15171b; }
+.cv-header h1 { grid-column: 1; font-size: 33pt; font-weight: 700; line-height: 1.02; letter-spacing: -0.035em; color: #15171b; }
+.cv-header .cv-subtitle { grid-column: 1; margin-top: 5pt; color: var(--ink); font-weight: 500; }
+.cv-header .cv-contact { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.cv-flow, .cv-two-col { counter-reset: part; }
+.cv-section { counter-increment: part; margin-bottom: 15pt; }
+.cv-flow > .cv-section { padding-left: 17mm; }
+.cv-section-title { display: flex; align-items: baseline; font-size: 14pt; font-weight: 700; text-transform: none; letter-spacing: -0.015em; border: none; padding: 0; color: #15171b; }
+.cv-section-title::before { content: counter(part, decimal-leading-zero); flex-shrink: 0; width: 17mm; font-size: 21pt; font-weight: 300; line-height: 1; letter-spacing: -0.04em; color: var(--ink); }
+.cv-flow > .cv-section > h2 { margin-left: -17mm; }
+.cv-two-col .cv-section-title::before { width: 11mm; font-size: 16pt; }
+.cv-sidebar .cv-section-title::before { content: none; }
+.cv-role { font-style: normal; color: var(--ink); }
+.cv-tech-chip, .tag { background: none; border: 0.75pt solid #c5cad2; border-radius: 999pt; }

@@ -352,6 +352,22 @@ export function pageLayoutCss(cv: CVData, templateId: TemplateId): string {
           '.cv-header { padding-left: var(--page-x); padding-right: var(--page-x); }'
         );
       }
+      if (templateId === 'portrait') {
+        // The photo is as wide as the side column, so it needs its own width without one.
+        css.push(
+          '.cv-photo { width: 52mm; }',
+          '.cv-header .cv-header-text { padding-right: var(--page-x); }',
+          '.cv-header:not(:has(.cv-photo)) .cv-header-text { padding-left: var(--page-x); }'
+        );
+      }
+      if (templateId === 'arch') {
+        // The arch is as wide as the side column, so it needs its own width without one.
+        css.push(
+          '.cv-photo { width: 44mm; height: 52mm; margin-left: var(--page-x); margin-right: 0; }',
+          '.cv-header .cv-header-text { padding-right: var(--page-x); }',
+          '.cv-header:not(:has(.cv-photo)) .cv-header-text { padding-left: var(--page-x); }'
+        );
+      }
     } else {
       if (TEMPLATE_CONFIGS[templateId].layout !== 'two-column') {
         css.push(
@@ -364,7 +380,8 @@ export function pageLayoutCss(cv: CVData, templateId: TemplateId): string {
         css.push(
           '.cv-page .cv-two-col { grid-template-columns: var(--side-w) minmax(0, 1fr); }',
           '.cv-page .cv-two-col > .cv-sidebar { grid-column: 1; padding-left: 12mm; padding-right: 4mm; }',
-          '.cv-page .cv-two-col > .cv-main { grid-column: 2; padding-left: 6mm; padding-right: 12mm; }'
+          '.cv-page .cv-two-col > .cv-main { grid-column: 2; padding-left: 6mm; padding-right: 12mm; }',
+          '@media print { .cv-page::before { left: 0; right: auto; } }'
         );
       }
       if (page.columns === 'right') {
@@ -375,6 +392,13 @@ export function pageLayoutCss(cv: CVData, templateId: TemplateId): string {
           '@media print { .cv-page::before { left: auto; right: 0; } }'
         );
         if (templateId === 'creative') css.push('.cv-header { padding-left: 12mm; padding-right: 8mm; }');
+        if (templateId === 'arch' || templateId === 'portrait') {
+          css.push(
+            '.cv-header { flex-direction: row-reverse; }',
+            '.cv-header .cv-header-text { padding-left: 12mm; padding-right: 8mm; }',
+            '.cv-header:has(+ .cv-two-col):not(:has(.cv-photo)) .cv-header-text { margin-left: 0; margin-right: var(--side-w); }'
+          );
+        }
       }
     }
     if (templateId === 'modern' || templateId === 'creative') {

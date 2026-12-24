@@ -33,7 +33,7 @@ describe('template fonts', () => {
         .filter(existsSync),
       ...readdirSync(letters).map((f) => path.join(letters, f)),
     ];
-    expect(files.length).toBe(35);
+    expect(files.length).toBe(43);
     for (const file of files) {
       const html = readFileSync(file, 'utf-8');
       const fonts = html.match(/<!--fonts: ([^>]*)-->/)?.[1].split(', ') ?? [];

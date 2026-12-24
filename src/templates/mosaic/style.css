@@ -1,0 +1,26 @@
+/* Mosaic — every section is a white rounded card on a tinted page */
+.tpl-mosaic { --side-w: 36%; --side-bg: none; }
+.cv-page { font-family: var(--cv-font, 'DM Sans', system-ui, sans-serif); font-size: 9.5pt; color: #2c3038;
+  --page-x: 9mm; --page-y: 9mm; --gap: 3mm;
+  --dark: oklch(from var(--cv-accent, #2563eb) min(l, 0.42) c h); --ink: oklch(from var(--cv-accent, #2563eb) min(l, 0.52) c h); --paper: color-mix(in srgb, var(--cv-accent, #2563eb) 9%, #f3f4f6); background: var(--paper); }
+@media print {
+  .cv-page::after { content: ''; position: fixed; z-index: -2; inset: 0; background: var(--paper); }
+}
+.cv-header { display: flex; align-items: center; gap: 14pt; margin: var(--page-y) var(--page-x) 0; padding: 15pt 17pt; border-radius: 11pt; background: var(--dark); }
+.cv-header .cv-header-text { flex: 1; min-width: 0; }
+.cv-header h1 { font-size: 25pt; letter-spacing: -0.02em; color: #fff; }
+.cv-header .cv-subtitle { color: #fff; margin-top: 0; }
+.cv-header .cv-contact { color: #f1f4f9; }
+.cv-photo { width: 70pt; height: 70pt; border-radius: 11pt; }
+.cv-photo--initial { color: var(--dark); background: #fff; }
+.cv-flow, .cv-two-col { margin-top: calc(var(--gap) - var(--page-y)); }
+.cv-two-col { grid-template-columns: minmax(0, 1fr) var(--side-w); column-gap: var(--gap); padding: 0 var(--page-x); }
+.cv-two-col > .cv-main { grid-column: 1; }
+.cv-two-col > .cv-sidebar { grid-column: 2; }
+/* The gutters are on the grid, so they stay even when people swap the columns. */
+.cv-page.tpl-mosaic .cv-two-col > :is(.cv-main, .cv-sidebar) { padding-left: 0; padding-right: 0; }
+.cv-section { margin-bottom: var(--gap); padding: 10pt 12pt; border-radius: 9pt; background: #fff; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.cv-section-title { font-size: 11.5pt; text-transform: none; letter-spacing: 0; border: none; padding: 0; color: var(--ink); }
+.cv-role { font-style: normal; color: #59606c; }
+.cv-bullets { font-size: 9pt; }
+.cv-tech-chip, .tag { border: none; background: color-mix(in srgb, var(--cv-accent, #2563eb) 11%, #fff); }

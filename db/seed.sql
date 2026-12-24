@@ -30,7 +30,15 @@ VALUES
   ('headline',    'cv', 'Headline',       'Oversized name, black rules, slim column',              'creative',     true,  ARRAY['pro'], 48),
   ('ivory',       'cv', 'Ivory',          'Warm paper, quiet serif, no rules',                     'executive',    true,  ARRAY['pro'], 49),
   ('frame',       'cv', 'Frame',          'Thin border on every page, boxed name',                 'professional', true,  ARRAY['pro'], 50),
-  ('contour',     'cv', 'Contour',        'Soft circles in the corners, round photo',              'creative',     true,  ARRAY['pro'], 51)
+  ('contour',     'cv', 'Contour',        'Soft circles in the corners, round photo',              'creative',     true,  ARRAY['pro'], 51),
+  ('ribbon',      'cv', 'Ribbon',         'Headings on ribbons from the page edge, round photo',    'professional', false, ARRAY['free','pro'], 52),
+  ('folio',       'cv', 'Folio',          'Numbered sections with large light numerals',            'professional', false, ARRAY['free','pro'], 53),
+  ('slant',       'cv', 'Slant',          'Bold header cut at an angle',                            'creative',     true,  ARRAY['pro'], 54),
+  ('mosaic',      'cv', 'Mosaic',         'Every section on its own rounded card',                  'creative',     true,  ARRAY['pro'], 55),
+  ('arch',        'cv', 'Arch',           'Arched photo, soft side column, large serif name',       'creative',     true,  ARRAY['pro'], 56),
+  ('blueprint',   'cv', 'Blueprint',      'Drafting-paper header and monospaced labels',            'professional', true,  ARRAY['pro'], 57),
+  ('horizon',     'cv', 'Horizon',        'Curved band with a centred round photo',                 'creative',     true,  ARRAY['pro'], 58),
+  ('duotone',     'cv', 'Duotone',        'Deep name block beside a pale contact column',           'professional', true,  ARRAY['pro'], 59)
 ON CONFLICT (id) DO UPDATE SET
   type = EXCLUDED.type,
   name = EXCLUDED.name,

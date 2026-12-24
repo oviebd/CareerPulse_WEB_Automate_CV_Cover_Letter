@@ -43,6 +43,14 @@ const ALL_TEMPLATE_IDS = new Set<string>([
   'label',
   'frame',
   'contour',
+  'ribbon',
+  'folio',
+  'slant',
+  'mosaic',
+  'arch',
+  'blueprint',
+  'horizon',
+  'duotone',
 ]);
 
 /** Map retired template ids (DB / bookmarks) to the unified catalog. */

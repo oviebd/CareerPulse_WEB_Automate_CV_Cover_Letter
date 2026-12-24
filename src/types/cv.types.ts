@@ -30,7 +30,15 @@ export type TemplateId =
   | 'headline'
   | 'label'
   | 'frame'
-  | 'contour';
+  | 'contour'
+  | 'ribbon'
+  | 'folio'
+  | 'slant'
+  | 'mosaic'
+  | 'arch'
+  | 'blueprint'
+  | 'horizon'
+  | 'duotone';
 
 export type LayoutType = 'single-column' | 'two-column' | 'sidebar';
 

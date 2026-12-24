@@ -1,0 +1,20 @@
+/* Blueprint — squared drafting paper behind the name, monospaced labels */
+.cv-page { font-family: var(--cv-font, 'Space Grotesk', system-ui, sans-serif); color: #282c34; --mono: var(--cv-font, 'JetBrains Mono', monospace); --dark: oklch(from var(--cv-accent, #2563eb) min(l, 0.36) c h); --ink: oklch(from var(--cv-accent, #2563eb) min(l, 0.52) c h); }
+.cv-header {
+  display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 16pt; padding: 13mm var(--page-x) 11mm;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.13) 0 0.5pt, transparent 0.5pt 6mm),
+    repeating-linear-gradient(rgb(255 255 255 / 0.13) 0 0.5pt, transparent 0.5pt 6mm),
+    var(--dark);
+}
+.cv-header .cv-header-text { flex: 1; min-width: 0; }
+.cv-header h1 { font-size: 31pt; line-height: 1.05; letter-spacing: -0.03em; color: #fff; }
+.cv-header .cv-subtitle { font-family: var(--mono); font-size: 10.5pt; margin-top: 5pt; color: #fff; }
+.cv-header .cv-contact { color: #f1f4f9; }
+.cv-flow, .cv-two-col { margin-top: -6mm; }
+.cv-section-title { display: flex; align-items: center; gap: 8pt; font-family: var(--mono); font-size: 10pt; letter-spacing: 0.04em; border: none; padding: 0; color: var(--ink); }
+.cv-section-title::before { content: ''; flex-shrink: 0; width: 7pt; height: 7pt; border: 1.5pt solid var(--ink); }
+.cv-section-title::after { content: ''; flex: 1; border-top: 0.75pt dashed color-mix(in srgb, var(--ink) 55%, #fff); }
+.cv-role { font-style: normal; color: var(--ink); }
+.cv-dates { font-family: var(--mono); font-size: 8pt; }
+.cv-tech-chip, .tag { font-family: var(--mono); font-size: 7.5pt; border-radius: 0; background: #fff; border: 0.75pt solid color-mix(in srgb, var(--ink) 45%, #fff); }

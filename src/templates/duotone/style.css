@@ -1,0 +1,26 @@
+/* Duotone — deep block with the name, pale column with the contact details beside it */
+.tpl-duotone { --side-w: 35%; --side-bg: var(--pale); --head-w: 35%; --pale: color-mix(in srgb, var(--cv-accent, #2563eb) 14%, #fff); }
+.cv-page { font-family: var(--cv-font, 'Outfit', system-ui, sans-serif); color: #2f333a; --dark: oklch(from var(--cv-accent, #2563eb) min(l, 0.42) c h); --ink: oklch(from var(--cv-accent, #2563eb) min(l, 0.52) c h); }
+.cv-header {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) var(--head-w); min-height: 50mm;
+  background: linear-gradient(90deg, var(--dark) calc(100% - var(--head-w)), var(--pale) calc(100% - var(--head-w)));
+}
+.cv-header .cv-header-text { display: contents; }
+.cv-photo { grid-column: 1; grid-row: 1 / span 2; align-self: center; width: 80pt; height: 80pt; margin-left: 12mm; border-radius: 50%; border: 2.5pt solid #fff; }
+.cv-photo--initial { color: var(--dark); background: #fff; }
+.cv-header h1 { grid-column: 2; grid-row: 1; align-self: end; padding: 9mm 7mm 0 12mm; font-size: 29pt; font-weight: 600; line-height: 1.05; color: #fff; }
+.cv-header .cv-subtitle { grid-column: 2; grid-row: 2; margin-top: 5pt; padding: 0 7mm 9mm 12mm; font-size: 12pt; color: #fff; }
+.cv-header:has(.cv-photo) :is(h1, .cv-subtitle) { padding-left: 6mm; }
+.cv-header .cv-contact { grid-column: 3; grid-row: 1 / span 2; align-self: center; margin: 0; padding: 9mm 12mm 9mm 6mm; color: #2f333a; }
+.cv-flow, .cv-two-col { margin-top: -6mm; }
+.cv-two-col { grid-template-columns: minmax(0, 1fr) var(--side-w); }
+.cv-two-col > .cv-main { grid-column: 1; padding-left: 12mm; padding-right: 7mm; }
+.cv-two-col > .cv-sidebar { grid-column: 2; padding-left: 6mm; padding-right: 12mm; }
+@media print { .cv-page::before { left: auto; right: 0; } }
+.cv-section-title { font-size: 13pt; font-weight: 600; text-transform: none; letter-spacing: 0; border: none; padding: 0; color: var(--ink); }
+.cv-strong { font-weight: 600; }
+.cv-role { font-style: normal; color: var(--ink); }
+.cv-sidebar .skill-bar, .cv-sidebar .tag { background: #fff; }
+.cv-sidebar .skill-bar-fill { background: var(--ink); }
+.cv-sidebar .tag { border: none; }
+.cv-sidebar .cv-dates, .cv-sidebar .cv-muted, .cv-sidebar .skill-label, .cv-sidebar .lang-prof { color: #4b5360; }

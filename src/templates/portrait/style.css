@@ -4,6 +4,8 @@
 .cv-header { display: flex; align-items: stretch; min-height: 52mm; }
 .cv-header .cv-header-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 8mm 12mm 6mm 8mm; }
 .cv-header:not(:has(.cv-photo)) { min-height: 0; }
+/* No photo: keep the name out of the side column. */
+.cv-header:has(+ .cv-two-col):not(:has(.cv-photo)) .cv-header-text { margin-left: var(--side-w); }
 .cv-header h1 { font-size: 27pt; font-weight: 600; line-height: 1.1; color: color-mix(in srgb, var(--cv-accent, #2563eb) 80%, #000); }
 .cv-photo { width: var(--side-w); height: auto; min-height: 52mm; max-height: 58mm; border-radius: 0; }
 .cv-photo--initial { font-size: 70pt; font-weight: 600; }

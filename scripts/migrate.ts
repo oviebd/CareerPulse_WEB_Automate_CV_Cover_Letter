@@ -52,6 +52,7 @@ async function main() {
     join(process.cwd(), 'db/migrations/044_initial_free_credits_50.sql'),
     join(process.cwd(), 'db/migrations/045_cover_letter_hiring_manager.sql'),
     join(process.cwd(), 'db/migrations/046_new_cv_templates.sql'),
+    join(process.cwd(), 'db/migrations/047_styled_cv_templates.sql'),
   ];
   const db = postgres(url, { max: 1 });
 

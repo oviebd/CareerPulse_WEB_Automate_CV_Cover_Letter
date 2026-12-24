@@ -118,6 +118,7 @@ src/templates/
 ├── europass/
 ├── heritage/  ledger/  dateline/  section-bar/  label/
 └── masthead/ duo/ portrait/ headline/ ivory/ frame/ contour/   ← Pro
+    (047) ribbon/ folio/ · slant/ mosaic/ arch/ blueprint/ horizon/ duotone/   ← last six Pro
 
 src/config/
 └── templateConfig.ts   ← Template registry (TemplateConfig interface + TEMPLATE_CONFIGS)
@@ -186,7 +187,7 @@ Every template's `sectionOrder` must include all 15 keys exactly once.
 
 ### Template Catalog
 
-There are 30 templates; 26 are visible in every picker (landing page, template gallery, and CV builder). The other four (`RETIRED_TEMPLATE_IDS`: `entry-level`, `healthcare`, `ats-plain`, `researcher`) are near-copies of Classic: they are hidden from the pickers, but CVs saved with them still render and export unchanged. Free users can preview Pro templates but need an upgrade to set them as default or export PDF.
+There are 38 templates; 34 are visible in every picker (landing page, template gallery, and CV builder). The other four (`RETIRED_TEMPLATE_IDS`: `entry-level`, `healthcare`, `ats-plain`, `researcher`) are near-copies of Classic: they are hidden from the pickers, but CVs saved with them still render and export unchanged. Free users can preview Pro templates but need an upgrade to set them as default or export PDF.
 
 | ID | Label | Layout | Photo | Skill Bars | Tier |
 |---|---|---|---|---|---|
@@ -220,6 +221,14 @@ There are 30 templates; 26 are visible in every picker (landing page, template g
 | `ivory` | Ivory | single-column | No | No | Pro |
 | `frame` | Frame | single-column | No | No | Pro |
 | `contour` | Contour | single-column | Yes | No | Pro |
+| `ribbon` | Ribbon | single-column | Yes | No | Free |
+| `folio` | Folio | single-column | No | No | Free |
+| `slant` | Slant | single-column | Yes | No | Pro |
+| `mosaic` | Mosaic | two-column | Yes | Yes | Pro |
+| `arch` | Arch | two-column | Yes | Yes | Pro |
+| `blueprint` | Blueprint | single-column | No | No | Pro |
+| `horizon` | Horizon | single-column | Yes | No | Pro |
+| `duotone` | Duotone | two-column | Yes | Yes | Pro |
 
 ### Adding a New ID
 
@@ -899,7 +908,7 @@ npm run test-templates
 
 Each new template must pass:
 
-1. **Fixture render** — `getSampleCVData()` populates every section; PDF is non-empty for all 30 ids.
+1. **Fixture render** — `getSampleCVData()` populates every section; PDF is non-empty for all 38 ids.
 2. **Empty-section hiding** — optional sections in `hideIfEmpty` do not render when data is absent.
 3. **Preview === PDF** — same `renderUnifiedHtml()` path for iframe preview and Puppeteer export.
 4. **Accent + font** — `meta.colorScheme` and `meta.fontFamily` apply via CSS variables (except locked premium palettes).

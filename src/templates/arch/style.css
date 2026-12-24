@@ -1,0 +1,21 @@
+/* Arch — photo in a tall arch above a soft side column, large quiet serif */
+.tpl-arch { --side-w: 34%; --side-bg: color-mix(in srgb, var(--cv-accent, #2563eb) 13%, #f8f4ee); --serif: var(--cv-font, 'Gelasio', Georgia, serif); }
+.cv-page { font-family: var(--cv-font, 'Lato', system-ui, sans-serif); font-size: 9.5pt; color: #37363a; --ink: oklch(from var(--cv-accent, #2563eb) min(l, 0.42) c h); }
+.cv-header { display: flex; align-items: stretch; }
+.cv-header .cv-header-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 14mm 12mm 6mm 8mm; }
+/* No photo: keep the name out of the side column. */
+.cv-header:has(+ .cv-two-col):not(:has(.cv-photo)) .cv-header-text { margin-left: var(--side-w); }
+.cv-photo { width: calc(var(--side-w) - 16mm); height: 66mm; margin: 12mm 8mm 0; border-radius: 999pt 999pt 0 0; }
+.cv-photo--initial { font-family: var(--serif); font-size: 64pt; font-weight: 400; background: var(--ink); }
+.cv-header h1 { font-family: var(--serif); font-size: 35pt; font-weight: 400; line-height: 1.06; color: var(--ink); }
+.cv-header .cv-subtitle { margin-top: 7pt; font-size: 11pt; letter-spacing: 0.06em; color: #55525a; }
+.cv-header .cv-contact { margin-top: 10pt; padding-top: 9pt; border-top: 0.75pt solid color-mix(in srgb, var(--ink) 35%, #fff); }
+.cv-flow, .cv-two-col { margin-top: -6mm; }
+.cv-section-title { font-family: var(--serif); font-size: 15pt; font-weight: 400; text-transform: none; letter-spacing: 0; border: none; padding: 0; color: var(--ink); }
+.cv-main .cv-section { margin-bottom: 14pt; }
+.cv-role { font-weight: 400; color: #5c5961; }
+.cv-bullets { font-size: 9pt; }
+.cv-sidebar .skill-bar, .cv-sidebar .tag { background: #fff; }
+.cv-sidebar .skill-bar-fill { background: var(--ink); }
+.cv-sidebar .tag { border: none; }
+.cv-sidebar .cv-dates, .cv-sidebar .cv-muted, .cv-sidebar .skill-label, .cv-sidebar .lang-prof { color: #55525a; }

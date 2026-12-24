@@ -658,6 +658,7 @@
 
   /** Single-column layouts: one comma-separated line per category (saves vertical space). */
   var INLINE_SKILL_IDS = { heritage: true, ledger: true, dateline: true, 'section-bar': true, masthead: true, ivory: true, label: true, frame: true, contour: true,
+    ribbon: true, folio: true, slant: true, blueprint: true, horizon: true,
     classic: true,
     academic: true,
     minimal: true,

@@ -1,0 +1,22 @@
+/* Ribbon — headings on ribbons that run in from the paper edge */
+.cv-page { font-family: var(--cv-font, 'Lato', system-ui, sans-serif); color: #2e3138; --dark: oklch(from var(--cv-accent, #2563eb) min(l, 0.52) c h); }
+.cv-page::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4mm; background: var(--dark); }
+@media screen { .cv-page { position: relative; } }
+.cv-header { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 16pt; padding-top: 2mm; }
+.cv-header .cv-header-text { flex: 1; min-width: 0; }
+.cv-header h1 { font-size: 29pt; line-height: 1.1; color: #1c1f25; }
+.cv-header .cv-subtitle { font-size: 13pt; color: var(--dark); }
+.cv-photo { width: 82pt; height: 82pt; border-radius: 50%; border: 3pt solid var(--dark); }
+.cv-section > h2.cv-section-title { margin-bottom: 8pt; }
+.cv-section-title {
+  --tail: 7pt;
+  width: fit-content; min-width: 58mm; margin-left: calc(-1 * var(--page-x)); padding: 3.5pt 20pt 3.5pt var(--page-x);
+  font-size: 10.5pt; letter-spacing: 0.09em; border: none; color: #fff;
+  background:
+    linear-gradient(var(--dark), var(--dark)) 0 0 / calc(100% - var(--tail) + 0.2pt) 100% no-repeat,
+    linear-gradient(to bottom right, var(--dark) 50%, transparent 50.1%) 100% 0 / var(--tail) 50.5% no-repeat,
+    linear-gradient(to top right, var(--dark) 50%, transparent 50.1%) 100% 100% / var(--tail) 50.5% no-repeat;
+}
+.cv-section > h2.cv-section-title { margin-left: calc(-1 * var(--page-x)); }
+.cv-two-col .cv-section > h2.cv-section-title { min-width: 0; margin-left: 0; padding-left: 8pt; }
+.cv-role { font-style: normal; font-weight: 400; color: var(--dark); }
