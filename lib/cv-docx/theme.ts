@@ -129,7 +129,7 @@ export function resolveDocxTheme(
     nameAccent: templateId === 'executive' ? 'C9A84C' : undefined,
     sectionTitleUppercase: !premium && templateId !== 'europass',
     sidebarWidthPct: own?.columns !== 'one' && own ? own.sideWidth : templateId === 'violet-edge' ? 34 : 32,
-    sidebarRight: own?.columns === 'right',
+    sidebarRight: own ? own.columns === 'right' : cfg.sidebarSide === 'right',
     contactAlign: own ? cvData.pageLayout?.contactAlign : undefined,
     spacing: { compact: 0.6, normal: 1, roomy: 1.5 }[page?.spacing ?? 'normal'],
     googleDocsCompat: Boolean(opts?.singleColumn),

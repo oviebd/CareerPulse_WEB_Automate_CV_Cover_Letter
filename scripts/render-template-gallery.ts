@@ -330,7 +330,13 @@ async function checkPdf(
     const headingText = new Set(headings.map(squash));
     for (const h of boxes) {
       if (!headingText.has(squash(lineText(h, boxes)))) continue;
-      const followed = boxes.some((b) => b.t < h.b && b.l < h.r + 40 && b.r > h.l);
+      // One column: anything lower on the page follows it, or beside it for side headings.
+      const single = cv && TEMPLATE_CONFIGS[cv.meta.templateId].layout === 'single-column';
+      const followed = boxes.some((b) =>
+        single
+          ? b.t < h.b || (b.l > h.r + 10 && Math.abs(b.b - h.b) < 6)
+          : b.t < h.b && b.l < h.r + 40 && b.r > h.l
+      );
       if (!followed) problems.push(`page ${n}: heading "${lineText(h, boxes)}" is stranded at the bottom`);
     }
     for (let i = 0; i < boxes.length; i++) {

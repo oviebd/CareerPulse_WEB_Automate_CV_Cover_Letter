@@ -4,10 +4,11 @@
  *
  * Run with: npx tsx scripts/validate-templates.ts
  */
-import { TEMPLATE_CONFIGS, ALL_TEMPLATE_IDS, VISIBLE_TEMPLATE_IDS, CV_TEMPLATE_SECTION_KEYS_ALL } from '../src/config/templateConfig';
+import { TEMPLATE_CONFIGS, ALL_TEMPLATE_IDS as EVERY_ID, RETIRED_TEMPLATE_IDS, VISIBLE_TEMPLATE_IDS, CV_TEMPLATE_SECTION_KEYS_ALL } from '../src/config/templateConfig';
 import { getSampleCVData } from '../lib/cv-sample-data';
 
 let failed = 0;
+const ALL_TEMPLATE_IDS = EVERY_ID;
 
 function fail(msg: string) {
   console.error('FAIL:', msg);
@@ -67,15 +68,16 @@ for (const id of ALL_TEMPLATE_IDS) {
   }
 }
 
-// 5. VISIBLE_TEMPLATE_IDS must exactly match ALL_TEMPLATE_IDS (same ids, same order)
-if (VISIBLE_TEMPLATE_IDS.length !== ALL_TEMPLATE_IDS.length) {
+// 5. visible must exactly match OFFERED (same ids, same order)
+const OFFERED = ALL_TEMPLATE_IDS.filter((id) => !RETIRED_TEMPLATE_IDS.includes(id));
+if (VISIBLE_TEMPLATE_IDS.length !== OFFERED.length) {
   fail(
-    `VISIBLE_TEMPLATE_IDS has ${VISIBLE_TEMPLATE_IDS.length} entries but ALL_TEMPLATE_IDS has ${ALL_TEMPLATE_IDS.length}; they must match`
+    `VISIBLE_TEMPLATE_IDS has ${VISIBLE_TEMPLATE_IDS.length} entries but OFFERED has ${OFFERED.length}; they must match`
   );
 }
-ALL_TEMPLATE_IDS.forEach((id, i) => {
+OFFERED.forEach((id, i) => {
   if (VISIBLE_TEMPLATE_IDS[i] !== id) {
-    fail(`VISIBLE_TEMPLATE_IDS[${i}] is '${VISIBLE_TEMPLATE_IDS[i]}' but ALL_TEMPLATE_IDS[${i}] is '${id}'`);
+    fail(`VISIBLE_TEMPLATE_IDS[${i}] is '${VISIBLE_TEMPLATE_IDS[i]}' but OFFERED[${i}] is '${id}'`);
   }
 });
 

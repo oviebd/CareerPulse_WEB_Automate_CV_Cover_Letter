@@ -1,0 +1,17 @@
+/* Duo — white two-column with a right side column and heavy rules */
+.tpl-duo { --side-w: 35%; --side-bg: none; }
+.cv-page { font-family: var(--cv-font, 'Manrope', system-ui, sans-serif); /* Manrope otherwise swaps ' for a curly quote in the PDF text */ font-variant-ligatures: no-contextual; color: #2a2e35; }
+.cv-header { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 14pt; padding: 12mm 12mm 0; }
+.cv-header h1 { font-size: 27pt; text-transform: uppercase; color: #15181d; }
+.cv-header .cv-subtitle { color: var(--cv-accent, #2563eb); font-weight: 600; }
+.cv-header .cv-header-text { flex: 1; min-width: 0; }
+.cv-photo { width: 66pt; height: 66pt; border-radius: 50%; }
+.cv-flow, .cv-two-col { margin-top: -7mm; }
+.cv-two-col > .cv-main { padding-left: 12mm; padding-right: 6mm; }
+.cv-two-col > .cv-sidebar { padding-left: 4mm; padding-right: 12mm; }
+.cv-section-title { font-size: 11pt; letter-spacing: 0.03em; color: #15181d; padding-bottom: 2.5pt; border-bottom: 2pt solid #15181d; }
+.cv-role { font-style: normal; font-weight: 600; color: var(--cv-accent, #2563eb); }
+/* Side column on the right */
+.cv-two-col { grid-template-columns: minmax(0, 1fr) var(--side-w); }
+.cv-two-col > .cv-sidebar { grid-column: 2; }
+.cv-two-col > .cv-main { grid-column: 1; }

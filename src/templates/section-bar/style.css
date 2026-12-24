@@ -1,0 +1,10 @@
+/* Section Bar — tinted bars behind every heading, compact photo header */
+.cv-page { font-family: var(--cv-font, 'Lato', system-ui, sans-serif); color: #2b2b2b; --tint: color-mix(in srgb, var(--cv-accent, #2563eb) 13%, #fff); }
+.cv-header { display: flex; align-items: center; gap: 14pt; }
+.cv-header h1 { font-size: 24pt; color: color-mix(in srgb, var(--cv-accent, #2563eb) 75%, #000); }
+.cv-photo { width: 68pt; height: 68pt; border-radius: 6pt; }
+.cv-section-title {
+  font-size: 10.5pt; text-align: center; letter-spacing: 0.1em; border: none; padding: 3.5pt 8pt;
+  background: var(--tint); color: color-mix(in srgb, var(--cv-accent, #2563eb) 75%, #000);
+}
+.cv-role { font-weight: 400; color: #505050; }

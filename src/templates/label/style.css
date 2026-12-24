@@ -1,0 +1,10 @@
+/* Label — headings as solid tags, geometric type */
+.cv-page { font-family: var(--cv-font, 'Space Grotesk', system-ui, sans-serif); color: #24262b; }
+.cv-header h1 { font-size: 30pt; line-height: 1.05; letter-spacing: -0.03em; color: #111318; }
+.cv-subtitle { display: table; margin-top: 5pt; padding: 1.5pt 7pt; color: #111318; background: color-mix(in srgb, var(--cv-accent, #2563eb) 22%, #fff); }
+.cv-section-title {
+  width: fit-content; font-size: 9.5pt; letter-spacing: 0.06em; padding: 2.5pt 8pt; border: none;
+  color: #fff; background: #111318;
+}
+.cv-role { font-style: normal; color: color-mix(in srgb, var(--cv-accent, #2563eb) 88%, #000); }
+.cv-tech-chip, .tag { border-radius: 0; }

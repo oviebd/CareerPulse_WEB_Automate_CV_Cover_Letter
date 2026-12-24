@@ -18,7 +18,19 @@ export type TemplateId =
   | 'high-school'
   | 'executive'
   | 'researcher'
-  | 'europass';
+  | 'europass'
+  | 'heritage'
+  | 'ledger'
+  | 'dateline'
+  | 'section-bar'
+  | 'masthead'
+  | 'duo'
+  | 'ivory'
+  | 'portrait'
+  | 'headline'
+  | 'label'
+  | 'frame'
+  | 'contour';
 
 export type LayoutType = 'single-column' | 'two-column' | 'sidebar';
 

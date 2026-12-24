@@ -1,0 +1,22 @@
+/* Contour — soft overlapping circles in the corners */
+.cv-page { font-family: var(--cv-font, 'Nunito Sans', system-ui, sans-serif); color: #333943; --acc: var(--cv-accent, #2563eb); }
+.cv-header {
+  display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 16pt;
+  min-height: 46mm; padding: 9mm var(--page-x) 6mm;
+  background:
+    radial-gradient(circle at calc(100% - 28mm) 12mm, color-mix(in srgb, var(--acc) 26%, transparent) 31mm, transparent 31.2mm),
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--acc) 78%, #fff) 30mm, transparent 30.2mm),
+    radial-gradient(circle at 0 0, color-mix(in srgb, var(--acc) 12%, #fff) 26mm, transparent 26.2mm);
+  background-repeat: no-repeat;
+}
+.cv-header .cv-header-text { flex: 1; min-width: 0; padding-right: 42mm; }
+.cv-header:has(.cv-photo) .cv-header-text { padding-right: 0; }
+.cv-header h1 { font-size: 29pt; line-height: 1.1; color: color-mix(in srgb, var(--acc) 72%, #000); }
+.cv-photo { width: 92pt; height: 92pt; border-radius: 50%; border: 3pt solid #fff; }
+.cv-flow, .cv-two-col { margin-top: -9mm; }
+@media print {
+  .cv-page::after { content: ''; position: fixed; z-index: -1; left: 0; bottom: 0; width: 18mm; height: 18mm; background: radial-gradient(circle at 0 100%, color-mix(in srgb, var(--acc) 26%, #fff) 17mm, transparent 17.2mm); }
+}
+.cv-section-title { font-size: 13pt; text-transform: none; letter-spacing: 0; border: none; padding: 0; color: color-mix(in srgb, var(--acc) 80%, #000); }
+.cv-role { font-style: normal; font-weight: 600; color: #6a7280; }
+.cv-tech-chip, .tag { background: color-mix(in srgb, var(--acc) 10%, #fff); border: none; }

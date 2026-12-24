@@ -1,0 +1,16 @@
+/* Dateline — dates in their own left column, joined by a timeline */
+.cv-page { font-family: var(--cv-font, 'DM Sans', system-ui, sans-serif); color: #2a2d34; }
+.cv-header { padding-bottom: 9pt; border-bottom: 2.5pt solid var(--cv-accent, #2563eb); }
+.cv-header h1 { font-size: 25pt; color: #16181d; }
+.cv-section-title { font-size: 12.5pt; text-transform: none; letter-spacing: 0; border: none; padding: 0; color: var(--cv-accent, #2563eb); }
+.cv-role { font-style: normal; color: #59606c; }
+.cv-flow .cv-card:has(> .cv-line) {
+  position: relative; margin-bottom: 0; padding: 0 0 9pt 41mm;
+  background: linear-gradient(#cfd4dc, #cfd4dc) 35.6mm 0 / 0.75pt 100% no-repeat;
+}
+.cv-flow .cv-card:has(> .cv-line):last-child { padding-bottom: 2pt; }
+.cv-flow .cv-card > .cv-line::before {
+  content: ''; position: absolute; left: calc(35.6mm - 2.9pt); top: 4pt; width: 6.5pt; height: 6.5pt;
+  border-radius: 50%; background: var(--cv-accent, #2563eb);
+}
+.cv-flow .cv-card > .cv-line > .cv-dates { position: absolute; left: 0; top: 1pt; width: 33mm; }

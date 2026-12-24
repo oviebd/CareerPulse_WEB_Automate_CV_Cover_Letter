@@ -1,0 +1,12 @@
+/* Heritage — centred serif with ruled headings: the classic law/finance/Ivy format */
+.cv-page { font-family: var(--cv-font, 'Lora', Georgia, serif); color: #1c1c1c; }
+.cv-header { text-align: center; }
+.cv-header h1 { font-size: 23pt; font-weight: 600; letter-spacing: 0.02em; }
+.cv-subtitle { font-size: 11pt; font-style: italic; color: #444; }
+.cv-contact { color: #333; }
+.cv-section-title {
+  text-align: center; font-size: 11pt; font-weight: 600; letter-spacing: 0.08em; color: #1c1c1c;
+  border-bottom: 0.75pt solid #1c1c1c;
+}
+.cv-role { font-weight: 400; color: #1c1c1c; }
+.cv-dates, .cv-muted { color: #444; }

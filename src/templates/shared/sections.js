@@ -303,7 +303,7 @@
   }
 
   /** Templates that list tags/technologies as plain comma-separated text instead of pills. */
-  var PLAIN_LIST_IDS = { 'ats-plain': true, academic: true, executive: true, researcher: true };
+  var PLAIN_LIST_IDS = { 'ats-plain': true, academic: true, executive: true, researcher: true, heritage: true };
 
   function nameInitial(name) {
     var n = plain(name);
@@ -657,7 +657,7 @@
   // ── Skills ────────────────────────────────────────────────────────────────
 
   /** Single-column layouts: one comma-separated line per category (saves vertical space). */
-  var INLINE_SKILL_IDS = {
+  var INLINE_SKILL_IDS = { heritage: true, ledger: true, dateline: true, 'section-bar': true, masthead: true, ivory: true, label: true, frame: true, contour: true,
     classic: true,
     academic: true,
     minimal: true,
@@ -1410,7 +1410,7 @@
       ? ['personal'].concat(page.main, page.side)
       : mergeSectionOrderWithCatalog(saved, cfg.sectionOrder || []);
     // Creative's header is a full-width band; elsewhere it heads the main column.
-    var band = tpl === 'creative' ? renderMainSection('personal', d, cfg) : '';
+    var band = tpl === 'creative' || cfg.headerBand ? renderMainSection('personal', d, cfg) : '';
     var html;
 
     if (tpl === 'europass') {

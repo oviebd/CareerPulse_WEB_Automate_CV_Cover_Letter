@@ -1,0 +1,14 @@
+/* Frame — thin border around every page, boxed name */
+.cv-page { font-family: var(--cv-font, 'Outfit', system-ui, sans-serif); color: #33373e; --page-x: 19mm; --page-y: 17mm; }
+.cv-page::after { content: ''; position: absolute; inset: 7mm; border: 1.25pt solid var(--cv-accent, #2563eb); pointer-events: none; }
+@media screen { .cv-page { position: relative; } }
+@media print { .cv-page::after { position: fixed; z-index: -1; } }
+.cv-header { text-align: center; }
+.cv-header h1 {
+  width: fit-content; margin: 0 auto; padding: 7pt 20pt; border: 1.25pt solid var(--cv-accent, #2563eb);
+  font-size: 21pt; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: #1f2329;
+}
+.cv-subtitle { margin-top: 7pt; font-size: 11pt; letter-spacing: 0.08em; }
+.cv-section-title { display: flex; align-items: center; gap: 9pt; font-size: 10.5pt; font-weight: 600; letter-spacing: 0.14em; border: none; padding: 0; color: var(--cv-accent, #2563eb); }
+.cv-section-title::before, .cv-section-title::after { content: ''; flex: 1; height: 0.75pt; background: #cdd2da; }
+.cv-role { font-style: normal; font-weight: 400; color: #5a616c; }

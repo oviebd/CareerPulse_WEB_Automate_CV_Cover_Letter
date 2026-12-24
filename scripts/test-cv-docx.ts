@@ -1,5 +1,5 @@
 /**
- * Smoke test: themed DOCX for all 18 CV templates.
+ * Smoke test: themed DOCX for every CV template.
  * Run: npm run test-cv-docx
  */
 import { writeFile, mkdir } from 'fs/promises';

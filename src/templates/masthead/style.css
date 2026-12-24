@@ -1,0 +1,13 @@
+/* Masthead — dark full-width banner with centred name and an accent stripe */
+.cv-page { font-family: var(--cv-font, 'Outfit', system-ui, sans-serif); color: #30343b; }
+.cv-header {
+  text-align: center; padding: 13mm var(--page-x) 10mm; background: #1d2127;
+  border-bottom: 4pt solid var(--cv-accent, #2563eb);
+}
+.cv-header h1 { font-size: 28pt; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: #fff; }
+.cv-header .cv-subtitle { color: #cfd5de; letter-spacing: 0.06em; }
+.cv-header .cv-contact { color: #cfd5de; }
+.cv-flow, .cv-two-col { margin-top: -6mm; }
+.cv-section-title { font-size: 12pt; font-weight: 600; letter-spacing: 0.1em; border: none; padding: 0; color: #1d2127; }
+.cv-section-title::after { content: ''; display: block; width: 22pt; height: 2pt; margin-top: 3pt; background: var(--cv-accent, #2563eb); }
+.cv-role { font-style: normal; color: color-mix(in srgb, var(--cv-accent, #2563eb) 85%, #000); }

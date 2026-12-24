@@ -107,7 +107,7 @@ export function resolvePageLayout(cv: CVData, templateId: TemplateId): ResolvedP
     ? fixed.length
       ? 'left'
       : 'one'
-    : (own.columns ?? (cfg.layout === 'two-column' ? 'left' : 'one'));
+    : (own.columns ?? (cfg.layout === 'two-column' ? (cfg.sidebarSide ?? 'left') : 'one'));
   // An empty side column would only waste room, once people decide what goes there.
   const decided = own.columns !== undefined || own.sideSections !== undefined;
   if (!fixed && decided && columns !== 'one' && !chosen.some((k) => sectionIsOnPage(cv, k))) {
@@ -360,6 +360,13 @@ export function pageLayoutCss(cv: CVData, templateId: TemplateId): string {
         );
       }
       if (own.sideWidth) css.push(`${tpl} { --side-w: ${page.sideWidth}%; }`);
+      if (page.columns === 'left' && TEMPLATE_CONFIGS[templateId].sidebarSide === 'right') {
+        css.push(
+          '.cv-page .cv-two-col { grid-template-columns: var(--side-w) minmax(0, 1fr); }',
+          '.cv-page .cv-two-col > .cv-sidebar { grid-column: 1; padding-left: 12mm; padding-right: 4mm; }',
+          '.cv-page .cv-two-col > .cv-main { grid-column: 2; padding-left: 6mm; padding-right: 12mm; }'
+        );
+      }
       if (page.columns === 'right') {
         css.push(
           '.cv-page .cv-two-col { grid-template-columns: minmax(0, 1fr) var(--side-w); }',

@@ -1,0 +1,13 @@
+/* Headline — oversized condensed name, black rules, slim column without colour */
+.tpl-headline { --side-w: 29%; --side-bg: none; --display: var(--cv-font, 'Roboto Condensed', Roboto, sans-serif); }
+.cv-page { font-family: var(--cv-font, 'Roboto', system-ui, sans-serif); color: #222; }
+.cv-header { padding: 11mm 12mm 0; }
+.cv-header h1 { font-family: var(--display); font-size: 46pt; line-height: 0.95; letter-spacing: -0.015em; text-transform: uppercase; color: #111; }
+.cv-header .cv-subtitle { font-size: 13pt; margin-top: 5pt; color: var(--cv-accent, #2563eb); font-weight: 500; }
+.cv-header .cv-contact { padding-top: 6pt; border-top: 4pt solid #111; }
+.cv-two-col, .cv-flow { margin-top: -7mm; }
+.cv-two-col > .cv-sidebar { padding-left: 12mm; padding-right: 3mm; }
+.cv-section-title { font-family: var(--display); font-size: 13pt; letter-spacing: 0.01em; border: none; padding: 0; color: #111; }
+.cv-main .cv-section { padding-top: 7pt; border-top: 1pt solid #111; }
+.cv-main .cv-section:first-child { padding-top: 0; border-top: none; }
+.cv-role { font-style: normal; color: var(--cv-accent, #2563eb); }

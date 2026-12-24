@@ -115,7 +115,9 @@ src/templates/
 ├── high-school/
 ├── executive/
 ├── researcher/
-└── europass/
+├── europass/
+├── heritage/  ledger/  dateline/  section-bar/  label/
+└── masthead/ duo/ portrait/ headline/ ivory/ frame/ contour/   ← Pro
 
 src/config/
 └── templateConfig.ts   ← Template registry (TemplateConfig interface + TEMPLATE_CONFIGS)
@@ -152,6 +154,8 @@ export interface TemplateConfig {
   publicationStyle?: 'plain' | 'numbered' | 'apa-ish';
   labelOverrides?: Partial<Record<string, string>>;  // e.g. summary → Objective
   atsRisk?: 'low' | 'medium' | 'high';
+  headerBand?: boolean;           // Header spans the full page width, above the body
+  sidebarSide?: 'left' | 'right'; // Two-column only: side the sidebar sits on (default left)
 }
 ```
 
@@ -182,18 +186,18 @@ Every template's `sectionOrder` must include all 15 keys exactly once.
 
 ### Template Catalog
 
-All 18 templates are visible in every picker (landing page, template gallery, and CV builder). Free users can preview Pro templates but need an upgrade to set them as default or export PDF.
+There are 30 templates; 26 are visible in every picker (landing page, template gallery, and CV builder). The other four (`RETIRED_TEMPLATE_IDS`: `entry-level`, `healthcare`, `ats-plain`, `researcher`) are near-copies of Classic: they are hidden from the pickers, but CVs saved with them still render and export unchanged. Free users can preview Pro templates but need an upgrade to set them as default or export PDF.
 
 | ID | Label | Layout | Photo | Skill Bars | Tier |
 |---|---|---|---|---|---|
 | `classic` | Classic | single-column | No | No | Free |
 | `minimal` | Minimal | single-column | No | No | Free |
-| `entry-level` | Entry Level | single-column | No | Yes | Free |
-| `healthcare` | Healthcare | single-column | No | No | Free |
-| `ats-plain` | ATS Plain | single-column | No | No | Free |
+| `entry-level` | Entry Level | single-column | No | Yes | Free (hidden) |
+| `healthcare` | Healthcare | single-column | No | No | Free (hidden) |
+| `ats-plain` | ATS Plain | single-column | No | No | Free (hidden) |
 | `high-school` | High School | single-column | No | No | Free |
 | `executive` | Executive | single-column | No | No | Free |
-| `researcher` | PhD / Researcher | single-column | No | No | Free |
+| `researcher` | PhD / Researcher | single-column | No | No | Free (hidden) |
 | `europass` | Europass | single-column | Yes | No | Free |
 | `modern` | Modern | two-column | Yes | Yes | Pro |
 | `academic` | Academic | single-column | No | No | Pro |
@@ -204,6 +208,18 @@ All 18 templates are visible in every picker (landing page, template gallery, an
 | `golden-hour` | Golden Hour | two-column | Yes | Yes | Pro |
 | `ocean-slate` | Ocean Slate | two-column | Yes | No | Pro |
 | `violet-edge` | Violet Edge | two-column | Yes | No | Pro |
+| `heritage` | Heritage | single-column | No | No | Free |
+| `ledger` | Ledger | single-column | No | No | Free |
+| `dateline` | Dateline | single-column | No | No | Free |
+| `section-bar` | Section Bar | single-column | Yes | No | Free |
+| `label` | Label | single-column | No | No | Free |
+| `masthead` | Masthead | single-column | No | No | Pro |
+| `duo` | Duo | two-column | Yes | Yes | Pro |
+| `portrait` | Portrait | two-column | Yes | Yes | Pro |
+| `headline` | Headline | two-column | No | Yes | Pro |
+| `ivory` | Ivory | single-column | No | No | Pro |
+| `frame` | Frame | single-column | No | No | Pro |
+| `contour` | Contour | single-column | Yes | No | Pro |
 
 ### Adding a New ID
 
@@ -221,7 +237,7 @@ export const VISIBLE_TEMPLATE_IDS: TemplateId[] = [
 ];
 ```
 
-And add `'my-new-template'` to the `TemplateId` union type in `src/types/cv.types.ts`.
+And add `'my-new-template'` to the `TemplateId` union type in `src/types/cv.types.ts` and to the `ALL_TEMPLATE_IDS` set in `src/utils/cvDefaults.ts`. Without the second one, the template silently renders as Classic.
 
 ---
 
@@ -858,6 +874,8 @@ export const VISIBLE_TEMPLATE_IDS: TemplateId[] = [
 ];
 ```
 
+Also add the id to the `ALL_TEMPLATE_IDS` set in `src/utils/cvDefaults.ts`; if it is missing there, CVs silently fall back to Classic.
+
 **Step 6 — Test the template**
 
 Open in browser:
@@ -867,7 +885,7 @@ GET /api/cv/preview-html?template_id=my-template&sample=1
 
 This uses sample data so no user account is needed. The endpoint falls back to `TEMPLATE_CONFIGS` if the template isn't in the `cv_templates` table.
 
-To add it to the database, insert a row in the `cv_templates` table (or leave it out and the fallback will serve it from config).
+Add a row to `cv_templates` in both `db/seed.sql` (new databases) and a new file in `db/migrations/` (existing ones; also list it in `scripts/migrate.ts`). See `046_new_cv_templates.sql`. A template without a row is treated as free for everyone, so a Pro template must have one.
 
 ### Acceptance checklist (required before shipping)
 
@@ -881,7 +899,7 @@ npm run test-templates
 
 Each new template must pass:
 
-1. **Fixture render** — `getSampleCVData()` populates every section; PDF is non-empty for all 18 ids.
+1. **Fixture render** — `getSampleCVData()` populates every section; PDF is non-empty for all 30 ids.
 2. **Empty-section hiding** — optional sections in `hideIfEmpty` do not render when data is absent.
 3. **Preview === PDF** — same `renderUnifiedHtml()` path for iframe preview and Puppeteer export.
 4. **Accent + font** — `meta.colorScheme` and `meta.fontFamily` apply via CSS variables (except locked premium palettes).

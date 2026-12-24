@@ -1,0 +1,13 @@
+/* Ledger — section names in the left margin, content in one wide column */
+.cv-page { font-family: var(--cv-font, 'Manrope', system-ui, sans-serif); /* Manrope otherwise swaps ' for a curly quote in the PDF text */ font-variant-ligatures: no-contextual; color: #23262b; }
+.cv-header h1 { font-size: 27pt; font-weight: 600; letter-spacing: -0.02em; color: #14161a; }
+.cv-subtitle { color: var(--cv-accent, #2563eb); font-weight: 500; }
+.cv-section-title {
+  font-size: 10pt; text-transform: none; letter-spacing: 0; border: none; padding: 0;
+  color: var(--cv-accent, #2563eb);
+}
+.cv-role { font-style: normal; color: #555c66; }
+.cv-flow > .cv-section {
+  position: relative; padding: 9pt 0 0 38mm; border-top: 0.75pt solid #d5d9df; min-height: 26pt;
+}
+.cv-flow > .cv-section > h2 { position: absolute; left: 0; top: 8.5pt; width: 33mm; margin: 0; }

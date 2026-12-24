@@ -1,0 +1,953 @@
+diff --git a/lib/cv-docx/theme.ts b/lib/cv-docx/theme.ts
+index 2e97540..df83f5b 100644
+--- a/lib/cv-docx/theme.ts
++++ b/lib/cv-docx/theme.ts
+@@ -129,7 +129,7 @@ export function resolveDocxTheme(
+     nameAccent: templateId === 'executive' ? 'C9A84C' : undefined,
+     sectionTitleUppercase: !premium && templateId !== 'europass',
+     sidebarWidthPct: own?.columns !== 'one' && own ? own.sideWidth : templateId === 'violet-edge' ? 34 : 32,
+-    sidebarRight: own?.columns === 'right',
++    sidebarRight: own ? own.columns === 'right' : cfg.sidebarSide === 'right',
+     contactAlign: own ? cvData.pageLayout?.contactAlign : undefined,
+     spacing: { compact: 0.6, normal: 1, roomy: 1.5 }[page?.spacing ?? 'normal'],
+     googleDocsCompat: Boolean(opts?.singleColumn),
+diff --git a/lib/cv-page-layout.ts b/lib/cv-page-layout.ts
+index 9898cfa..ec68f9c 100644
+--- a/lib/cv-page-layout.ts
++++ b/lib/cv-page-layout.ts
+@@ -107,7 +107,7 @@ export function resolvePageLayout(cv: CVData, templateId: TemplateId): ResolvedP
+     ? fixed.length
+       ? 'left'
+       : 'one'
+-    : (own.columns ?? (cfg.layout === 'two-column' ? 'left' : 'one'));
++    : (own.columns ?? (cfg.layout === 'two-column' ? (cfg.sidebarSide ?? 'left') : 'one'));
+   // An empty side column would only waste room, once people decide what goes there.
+   const decided = own.columns !== undefined || own.sideSections !== undefined;
+   if (!fixed && decided && columns !== 'one' && !chosen.some((k) => sectionIsOnPage(cv, k))) {
+@@ -360,6 +360,13 @@ export function pageLayoutCss(cv: CVData, templateId: TemplateId): string {
+         );
+       }
+       if (own.sideWidth) css.push(`${tpl} { --side-w: ${page.sideWidth}%; }`);
++      if (page.columns === 'left' && TEMPLATE_CONFIGS[templateId].sidebarSide === 'right') {
++        css.push(
++          '.cv-page .cv-two-col { grid-template-columns: var(--side-w) minmax(0, 1fr); }',
++          '.cv-page .cv-two-col > .cv-sidebar { grid-column: 1; padding-left: 12mm; padding-right: 4mm; }',
++          '.cv-page .cv-two-col > .cv-main { grid-column: 2; padding-left: 6mm; padding-right: 12mm; }'
++        );
++      }
+       if (page.columns === 'right') {
+         css.push(
+           '.cv-page .cv-two-col { grid-template-columns: minmax(0, 1fr) var(--side-w); }',
+diff --git a/lib/template-fonts.test.ts b/lib/template-fonts.test.ts
+index d5fc0b0..80dbc2a 100644
+--- a/lib/template-fonts.test.ts
++++ b/lib/template-fonts.test.ts
+@@ -33,7 +33,7 @@ describe('template fonts', () => {
+         .filter(existsSync),
+       ...readdirSync(letters).map((f) => path.join(letters, f)),
+     ];
+-    expect(files.length).toBe(23);
++    expect(files.length).toBe(35);
+     for (const file of files) {
+       const html = readFileSync(file, 'utf-8');
+       const fonts = html.match(/<!--fonts: ([^>]*)-->/)?.[1].split(', ') ?? [];
+diff --git a/scripts/render-template-gallery.ts b/scripts/render-template-gallery.ts
+index 4f6d005..c4826c2 100644
+--- a/scripts/render-template-gallery.ts
++++ b/scripts/render-template-gallery.ts
+@@ -330,7 +330,13 @@ async function checkPdf(
+     const headingText = new Set(headings.map(squash));
+     for (const h of boxes) {
+       if (!headingText.has(squash(lineText(h, boxes)))) continue;
+-      const followed = boxes.some((b) => b.t < h.b && b.l < h.r + 40 && b.r > h.l);
++      // One column: anything lower on the page follows it, or beside it for side headings.
++      const single = cv && TEMPLATE_CONFIGS[cv.meta.templateId].layout === 'single-column';
++      const followed = boxes.some((b) =>
++        single
++          ? b.t < h.b || (b.l > h.r + 10 && Math.abs(b.b - h.b) < 6)
++          : b.t < h.b && b.l < h.r + 40 && b.r > h.l
++      );
+       if (!followed) problems.push(`page ${n}: heading "${lineText(h, boxes)}" is stranded at the bottom`);
+     }
+     for (let i = 0; i < boxes.length; i++) {
+diff --git a/scripts/validate-templates.ts b/scripts/validate-templates.ts
+index 30b12f6..33afb73 100644
+--- a/scripts/validate-templates.ts
++++ b/scripts/validate-templates.ts
+@@ -4,10 +4,11 @@
+  *
+  * Run with: npx tsx scripts/validate-templates.ts
+  */
+-import { TEMPLATE_CONFIGS, ALL_TEMPLATE_IDS, VISIBLE_TEMPLATE_IDS, CV_TEMPLATE_SECTION_KEYS_ALL } from '../src/config/templateConfig';
++import { TEMPLATE_CONFIGS, ALL_TEMPLATE_IDS as EVERY_ID, RETIRED_TEMPLATE_IDS, VISIBLE_TEMPLATE_IDS, CV_TEMPLATE_SECTION_KEYS_ALL } from '../src/config/templateConfig';
+ import { getSampleCVData } from '../lib/cv-sample-data';
+ 
+ let failed = 0;
++const ALL_TEMPLATE_IDS = EVERY_ID;
+ 
+ function fail(msg: string) {
+   console.error('FAIL:', msg);
+@@ -67,15 +68,16 @@ for (const id of ALL_TEMPLATE_IDS) {
+   }
+ }
+ 
+-// 5. VISIBLE_TEMPLATE_IDS must exactly match ALL_TEMPLATE_IDS (same ids, same order)
+-if (VISIBLE_TEMPLATE_IDS.length !== ALL_TEMPLATE_IDS.length) {
++// 5. visible must exactly match OFFERED (same ids, same order)
++const OFFERED = ALL_TEMPLATE_IDS.filter((id) => !RETIRED_TEMPLATE_IDS.includes(id));
++if (VISIBLE_TEMPLATE_IDS.length !== OFFERED.length) {
+   fail(
+-    `VISIBLE_TEMPLATE_IDS has ${VISIBLE_TEMPLATE_IDS.length} entries but ALL_TEMPLATE_IDS has ${ALL_TEMPLATE_IDS.length}; they must match`
++    `VISIBLE_TEMPLATE_IDS has ${VISIBLE_TEMPLATE_IDS.length} entries but OFFERED has ${OFFERED.length}; they must match`
+   );
+ }
+-ALL_TEMPLATE_IDS.forEach((id, i) => {
++OFFERED.forEach((id, i) => {
+   if (VISIBLE_TEMPLATE_IDS[i] !== id) {
+-    fail(`VISIBLE_TEMPLATE_IDS[${i}] is '${VISIBLE_TEMPLATE_IDS[i]}' but ALL_TEMPLATE_IDS[${i}] is '${id}'`);
++    fail(`VISIBLE_TEMPLATE_IDS[${i}] is '${VISIBLE_TEMPLATE_IDS[i]}' but OFFERED[${i}] is '${id}'`);
+   }
+ });
+ 
+diff --git a/src/config/templateConfig.ts b/src/config/templateConfig.ts
+index 6017c9a..cbd1ce6 100644
+--- a/src/config/templateConfig.ts
++++ b/src/config/templateConfig.ts
+@@ -10,6 +10,10 @@ export interface TemplateConfig {
+   /** Baked-in accent for the design picker swatch; template CSS defines the real palette. */
+   templateAccent?: string;
+   layout: 'single-column' | 'two-column';
++  /** Header spans the page above both columns. */
++  headerBand?: boolean;
++  /** Which side the side column is on; left when not set. */
++  sidebarSide?: 'left' | 'right';
+   sidebarSections?: string[];
+   sectionOrder: string[];
+   educationFirst: boolean;
+@@ -705,6 +709,219 @@ export const TEMPLATE_CONFIGS: Record<TemplateId, TemplateConfig> = {
+     publicationStyle: 'plain',
+     atsRisk: 'low',
+   },
++  heritage: {
++    id: 'heritage',
++    label: 'Heritage',
++    description: 'Centred serif with ruled headings',
++    targetUsers: 'Law, finance, consulting, graduate school',
++    layout: 'single-column',
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: false,
++    showsSkillRatingInCv: false,
++    showPhoto: false,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'low',
++  },
++  ledger: {
++    id: 'ledger',
++    label: 'Ledger',
++    description: 'Section names in the left margin, wide clean column',
++    targetUsers: 'Managers, consultants, public sector',
++    layout: 'single-column',
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: false,
++    showsSkillRatingInCv: false,
++    showPhoto: false,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'low',
++  },
++  dateline: {
++    id: 'dateline',
++    label: 'Dateline',
++    description: 'Dates in their own column on a timeline',
++    targetUsers: 'Steady career history, project managers',
++    layout: 'single-column',
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: false,
++    showsSkillRatingInCv: false,
++    showPhoto: false,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'low',
++  },
++  'section-bar': {
++    id: 'section-bar',
++    label: 'Section Bar',
++    description: 'Tinted bars behind headings, compact photo header',
++    targetUsers: 'Administration, retail, hospitality, nursing',
++    layout: 'single-column',
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: false,
++    showsSkillRatingInCv: false,
++    showPhoto: true,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'low',
++  },
++  masthead: {
++    id: 'masthead',
++    label: 'Masthead',
++    description: 'Dark full-width banner with a centred name',
++    targetUsers: 'Sales, business development, management',
++    layout: 'single-column',
++    headerBand: true,
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: false,
++    showsSkillRatingInCv: false,
++    showPhoto: false,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'low',
++  },
++  duo: {
++    id: 'duo',
++    label: 'Duo',
++    description: 'White two-column with a right side column',
++    targetUsers: 'Tech, product, marketing',
++    layout: 'two-column',
++    sidebarSections: ['education', 'skills', 'certifications', 'languages', 'interests'],
++    headerBand: true,
++    sidebarSide: 'right',
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: true,
++    showsSkillRatingInCv: false,
++    showPhoto: true,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'medium',
++  },
++  ivory: {
++    id: 'ivory',
++    label: 'Ivory',
++    description: 'Warm paper, quiet serif, no rules',
++    targetUsers: 'Writers, hospitality, senior professionals',
++    layout: 'single-column',
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: false,
++    showsSkillRatingInCv: false,
++    showPhoto: false,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'low',
++  },
++  portrait: {
++    id: 'portrait',
++    label: 'Portrait',
++    description: 'Large photo tile and tinted side column',
++    targetUsers: 'Customer-facing roles, Europe and Asia',
++    layout: 'two-column',
++    sidebarSections: ['skills', 'languages', 'certifications', 'interests'],
++    headerBand: true,
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: true,
++    showsSkillRatingInCv: false,
++    showPhoto: true,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'medium',
++  },
++  headline: {
++    id: 'headline',
++    label: 'Headline',
++    description: 'Oversized name, black rules, slim column',
++    targetUsers: 'Designers, media, architecture',
++    layout: 'two-column',
++    sidebarSections: ['skills', 'languages', 'certifications', 'interests'],
++    headerBand: true,
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: true,
++    showsSkillRatingInCv: false,
++    showPhoto: false,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'medium',
++  },
++  label: {
++    id: 'label',
++    label: 'Label',
++    description: 'Headings as solid tags, geometric type',
++    targetUsers: 'Startups, developers, digital marketing',
++    layout: 'single-column',
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: false,
++    showsSkillRatingInCv: false,
++    showPhoto: false,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'low',
++  },
++  frame: {
++    id: 'frame',
++    label: 'Frame',
++    description: 'Thin border on every page, boxed name',
++    targetUsers: 'Hospitality, events, education',
++    layout: 'single-column',
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: false,
++    showsSkillRatingInCv: false,
++    showPhoto: false,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'low',
++  },
++  contour: {
++    id: 'contour',
++    label: 'Contour',
++    description: 'Soft circles in the corners, round photo',
++    targetUsers: 'Creative, teaching, social media',
++    layout: 'single-column',
++    headerBand: true,
++    sectionOrder: ['personal', 'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'awards', 'volunteer', 'publications', 'research', 'languages', 'interests', 'references', 'custom'],
++    educationFirst: false,
++    showSkillBars: false,
++    showsSkillRatingInCv: false,
++    showPhoto: true,
++    hideIfEmpty: ['publications', 'research', 'projects'],
++    requiredSections: ['personal', 'summary', 'experience', 'education', 'skills'],
++    educationDetail: 'basic',
++    publicationStyle: 'plain',
++    atsRisk: 'medium',
++  },
+ };
+ 
+ /** All valid cover letter template IDs — used as allowlist in API routes instead of DB lookup. */
+@@ -738,8 +955,23 @@ export const ALL_TEMPLATE_IDS: TemplateId[] = [
+   'executive',
+   'researcher',
+   'europass',
++  'heritage',
++  'ledger',
++  'dateline',
++  'section-bar',
++  'masthead',
++  'duo',
++  'ivory',
++  'portrait',
++  'headline',
++  'label',
++  'frame',
++  'contour',
+ ];
+ 
++/** Kept so saved CVs look the same, but no longer offered in the pickers. */
++export const RETIRED_TEMPLATE_IDS: readonly TemplateId[] = ['entry-level', 'healthcare', 'ats-plain', 'researcher'];
++
+ /** All templates visible in the selector. */
+ export const VISIBLE_TEMPLATE_IDS: TemplateId[] = [
+   'classic',
+@@ -748,18 +980,26 @@ export const VISIBLE_TEMPLATE_IDS: TemplateId[] = [
+   'technical',
+   'minimal',
+   'creative',
+-  'entry-level',
+-  'healthcare',
+   'amber-strike',
+   'midnight-pro',
+   'golden-hour',
+   'ocean-slate',
+   'violet-edge',
+-  'ats-plain',
+   'high-school',
+   'executive',
+-  'researcher',
+   'europass',
++  'heritage',
++  'ledger',
++  'dateline',
++  'section-bar',
++  'masthead',
++  'duo',
++  'ivory',
++  'portrait',
++  'headline',
++  'label',
++  'frame',
++  'contour',
+ ];
+ 
+ export function isVisibleTemplate(id: string): boolean {
+diff --git b/src/templates/contour/index.html b/src/templates/contour/index.html
+new file mode 100644
+index 0000000..d9625a1
+--- /dev/null
++++ b/src/templates/contour/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Nunito Sans-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/contour/style.css b/src/templates/contour/style.css
+new file mode 100644
+index 0000000..10fd337
+--- /dev/null
++++ b/src/templates/contour/style.css
+@@ -0,0 +1,22 @@
++/* Contour — soft overlapping circles in the corners */
++.cv-page { font-family: var(--cv-font, 'Nunito Sans', system-ui, sans-serif); color: #333943; --acc: var(--cv-accent, #2563eb); }
++.cv-header {
++  display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 16pt;
++  min-height: 46mm; padding: 9mm var(--page-x) 6mm;
++  background:
++    radial-gradient(circle at calc(100% - 28mm) 12mm, color-mix(in srgb, var(--acc) 26%, transparent) 31mm, transparent 31.2mm),
++    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--acc) 78%, #fff) 30mm, transparent 30.2mm),
++    radial-gradient(circle at 0 0, color-mix(in srgb, var(--acc) 12%, #fff) 26mm, transparent 26.2mm);
++  background-repeat: no-repeat;
++}
++.cv-header .cv-header-text { flex: 1; min-width: 0; padding-right: 42mm; }
++.cv-header:has(.cv-photo) .cv-header-text { padding-right: 0; }
++.cv-header h1 { font-size: 29pt; line-height: 1.1; color: color-mix(in srgb, var(--acc) 72%, #000); }
++.cv-photo { width: 92pt; height: 92pt; border-radius: 50%; border: 3pt solid #fff; }
++.cv-flow, .cv-two-col { margin-top: -9mm; }
++@media print {
++  .cv-page::after { content: ''; position: fixed; z-index: -1; left: 0; bottom: 0; width: 18mm; height: 18mm; background: radial-gradient(circle at 0 100%, color-mix(in srgb, var(--acc) 26%, #fff) 17mm, transparent 17.2mm); }
++}
++.cv-section-title { font-size: 13pt; text-transform: none; letter-spacing: 0; border: none; padding: 0; color: color-mix(in srgb, var(--acc) 80%, #000); }
++.cv-role { font-style: normal; font-weight: 600; color: #6a7280; }
++.cv-tech-chip, .tag { background: color-mix(in srgb, var(--acc) 10%, #fff); border: none; }
+diff --git b/src/templates/dateline/index.html b/src/templates/dateline/index.html
+new file mode 100644
+index 0000000..f6747da
+--- /dev/null
++++ b/src/templates/dateline/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: DM Sans-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/dateline/style.css b/src/templates/dateline/style.css
+new file mode 100644
+index 0000000..622c59b
+--- /dev/null
++++ b/src/templates/dateline/style.css
+@@ -0,0 +1,16 @@
++/* Dateline — dates in their own left column, joined by a timeline */
++.cv-page { font-family: var(--cv-font, 'DM Sans', system-ui, sans-serif); color: #2a2d34; }
++.cv-header { padding-bottom: 9pt; border-bottom: 2.5pt solid var(--cv-accent, #2563eb); }
++.cv-header h1 { font-size: 25pt; color: #16181d; }
++.cv-section-title { font-size: 12.5pt; text-transform: none; letter-spacing: 0; border: none; padding: 0; color: var(--cv-accent, #2563eb); }
++.cv-role { font-style: normal; color: #59606c; }
++.cv-flow .cv-card:has(> .cv-line) {
++  position: relative; margin-bottom: 0; padding: 0 0 9pt 41mm;
++  background: linear-gradient(#cfd4dc, #cfd4dc) 35.6mm 0 / 0.75pt 100% no-repeat;
++}
++.cv-flow .cv-card:has(> .cv-line):last-child { padding-bottom: 2pt; }
++.cv-flow .cv-card > .cv-line::before {
++  content: ''; position: absolute; left: calc(35.6mm - 2.9pt); top: 4pt; width: 6.5pt; height: 6.5pt;
++  border-radius: 50%; background: var(--cv-accent, #2563eb);
++}
++.cv-flow .cv-card > .cv-line > .cv-dates { position: absolute; left: 0; top: 1pt; width: 33mm; }
+diff --git b/src/templates/duo/index.html b/src/templates/duo/index.html
+new file mode 100644
+index 0000000..084ee09
+--- /dev/null
++++ b/src/templates/duo/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Manrope-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/duo/style.css b/src/templates/duo/style.css
+new file mode 100644
+index 0000000..939d8d3
+--- /dev/null
++++ b/src/templates/duo/style.css
+@@ -0,0 +1,17 @@
++/* Duo — white two-column with a right side column and heavy rules */
++.tpl-duo { --side-w: 35%; --side-bg: none; }
++.cv-page { font-family: var(--cv-font, 'Manrope', system-ui, sans-serif); /* Manrope otherwise swaps ' for a curly quote in the PDF text */ font-variant-ligatures: no-contextual; color: #2a2e35; }
++.cv-header { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 14pt; padding: 12mm 12mm 0; }
++.cv-header h1 { font-size: 27pt; text-transform: uppercase; color: #15181d; }
++.cv-header .cv-subtitle { color: var(--cv-accent, #2563eb); font-weight: 600; }
++.cv-header .cv-header-text { flex: 1; min-width: 0; }
++.cv-photo { width: 66pt; height: 66pt; border-radius: 50%; }
++.cv-flow, .cv-two-col { margin-top: -7mm; }
++.cv-two-col > .cv-main { padding-left: 12mm; padding-right: 6mm; }
++.cv-two-col > .cv-sidebar { padding-left: 4mm; padding-right: 12mm; }
++.cv-section-title { font-size: 11pt; letter-spacing: 0.03em; color: #15181d; padding-bottom: 2.5pt; border-bottom: 2pt solid #15181d; }
++.cv-role { font-style: normal; font-weight: 600; color: var(--cv-accent, #2563eb); }
++/* Side column on the right */
++.cv-two-col { grid-template-columns: minmax(0, 1fr) var(--side-w); }
++.cv-two-col > .cv-sidebar { grid-column: 2; }
++.cv-two-col > .cv-main { grid-column: 1; }
+diff --git b/src/templates/frame/index.html b/src/templates/frame/index.html
+new file mode 100644
+index 0000000..0f15fa8
+--- /dev/null
++++ b/src/templates/frame/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Outfit-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/frame/style.css b/src/templates/frame/style.css
+new file mode 100644
+index 0000000..b02eee1
+--- /dev/null
++++ b/src/templates/frame/style.css
+@@ -0,0 +1,14 @@
++/* Frame — thin border around every page, boxed name */
++.cv-page { font-family: var(--cv-font, 'Outfit', system-ui, sans-serif); color: #33373e; --page-x: 19mm; --page-y: 17mm; }
++.cv-page::after { content: ''; position: absolute; inset: 7mm; border: 1.25pt solid var(--cv-accent, #2563eb); pointer-events: none; }
++@media screen { .cv-page { position: relative; } }
++@media print { .cv-page::after { position: fixed; z-index: -1; } }
++.cv-header { text-align: center; }
++.cv-header h1 {
++  width: fit-content; margin: 0 auto; padding: 7pt 20pt; border: 1.25pt solid var(--cv-accent, #2563eb);
++  font-size: 21pt; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: #1f2329;
++}
++.cv-subtitle { margin-top: 7pt; font-size: 11pt; letter-spacing: 0.08em; }
++.cv-section-title { display: flex; align-items: center; gap: 9pt; font-size: 10.5pt; font-weight: 600; letter-spacing: 0.14em; border: none; padding: 0; color: var(--cv-accent, #2563eb); }
++.cv-section-title::before, .cv-section-title::after { content: ''; flex: 1; height: 0.75pt; background: #cdd2da; }
++.cv-role { font-style: normal; font-weight: 400; color: #5a616c; }
+diff --git b/src/templates/headline/index.html b/src/templates/headline/index.html
+new file mode 100644
+index 0000000..26e0793
+--- /dev/null
++++ b/src/templates/headline/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Roboto, Roboto Condensed-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/headline/style.css b/src/templates/headline/style.css
+new file mode 100644
+index 0000000..110fbe3
+--- /dev/null
++++ b/src/templates/headline/style.css
+@@ -0,0 +1,13 @@
++/* Headline — oversized condensed name, black rules, slim column without colour */
++.tpl-headline { --side-w: 29%; --side-bg: none; --display: var(--cv-font, 'Roboto Condensed', Roboto, sans-serif); }
++.cv-page { font-family: var(--cv-font, 'Roboto', system-ui, sans-serif); color: #222; }
++.cv-header { padding: 11mm 12mm 0; }
++.cv-header h1 { font-family: var(--display); font-size: 46pt; line-height: 0.95; letter-spacing: -0.015em; text-transform: uppercase; color: #111; }
++.cv-header .cv-subtitle { font-size: 13pt; margin-top: 5pt; color: var(--cv-accent, #2563eb); font-weight: 500; }
++.cv-header .cv-contact { padding-top: 6pt; border-top: 4pt solid #111; }
++.cv-two-col, .cv-flow { margin-top: -7mm; }
++.cv-two-col > .cv-sidebar { padding-left: 12mm; padding-right: 3mm; }
++.cv-section-title { font-family: var(--display); font-size: 13pt; letter-spacing: 0.01em; border: none; padding: 0; color: #111; }
++.cv-main .cv-section { padding-top: 7pt; border-top: 1pt solid #111; }
++.cv-main .cv-section:first-child { padding-top: 0; border-top: none; }
++.cv-role { font-style: normal; color: var(--cv-accent, #2563eb); }
+diff --git b/src/templates/heritage/index.html b/src/templates/heritage/index.html
+new file mode 100644
+index 0000000..1585f1d
+--- /dev/null
++++ b/src/templates/heritage/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Lora-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/heritage/style.css b/src/templates/heritage/style.css
+new file mode 100644
+index 0000000..22d1480
+--- /dev/null
++++ b/src/templates/heritage/style.css
+@@ -0,0 +1,12 @@
++/* Heritage — centred serif with ruled headings: the classic law/finance/Ivy format */
++.cv-page { font-family: var(--cv-font, 'Lora', Georgia, serif); color: #1c1c1c; }
++.cv-header { text-align: center; }
++.cv-header h1 { font-size: 23pt; font-weight: 600; letter-spacing: 0.02em; }
++.cv-subtitle { font-size: 11pt; font-style: italic; color: #444; }
++.cv-contact { color: #333; }
++.cv-section-title {
++  text-align: center; font-size: 11pt; font-weight: 600; letter-spacing: 0.08em; color: #1c1c1c;
++  border-bottom: 0.75pt solid #1c1c1c;
++}
++.cv-role { font-weight: 400; color: #1c1c1c; }
++.cv-dates, .cv-muted { color: #444; }
+diff --git b/src/templates/ivory/index.html b/src/templates/ivory/index.html
+new file mode 100644
+index 0000000..3b898f7
+--- /dev/null
++++ b/src/templates/ivory/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Gelasio-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/ivory/style.css b/src/templates/ivory/style.css
+new file mode 100644
+index 0000000..c0ad95e
+--- /dev/null
++++ b/src/templates/ivory/style.css
+@@ -0,0 +1,17 @@
++/* Ivory — warm paper, quiet serif, letter-spaced headings and no rules */
++.cv-page { font-family: var(--cv-font, 'Gelasio', Georgia, serif); color: #3a332b; background: #faf6ee; --page-x: 21mm; --page-y: 17mm; }
++@media print {
++  .cv-page::after { content: ''; position: fixed; z-index: -2; inset: 0; background: #faf6ee; }
++}
++.cv-header { text-align: center; }
++.cv-header h1 { font-size: 29pt; font-weight: 400; color: #2b251e; }
++.cv-subtitle { font-size: 11pt; letter-spacing: 0.04em; color: #6b5f50; }
++.cv-contact { color: #5f5446; }
++.cv-summary { text-align: center !important; font-style: italic; font-size: 11pt; line-height: 1.55; }
++.cv-header + .cv-section > h2 { text-align: center; }
++.cv-section { margin-bottom: 15pt; }
++.cv-section-title { font-size: 9.5pt; font-weight: 500; letter-spacing: 0.2em; border: none; padding: 0; color: color-mix(in srgb, var(--cv-accent, #8a6a3b) 70%, #3a332b); }
++.cv-role { font-weight: 400; color: #5f5446; }
++.cv-dates, .cv-muted, .lang-prof { color: #6b5f50; }
++.skill-inline { color: #3a332b; }
++.cv-tech-chip, .tag { background: #f0e8d9; border-color: #e2d6c0; color: #4d4336; }
+diff --git b/src/templates/label/index.html b/src/templates/label/index.html
+new file mode 100644
+index 0000000..b7184ba
+--- /dev/null
++++ b/src/templates/label/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Space Grotesk-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/label/style.css b/src/templates/label/style.css
+new file mode 100644
+index 0000000..e29067a
+--- /dev/null
++++ b/src/templates/label/style.css
+@@ -0,0 +1,10 @@
++/* Label — headings as solid tags, geometric type */
++.cv-page { font-family: var(--cv-font, 'Space Grotesk', system-ui, sans-serif); color: #24262b; }
++.cv-header h1 { font-size: 30pt; line-height: 1.05; letter-spacing: -0.03em; color: #111318; }
++.cv-subtitle { display: table; margin-top: 5pt; padding: 1.5pt 7pt; color: #111318; background: color-mix(in srgb, var(--cv-accent, #2563eb) 22%, #fff); }
++.cv-section-title {
++  width: fit-content; font-size: 9.5pt; letter-spacing: 0.06em; padding: 2.5pt 8pt; border: none;
++  color: #fff; background: #111318;
++}
++.cv-role { font-style: normal; color: color-mix(in srgb, var(--cv-accent, #2563eb) 88%, #000); }
++.cv-tech-chip, .tag { border-radius: 0; }
+diff --git b/src/templates/ledger/index.html b/src/templates/ledger/index.html
+new file mode 100644
+index 0000000..084ee09
+--- /dev/null
++++ b/src/templates/ledger/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Manrope-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/ledger/style.css b/src/templates/ledger/style.css
+new file mode 100644
+index 0000000..95a9524
+--- /dev/null
++++ b/src/templates/ledger/style.css
+@@ -0,0 +1,13 @@
++/* Ledger — section names in the left margin, content in one wide column */
++.cv-page { font-family: var(--cv-font, 'Manrope', system-ui, sans-serif); /* Manrope otherwise swaps ' for a curly quote in the PDF text */ font-variant-ligatures: no-contextual; color: #23262b; }
++.cv-header h1 { font-size: 27pt; font-weight: 600; letter-spacing: -0.02em; color: #14161a; }
++.cv-subtitle { color: var(--cv-accent, #2563eb); font-weight: 500; }
++.cv-section-title {
++  font-size: 10pt; text-transform: none; letter-spacing: 0; border: none; padding: 0;
++  color: var(--cv-accent, #2563eb);
++}
++.cv-role { font-style: normal; color: #555c66; }
++.cv-flow > .cv-section {
++  position: relative; padding: 9pt 0 0 38mm; border-top: 0.75pt solid #d5d9df; min-height: 26pt;
++}
++.cv-flow > .cv-section > h2 { position: absolute; left: 0; top: 8.5pt; width: 33mm; margin: 0; }
+diff --git b/src/templates/masthead/index.html b/src/templates/masthead/index.html
+new file mode 100644
+index 0000000..0f15fa8
+--- /dev/null
++++ b/src/templates/masthead/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Outfit-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/masthead/style.css b/src/templates/masthead/style.css
+new file mode 100644
+index 0000000..6171283
+--- /dev/null
++++ b/src/templates/masthead/style.css
+@@ -0,0 +1,13 @@
++/* Masthead — dark full-width banner with centred name and an accent stripe */
++.cv-page { font-family: var(--cv-font, 'Outfit', system-ui, sans-serif); color: #30343b; }
++.cv-header {
++  text-align: center; padding: 13mm var(--page-x) 10mm; background: #1d2127;
++  border-bottom: 4pt solid var(--cv-accent, #2563eb);
++}
++.cv-header h1 { font-size: 28pt; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: #fff; }
++.cv-header .cv-subtitle { color: #cfd5de; letter-spacing: 0.06em; }
++.cv-header .cv-contact { color: #cfd5de; }
++.cv-flow, .cv-two-col { margin-top: -6mm; }
++.cv-section-title { font-size: 12pt; font-weight: 600; letter-spacing: 0.1em; border: none; padding: 0; color: #1d2127; }
++.cv-section-title::after { content: ''; display: block; width: 22pt; height: 2pt; margin-top: 3pt; background: var(--cv-accent, #2563eb); }
++.cv-role { font-style: normal; color: color-mix(in srgb, var(--cv-accent, #2563eb) 85%, #000); }
+diff --git b/src/templates/portrait/index.html b/src/templates/portrait/index.html
+new file mode 100644
+index 0000000..ea360a9
+--- /dev/null
++++ b/src/templates/portrait/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Poppins-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/portrait/style.css b/src/templates/portrait/style.css
+new file mode 100644
+index 0000000..f1be850
+--- /dev/null
++++ b/src/templates/portrait/style.css
+@@ -0,0 +1,16 @@
++/* Portrait — large photo tile (or initial) flush in the corner, tinted column below */
++.tpl-portrait { --side-w: 33%; --side-bg: color-mix(in srgb, var(--cv-accent, #2563eb) 11%, #fff); }
++.cv-page { font-family: var(--cv-font, 'Poppins', system-ui, sans-serif); font-size: 9.5pt; color: #30343b; }
++.cv-header { display: flex; align-items: stretch; min-height: 52mm; }
++.cv-header .cv-header-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 8mm 12mm 6mm 8mm; }
++.cv-header:not(:has(.cv-photo)) { min-height: 0; }
++.cv-header h1 { font-size: 27pt; font-weight: 600; line-height: 1.1; color: color-mix(in srgb, var(--cv-accent, #2563eb) 80%, #000); }
++.cv-photo { width: var(--side-w); height: auto; min-height: 52mm; max-height: 58mm; border-radius: 0; }
++.cv-photo--initial { font-size: 70pt; font-weight: 600; }
++.cv-two-col, .cv-flow { margin-top: -5mm; }
++.cv-section-title { font-size: 11pt; font-weight: 600; text-transform: none; letter-spacing: 0; border-bottom: 1.5pt solid var(--cv-accent, #2563eb); color: color-mix(in srgb, var(--cv-accent, #2563eb) 80%, #000); }
++.cv-strong { font-weight: 600; }
++.cv-role { font-style: normal; font-weight: 400; color: #5b6270; }
++.cv-bullets { font-size: 9pt; }
++.cv-sidebar .skill-bar { background: #fff; }
++.cv-sidebar .tag { background: #fff; }
+diff --git b/src/templates/section-bar/index.html b/src/templates/section-bar/index.html
+new file mode 100644
+index 0000000..b7f8828
+--- /dev/null
++++ b/src/templates/section-bar/index.html
+@@ -0,0 +1,12 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++  <meta charset="utf-8" />
++  <meta name="viewport" content="width=device-width, initial-scale=1" />
++  <title>CV</title>
++  <!--fonts: Lato-->
++</head>
++<body>
++  <div id="cv-root"></div>
++</body>
++</html>
+\ No newline at end of file
+diff --git b/src/templates/section-bar/style.css b/src/templates/section-bar/style.css
+new file mode 100644
+index 0000000..1a967e6
+--- /dev/null
++++ b/src/templates/section-bar/style.css
+@@ -0,0 +1,10 @@
++/* Section Bar — tinted bars behind every heading, compact photo header */
++.cv-page { font-family: var(--cv-font, 'Lato', system-ui, sans-serif); color: #2b2b2b; --tint: color-mix(in srgb, var(--cv-accent, #2563eb) 13%, #fff); }
++.cv-header { display: flex; align-items: center; gap: 14pt; }
++.cv-header h1 { font-size: 24pt; color: color-mix(in srgb, var(--cv-accent, #2563eb) 75%, #000); }
++.cv-photo { width: 68pt; height: 68pt; border-radius: 6pt; }
++.cv-section-title {
++  font-size: 10.5pt; text-align: center; letter-spacing: 0.1em; border: none; padding: 3.5pt 8pt;
++  background: var(--tint); color: color-mix(in srgb, var(--cv-accent, #2563eb) 75%, #000);
++}
++.cv-role { font-weight: 400; color: #505050; }
+diff --git a/src/templates/shared/sections.js b/src/templates/shared/sections.js
+index da43459..0d11483 100644
+--- a/src/templates/shared/sections.js
++++ b/src/templates/shared/sections.js
+@@ -303,7 +303,7 @@
+   }
+ 
+   /** Templates that list tags/technologies as plain comma-separated text instead of pills. */
+-  var PLAIN_LIST_IDS = { 'ats-plain': true, academic: true, executive: true, researcher: true };
++  var PLAIN_LIST_IDS = { 'ats-plain': true, academic: true, executive: true, researcher: true, heritage: true };
+ 
+   function nameInitial(name) {
+     var n = plain(name);
+@@ -657,7 +657,7 @@
+   // ── Skills ────────────────────────────────────────────────────────────────
+ 
+   /** Single-column layouts: one comma-separated line per category (saves vertical space). */
+-  var INLINE_SKILL_IDS = {
++  var INLINE_SKILL_IDS = { heritage: true, ledger: true, dateline: true, 'section-bar': true, masthead: true, ivory: true, label: true, frame: true, contour: true,
+     classic: true,
+     academic: true,
+     minimal: true,
+@@ -1410,7 +1410,7 @@
+       ? ['personal'].concat(page.main, page.side)
+       : mergeSectionOrderWithCatalog(saved, cfg.sectionOrder || []);
+     // Creative's header is a full-width band; elsewhere it heads the main column.
+-    var band = tpl === 'creative' ? renderMainSection('personal', d, cfg) : '';
++    var band = tpl === 'creative' || cfg.headerBand ? renderMainSection('personal', d, cfg) : '';
+     var html;
+ 
+     if (tpl === 'europass') {
+diff --git a/src/types/cv.types.ts b/src/types/cv.types.ts
+index d971bf5..5e45e2e 100644
+--- a/src/types/cv.types.ts
++++ b/src/types/cv.types.ts
+@@ -18,7 +18,19 @@ export type TemplateId =
+   | 'high-school'
+   | 'executive'
+   | 'researcher'
+-  | 'europass';
++  | 'europass'
++  | 'heritage'
++  | 'ledger'
++  | 'dateline'
++  | 'section-bar'
++  | 'masthead'
++  | 'duo'
++  | 'ivory'
++  | 'portrait'
++  | 'headline'
++  | 'label'
++  | 'frame'
++  | 'contour';
+ 
+ export type LayoutType = 'single-column' | 'two-column' | 'sidebar';
+ 
+diff --git a/src/utils/cvDefaults.ts b/src/utils/cvDefaults.ts
+index fc28ae1..b68a33b 100644
+--- a/src/utils/cvDefaults.ts
++++ b/src/utils/cvDefaults.ts
+@@ -31,6 +31,18 @@ const ALL_TEMPLATE_IDS = new Set<string>([
+   'executive',
+   'researcher',
+   'europass',
++  'heritage',
++  'ledger',
++  'dateline',
++  'section-bar',
++  'masthead',
++  'duo',
++  'ivory',
++  'portrait',
++  'headline',
++  'label',
++  'frame',
++  'contour',
+ ]);
+ 
+ /** Map retired template ids (DB / bookmarks) to the unified catalog. */

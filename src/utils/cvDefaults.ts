@@ -31,6 +31,18 @@ const ALL_TEMPLATE_IDS = new Set<string>([
   'executive',
   'researcher',
   'europass',
+  'heritage',
+  'ledger',
+  'dateline',
+  'section-bar',
+  'masthead',
+  'duo',
+  'ivory',
+  'portrait',
+  'headline',
+  'label',
+  'frame',
+  'contour',
 ]);
 
 /** Map retired template ids (DB / bookmarks) to the unified catalog. */
